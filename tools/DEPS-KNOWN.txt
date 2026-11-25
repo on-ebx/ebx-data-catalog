@@ -1,0 +1,6 @@
+# Advisories of the embedded jars that tools/deps_check.sh accepts, one per line:
+#   <advisory id> <group:artifact:version> | <why it is accepted (what the module does or does not do with the jar)> | <YYYY-MM-DD, the day it was accepted>
+# An acceptance holds for that exact jar version only. A line whose advisory no longer shows is reported STALE: remove it.
+# A package (tools/package.sh) is refused while an advisory is neither fixed nor accepted here.
+#
+# None at 1.4.1 (2026-11-12): OSV knows no advisory for jackson-core / jackson-databind / jackson-annotations / jackson-dataformat-yaml 2.18.12 or snakeyaml 2.3.

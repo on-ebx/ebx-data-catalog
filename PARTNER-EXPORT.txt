@@ -1,0 +1,3 @@
+Exported from EBX-Data-Catalog commit fca2b42f869329812500385947c207e26f5d2854
+Merge fix/marketplace-search-synonyms: the marketplace search follows the glossary on a large catalog (1.4.5)
+This repository is generated: every sync replaces its whole content. A change made here is lost at the next sync.

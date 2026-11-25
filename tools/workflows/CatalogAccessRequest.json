@@ -1,0 +1,486 @@
+{
+ "dataContext": {
+  "variables": [
+   {
+    "name": "dataspace",
+    "defaultValue": "DataCatalog",
+    "direction": "in"
+   },
+   {
+    "name": "dataset",
+    "defaultValue": "DataCatalog",
+    "direction": "in"
+   },
+   {
+    "name": "xpath",
+    "direction": "in"
+   },
+   {
+    "name": "requestId",
+    "direction": "in"
+   },
+   {
+    "name": "requester",
+    "direction": "in"
+   },
+   {
+    "name": "requestLabel",
+    "direction": "in"
+   },
+   {
+    "name": "grantMapping",
+    "direction": "out"
+   },
+   {
+    "name": "grantStatus",
+    "direction": "out"
+   },
+   {
+    "name": "grantReport",
+    "direction": "out"
+   },
+   {
+    "name": "dbUser",
+    "direction": "out"
+   },
+   {
+    "name": "owner",
+    "direction": "out"
+   },
+   {
+    "name": "route",
+    "direction": "out"
+   },
+   {
+    "name": "approver",
+    "direction": "out"
+   },
+   {
+    "name": "externalDecision",
+    "direction": "out"
+   },
+   {
+    "name": "externalDecidedBy",
+    "direction": "out"
+   },
+   {
+    "name": "externalComment",
+    "direction": "out"
+   }
+  ]
+ },
+ "model": {
+  "name": "CatalogAccessRequest",
+  "label": {
+   "en_US": "Data catalog: access request",
+   "fr_FR": "Data catalog : demande d'accès",
+   "it_IT": "Data catalog: access request"
+  },
+  "description": {
+   "en_US": "Every access request goes to its data owner: EBX user or role, the governance profile on their behalf, or a signed link. Approval runs the grant (GRANTED or FAILED).",
+   "fr_FR": "Chaque demande va à son data owner : utilisateur ou rôle EBX, profil de gouvernance pour son compte, ou lien signé. L'approbation ouvre l'accès (GRANTED ou FAILED).",
+   "it_IT": "Every access request goes to its data owner: EBX user or role, the governance profile on their behalf, or a signed link. Approval runs the grant (GRANTED or FAILED)."
+  },
+  "owner": "Badministrator",
+  "launching": {
+   "quick": true,
+   "synchronous": false
+  },
+  "moduleName": "ebx-data-catalog",
+  "permissionsOnInstances": {
+   "administrate": "Badministrator",
+   "view": "Badministrator",
+   "agentAccessForAdmin": "Badministrator",
+   "agentAccessForInbox": "Badministrator",
+   "creatorIsViewer": true
+  },
+  "modelOrientation": 0,
+  "startNodeId": 9
+ },
+ "nodes": [
+  {
+   "nodeId": 1,
+   "kind": "userTask",
+   "label": "Review the access request",
+   "description": "Read the reason and the duration, then approve or refuse. Allocated to the data owner, offered to their role, or to the governance profile on their behalf.",
+   "firstInProcess": false,
+   "hiddenInGraphicalView": false,
+   "userTaskVersion": 2,
+   "agentAccess": "allowed",
+   "agentGuidance": "askHuman",
+   "agentInstruction": "Open the access request record, read the requester, purpose, reason and duration. Approve when the requester's purpose justifies reading this asset, refuse otherwise with a comment.",
+   "serviceDeclarationKey": "ebx-root-1.0@default",
+   "profiles": [
+    "Badministrator"
+   ],
+   "offeredToProfiles": [
+    "Badministrator"
+   ],
+   "input": {
+    "parameters": [
+     {
+      "name": "branch",
+      "value": "${dataspace}"
+     },
+     {
+      "name": "instance",
+      "value": "${dataset}"
+     },
+     {
+      "name": "xpath",
+      "value": "${xpath}"
+     },
+     {
+      "name": "firstCallDisplay",
+      "value": "record"
+     }
+    ]
+   },
+   "enableReject": true,
+   "enableConfirmationRequest": true,
+   "enableComment": true,
+   "commentStrategyCode": "requiredIfRejected",
+   "customizedAcceptLabel": {
+    "en_US": "Approve",
+    "fr_FR": "Approuver"
+   },
+   "customizedRejectLabel": {
+    "en_US": "Refuse",
+    "fr_FR": "Refuser"
+   },
+   "termination": {
+    "completionStrategy": "allWorkItemsCompleted",
+    "rejectionThreshold": 0
+   },
+   "userTaskBean": {
+    "osdClass": "com.on.ebx.catalog.ebx.workflow.AccessApprovalUserTask",
+    "params": []
+   }
+  },
+  {
+   "nodeId": 2,
+   "kind": "condition",
+   "label": "Approved?",
+   "description": "True when the reviewer approved the request.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsLastUserTaskAccepted",
+   "conditionLibrary": true
+  },
+  {
+   "nodeId": 3,
+   "kind": "scriptTask",
+   "label": "Record the approval",
+   "description": "Marks the request APPROVED and resolves the grant mapping of the asset's source.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+   "beanParams": [
+    {
+     "name": "requestId",
+     "value": "${requestId}"
+    },
+    {
+     "name": "status",
+     "value": "APPROVED"
+    },
+    {
+     "name": "decidedBy",
+     "value": "${externalDecidedBy}"
+    },
+    {
+     "name": "comment",
+     "value": "${externalComment}"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true,
+   "outputMappingParams": [
+    {
+     "name": "grantMapping",
+     "value": "grantMapping"
+    },
+    {
+     "name": "dbUser",
+     "value": "dbUser"
+    },
+    {
+     "name": "owner",
+     "value": "owner"
+    }
+   ]
+  },
+  {
+   "nodeId": 4,
+   "kind": "scriptTask",
+   "label": "Open the access",
+   "description": "Runs the grant statement (mapping ${grantMapping}) on the request through the source's connector.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-connectors@com.on.ebx.connect.ebx.workflow.ConnectorScriptTaskBean",
+   "beanParams": [
+    {
+     "name": "dataspace",
+     "value": "${dataspace}"
+    },
+    {
+     "name": "dataset",
+     "value": "${dataset}"
+    },
+    {
+     "name": "xpath",
+     "value": "${xpath}"
+    },
+    {
+     "name": "mappings",
+     "value": "${grantMapping}"
+    },
+    {
+     "name": "failOnError",
+     "value": "false"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true,
+   "outputMappingParams": [
+    {
+     "name": "status",
+     "value": "grantStatus"
+    },
+    {
+     "name": "report",
+     "value": "grantReport"
+    }
+   ]
+  },
+  {
+   "nodeId": 5,
+   "kind": "condition",
+   "label": "Access opened?",
+   "description": "True when the connector executed the grant statement.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsValueEqualsTo",
+   "beanParams": [
+    {
+     "name": "value1",
+     "value": "${grantStatus}"
+    },
+    {
+     "name": "value2",
+     "value": "OK"
+    }
+   ],
+   "conditionLibrary": true
+  },
+  {
+   "nodeId": 6,
+   "kind": "scriptTask",
+   "label": "Mark granted",
+   "description": "The access is open: GRANTED, with its revocation date.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+   "beanParams": [
+    {
+     "name": "requestId",
+     "value": "${requestId}"
+    },
+    {
+     "name": "status",
+     "value": "GRANTED"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true
+  },
+  {
+   "nodeId": 7,
+   "kind": "scriptTask",
+   "label": "Mark failed",
+   "description": "The grant statement failed: FAILED, with the connector report as comment.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+   "beanParams": [
+    {
+     "name": "requestId",
+     "value": "${requestId}"
+    },
+    {
+     "name": "status",
+     "value": "FAILED"
+    },
+    {
+     "name": "comment",
+     "value": "${grantReport}"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true
+  },
+  {
+   "nodeId": 8,
+   "kind": "scriptTask",
+   "label": "Mark rejected",
+   "description": "The reviewer refused: REJECTED.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+   "beanParams": [
+    {
+     "name": "requestId",
+     "value": "${requestId}"
+    },
+    {
+     "name": "status",
+     "value": "REJECTED"
+    },
+    {
+     "name": "decidedBy",
+     "value": "${externalDecidedBy}"
+    },
+    {
+     "name": "comment",
+     "value": "${externalComment}"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true
+  },
+  {
+   "nodeId": 9,
+   "kind": "scriptTask",
+   "label": "Route the request",
+   "description": "Finds the data owner (asset, else data product, else domain) and how they decide; records approver and route on the request.",
+   "firstInProcess": true,
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRouteBean",
+   "beanParams": [
+    {
+     "name": "requestId",
+     "value": "${requestId}"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true,
+   "outputMappingParams": [
+    {
+     "name": "route",
+     "value": "route"
+    },
+    {
+     "name": "approver",
+     "value": "approver"
+    }
+   ]
+  },
+  {
+   "nodeId": 10,
+   "kind": "condition",
+   "label": "Approval link?",
+   "description": "True when the owner has no EBX access and answers through a signed approval link.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsValueEqualsTo",
+   "conditionLibrary": true,
+   "beanParams": [
+    {
+     "name": "value1",
+     "value": "${route}"
+    },
+    {
+     "name": "value2",
+     "value": "EXTERNAL_LINK"
+    }
+   ]
+  },
+  {
+   "nodeId": 11,
+   "kind": "wait",
+   "label": "Wait for the owner's answer",
+   "description": "The owner received a signed link; the governance profile can also answer on their behalf (POST /ebx-data-catalog/rest/v1/approvals/requests/<id>/decision).",
+   "hiddenInGraphicalView": false,
+   "waitClassName": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.ExternalApprovalWaitTask",
+   "waitResumptionProfile": "Badministrator"
+  },
+  {
+   "nodeId": 12,
+   "kind": "condition",
+   "label": "Approved through the link?",
+   "description": "True when the answer taken by the link (or on the owner's behalf) is APPROVED.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsValueEqualsTo",
+   "conditionLibrary": true,
+   "beanParams": [
+    {
+     "name": "value1",
+     "value": "${externalDecision}"
+    },
+    {
+     "name": "value2",
+     "value": "APPROVED"
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "fromNodeId": 1,
+   "toNodeId": 2,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 2,
+   "toNodeId": 3,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 2,
+   "toNodeId": 8,
+   "role": "ifFalse"
+  },
+  {
+   "fromNodeId": 3,
+   "toNodeId": 4,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 4,
+   "toNodeId": 5,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 5,
+   "toNodeId": 6,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 5,
+   "toNodeId": 7,
+   "role": "ifFalse"
+  },
+  {
+   "fromNodeId": 9,
+   "toNodeId": 10,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 10,
+   "toNodeId": 11,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 10,
+   "toNodeId": 1,
+   "role": "ifFalse"
+  },
+  {
+   "fromNodeId": 11,
+   "toNodeId": 12,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 12,
+   "toNodeId": 3,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 12,
+   "toNodeId": 8,
+   "role": "ifFalse"
+  }
+ ]
+}

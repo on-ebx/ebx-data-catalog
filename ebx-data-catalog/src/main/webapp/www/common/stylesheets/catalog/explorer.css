@@ -1,0 +1,50 @@
+/* Catalog explorers (assets, sources) — on top of marketplace.css (lot 11) */
+.ftcx-views{display:inline-flex;border:1px solid #d8dee8;border-radius:10px;overflow:hidden;height:42px}.ftcx-views button{border:0;background:#fff;color:#667085;padding:0 12px;font-size:16px;cursor:pointer}.ftcx-views button.active{background:var(--ebx-main,#684bc0);color:var(--ebx-main-text,#fff)}
+.ftcx-link{font-size:12px;font-weight:700;color:var(--ebx-main-ink,#684bc0)!important;text-decoration:none!important;white-space:nowrap;padding:0 6px}.ftcx-link:hover{text-decoration:underline!important}
+.ftmk-filters button i{font-style:normal;font-weight:400;opacity:.7;margin-left:3px;font-size:11px}
+.ftcx-pf{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;vertical-align:middle}
+.ftcx-pf-snowflake{background:#e0f2fe;color:#075985;border-color:#bae6fd}.ftcx-pf-databricks{background:#ffedd5;color:#9a3412;border-color:#fed7aa}.ftcx-pf-bigquery{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}.ftcx-pf-postgresql{background:#e0e7ff;color:#3730a3;border-color:#c7d2fe}
+.ftcx-pf-oracle,.ftcx-pf-sqlserver,.ftcx-pf-mysql{background:#fee2e2;color:#991b1b;border-color:#fecaca}.ftcx-pf-h2{background:#f1f5f9;color:#334155;border-color:#e2e8f0}.ftcx-pf-sap{background:#dbeafe;color:#1e3a8a;border-color:#bfdbfe}.ftcx-pf-salesforce{background:#cffafe;color:#155e75;border-color:#a5f3fc}
+.ftcx-pf-ebx{background:#f0eefa;color:#684bc0;border-color:#cdc3ee}.ftcx-pf-kafka{background:#f3f4f6;color:#111827;border-color:#d1d5db}.ftcx-pf-files{background:#fef9c3;color:#854d0e;border-color:#fde68a}.ftcx-pf-bi{background:#fef3c7;color:#92400e;border-color:#fde68a}
+.ftcx-env{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f2f4f7;color:#475467;border:1px solid #e4e7ec;vertical-align:middle}.ftcx-env-prod{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftcx-env-preprod{background:#fffaeb;color:#b54708;border-color:#fedf89}.ftcx-env-dev,.ftcx-env-test{background:#eef2ff;color:#3730a3;border-color:#c7d2fe}
+.ftcx-on{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftcx-off{background:#fef2f2;color:#b42318;border-color:#fecaca}.ftcx-inactive{opacity:.75}.ftcx-inactive:hover{opacity:1}
+.ftcx-scan-ok{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftcx-scan-error{background:#fef2f2;color:#b42318;border-color:#fecaca}.ftcx-scan-partial,.ftcx-scan-never{background:#fffaeb;color:#b54708;border-color:#fedf89}
+.ftcx-status-deprecated{border-style:dashed}.ftcx-status-deleted{opacity:.6}
+.ftcx-numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 10px}.ftcx-numbers div{background:#f8fafc;border:1px solid #e4e7ec;border-radius:8px;padding:6px 8px;text-align:center}.ftcx-numbers b{display:block;font-size:16px;color:#172033}.ftcx-numbers span{font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#98a2b3}.ftcx-numbers .ftcx-bad{border-color:#fecaca;background:#fef2f2}.ftcx-numbers .ftcx-bad b{color:#b42318}
+/* list mode: one compact row per card */
+.ftcx-list .ftmk-grid{display:flex;flex-direction:column;gap:6px}.ftcx-list .ftmk-card{flex-direction:row;align-items:center;gap:12px;padding:8px 14px;border-radius:10px}.ftcx-list .ftmk-card:hover{transform:none}
+.ftcx-list .ftmk-top{margin:0;flex:0 0 150px;gap:6px}.ftcx-list .ftmk-title{flex:1 1 260px;min-width:0}.ftcx-list .ftmk-card h3{font-size:13px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftcx-list .ftmk-qn{flex:1 1 220px;margin:0}
+.ftcx-list .ftmk-desc,.ftcx-list .ftcx-numbers{display:none}.ftcx-list .ftmk-facts{flex:2 1 360px;grid-template-columns:repeat(6,1fr);border:0;padding:0;margin:0;gap:4px 10px}.ftcx-list .ftmk-facts dt{display:none}.ftcx-list .ftmk-facts dd{font-size:11px;color:#475467}
+.ftcx-list .ftmk-chips{flex:1 1 200px;margin:0;min-height:0}.ftcx-list .ftmk-actions{flex:0 0 auto;margin:0}.ftcx-list .ftmk-btn{flex:0 0 auto;padding:5px 9px}
+@media(max-width:900px){.ftcx-list .ftmk-card{flex-wrap:wrap}.ftcx-list .ftmk-facts{grid-template-columns:repeat(3,1fr)}}
+
+/* Source cards (2026-09-16): the four counters overflowed a 260 px card. Wider source cards, counters that shrink,
+   labels that never wrap. */
+.ftcx-sources .ftcx-main .ftmk-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.ftcx-numbers{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ftcx-numbers div{min-width:0;padding:6px 4px}
+.ftcx-numbers span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+
+/* Data product explorer (2026-09-19): key figures that filter, status chips, the channels of a product with in-place
+   Simulate / Publish. */
+.ftpx-kpis{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:0 0 14px}
+.ftpx-kpi{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:128px;padding:10px 14px;border:1px solid #e4e7ec;border-radius:12px;background:#fff;cursor:pointer;text-align:left;font:inherit;transition:border-color .15s,box-shadow .15s}
+.ftpx-kpi:hover{border-color:var(--ebx-main-ink,#684bc0);box-shadow:0 2px 8px color-mix(in srgb,var(--ebx-main,#684bc0) 12%,transparent)}.ftpx-kpi b{font-size:22px;line-height:1.1;color:#172033}.ftpx-kpi span{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#667085;margin-top:2px}
+.ftpx-kpi-warn{border-color:#fedf89;background:#fffaeb}.ftpx-kpi-warn b{color:#b54708}.ftpx-kpi-bad{border-color:#fecaca;background:#fef2f2}.ftpx-kpi-bad b{color:#b42318}
+.ftpx-new{margin-left:auto;align-self:center;white-space:nowrap}
+.ftpx-status{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}.ftpx-status-published{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftpx-status-draft{background:#f2f4f7;color:#475467;border-color:#e4e7ec}.ftpx-status-deprecated{background:#fef2f2;color:#b42318;border-color:#fecaca}
+.ftpx-st-deprecated{opacity:.8;border-style:dashed}.ftpx-st-draft{border-top:3px solid #cbd5e1}.ftpx-st-published{border-top:3px solid #34c38f}
+.ftcx-numbers .ftpx-warn{border-color:#fedf89;background:#fffaeb}.ftcx-numbers .ftpx-warn b{color:#b54708}
+.ftpx-ports{list-style:none;margin:0 0 10px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ftpx-ports li{border:1px solid #e4e7ec;border-radius:8px;padding:5px 8px;background:#fafbfc}
+.ftpx-port-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}.ftpx-port-h a{font-weight:700;color:#344054!important;text-decoration:none!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ftpx-port-h a:hover{color:var(--ebx-main-ink,#684bc0)!important}
+.ftpx-port-h .ftmk-chip{font-size:10px;padding:1px 7px}
+.ftpx-fresh-on_time{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftpx-fresh-late{background:#fef2f2;color:#b42318;border-color:#fecaca}.ftpx-fresh-never_run{background:#fffaeb;color:#b54708;border-color:#fedf89}
+.ftpx-port-btns{margin-left:auto;display:inline-flex;gap:4px}
+.ftpx-mini{border:1px solid #d0d5dd;background:#fff;color:#344054;border-radius:6px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer}.ftpx-mini:hover{border-color:var(--ebx-main-ink,#684bc0);color:var(--ebx-main-ink,#684bc0)}.ftpx-mini[disabled]{opacity:.5;cursor:wait}
+.ftpx-mini-primary{background:var(--ebx-button,#684bc0);border-color:var(--ebx-button,#684bc0);color:var(--ebx-button-text,#fff)}.ftpx-mini-primary:hover{background:var(--ebx-button,#5a3eb0);color:var(--ebx-button-text,#fff)}
+.ftpx-port-notice{font-size:11px;color:#475467}.ftpx-port-notice:empty{display:none}
+.ftpx-noport{font-size:12px;color:#98a2b3;font-style:italic;background:transparent!important;border-style:dashed!important}
+.ftpx-btn-warn{border-color:#fedf89!important;background:#fffaeb!important;color:#b54708!important}
+.ftcx-list .ftpx-ports{display:none}
+.ftpx-port-blocked{background:#fef2f2;color:#b42318;border-color:#fecaca;cursor:help}

@@ -1,0 +1,20 @@
+.ft-glossary{max-width:1280px;margin:auto;padding:28px;color:#26334a;font:15px/1.6 Arial,sans-serif}
+.ft-glossary header{position:relative;padding:28px 32px;border-radius:18px;background:linear-gradient(115deg,var(--ebx-header,#5224a6),var(--ebx-header,#3c4cb1) 55%,var(--ebx-header,#146f80));color:var(--ebx-header-text,white)}
+.ft-glossary header h1{display:block!important;font-size:30px;margin:6px 0;padding:0;color:var(--ebx-header-text,white)}.ft-glossary header p{margin:4px 0}.ft-glossary header>p:first-child{font-size:11px;letter-spacing:2px}.ft-glossary header a{color:var(--ebx-header-text,white)}
+.ftg-tools{display:flex;gap:24px;padding:24px 0;align-items:end}.ftg-tools label:first-child{flex:1}
+.ftg-tools label{display:flex;flex-direction:column;gap:6px;font-weight:bold}
+.ftg-tools input,.ftg-tools select{padding:12px;border:1px solid #ccd2df;border-radius:9px;font:inherit;background:white;color:#26334a}
+.ftg-tools select{height:48px;min-height:48px;box-sizing:border-box;padding:8px 12px}
+.ftg-layout{display:flex;flex-direction:column;gap:16px}
+#ftg-index{display:flex;flex-wrap:wrap;gap:4px}
+#ftg-index button{border:0;border-radius:7px;padding:4px 0;min-width:34px;background:var(--ebx-selection,#f0edf9);color:var(--ebx-main-ink,#513888);font:inherit;cursor:pointer}
+#ftg-index button[aria-pressed=true]{background:var(--ebx-main,#652ab5);color:var(--ebx-main-text,white)}
+.ftg-term{border-bottom:1px solid #e1e5ee;padding:20px 24px;background:white}
+.ftg-term h2{font-size:21px;margin:0 0 8px}.ftg-term a{color:var(--ebx-main-ink,#4b3285);text-decoration:none}.ftg-term a:hover{text-decoration:underline}
+.ftg-synonyms{margin:0 0 10px;font-size:13px;color:#5b6478}.ftg-definition{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ftg-term-footer{display:flex;align-items:center;justify-content:space-between;gap:16px}.ftg-badges{display:flex;gap:8px;flex-wrap:wrap}.ftg-badge{font-size:12px;border-radius:20px;padding:2px 10px;background:#eef0f6}
+.ftg-badge.approved{background:#e5f6ed;color:#256449}.ftg-badge.draft{background:#fff3d6;color:#77521a}
+.ftg-edit{display:inline-block;padding:6px 13px;border:1px solid var(--ebx-main-ink,#6b3bb4);border-radius:7px;color:var(--ebx-main-ink,#4b3285)!important;font-weight:bold;white-space:nowrap}.ftg-edit:hover{background:var(--ebx-selection,#f0eafb);text-decoration:none!important}
+#ftg-more{margin:20px 0;padding:12px 22px;border:0;border-radius:8px;background:var(--ebx-button,#5433a0);color:var(--ebx-button-text,white);cursor:pointer}
+.ft-glossary :focus-visible{outline:3px solid var(--ebx-focus,#9973d8);outline-offset:2px}
+@media(max-width:650px){.ft-glossary{padding:12px}.ftg-tools{flex-wrap:wrap}.ftg-layout{gap:8px}.ftg-term{padding:16px 10px}}

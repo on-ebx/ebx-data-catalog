@@ -1,0 +1,13 @@
+# build outputs
+**/target/
+ebx-data-catalog/src/main/webapp/WEB-INF/lib/*.jar
+# IDE / OS
+.settings/
+.DS_Store
+*.class
+__pycache__/
+*.log
+*.out
+
+# release packages (tools/package.sh)
+dist/

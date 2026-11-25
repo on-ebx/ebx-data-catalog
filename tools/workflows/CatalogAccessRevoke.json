@@ -1,0 +1,213 @@
+{
+  "dataContext": {
+    "variables": [
+      {
+        "name": "dataspace",
+        "defaultValue": "DataCatalog",
+        "direction": "in"
+      },
+      {
+        "name": "dataset",
+        "defaultValue": "DataCatalog",
+        "direction": "in"
+      },
+      {
+        "name": "xpath",
+        "direction": "in"
+      },
+      {
+        "name": "requestId",
+        "direction": "in"
+      },
+      {
+        "name": "revokeMapping",
+        "direction": "out"
+      },
+      {
+        "name": "revokeStatus",
+        "direction": "out"
+      },
+      {
+        "name": "revokeReport",
+        "direction": "out"
+      }
+    ]
+  },
+  "model": {
+    "name": "CatalogAccessRevoke",
+    "label": {
+      "en_US": "Data catalog: access revocation",
+      "fr_FR": "Data catalog : révocation d'un accès",
+      "it_IT": "Data catalog: access revocation"
+    },
+    "description": {
+      "en_US": "Launched by AccessRevocationTask (or by hand) for an expired access: runs the source's revoke statement through ebx-connectors, then marks the request REVOKED or FAILED.",
+      "fr_FR": "Lancé par AccessRevocationTask (ou à la main) pour un accès expiré : exécute l'ordre de révocation via ebx-connectors, puis passe la demande REVOKED ou FAILED.",
+      "it_IT": "Launched by AccessRevocationTask (or by hand) for an expired access: runs the source's revoke statement through ebx-connectors, then marks the request REVOKED or FAILED."
+    },
+    "owner": "Badministrator",
+    "launching": {
+      "quick": true,
+      "synchronous": false
+    },
+    "moduleName": "ebx-data-catalog",
+    "permissionsOnInstances": {
+      "administrate": "Badministrator",
+      "view": "Badministrator",
+      "agentAccessForAdmin": "Badministrator",
+      "agentAccessForInbox": "Badministrator",
+      "creatorIsViewer": true
+    },
+    "modelOrientation": 0,
+    "startNodeId": 1
+  },
+  "nodes": [
+    {
+      "nodeId": 1,
+      "kind": "scriptTask",
+      "label": "Resolve the revoke mapping",
+      "description": "Reads the request and resolves the revoke mapping of its source (no status change).",
+      "firstInProcess": true,
+      "hiddenInGraphicalView": false,
+      "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+      "beanParams": [
+        {
+          "name": "requestId",
+          "value": "${requestId}"
+        }
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true,
+      "outputMappingParams": [
+        {
+          "name": "revokeMapping",
+          "value": "revokeMapping"
+        }
+      ]
+    },
+    {
+      "nodeId": 2,
+      "kind": "scriptTask",
+      "label": "Close the access",
+      "description": "Runs the revoke statement (mapping ${revokeMapping}) on the request through the source's connector.",
+      "hiddenInGraphicalView": false,
+      "scriptClass": "ebx-connectors@com.on.ebx.connect.ebx.workflow.ConnectorScriptTaskBean",
+      "beanParams": [
+        {
+          "name": "dataspace",
+          "value": "${dataspace}"
+        },
+        {
+          "name": "dataset",
+          "value": "${dataset}"
+        },
+        {
+          "name": "xpath",
+          "value": "${xpath}"
+        },
+        {
+          "name": "mappings",
+          "value": "${revokeMapping}"
+        },
+        {
+          "name": "failOnError",
+          "value": "false"
+        }
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true,
+      "outputMappingParams": [
+        {
+          "name": "status",
+          "value": "revokeStatus"
+        },
+        {
+          "name": "report",
+          "value": "revokeReport"
+        }
+      ]
+    },
+    {
+      "nodeId": 3,
+      "kind": "condition",
+      "label": "Access closed?",
+      "hiddenInGraphicalView": false,
+      "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsValueEqualsTo",
+      "beanParams": [
+        {
+          "name": "value1",
+          "value": "${revokeStatus}"
+        },
+        {
+          "name": "value2",
+          "value": "OK"
+        }
+      ],
+      "conditionLibrary": true
+    },
+    {
+      "nodeId": 4,
+      "kind": "scriptTask",
+      "label": "Mark revoked",
+      "hiddenInGraphicalView": false,
+      "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+      "beanParams": [
+        {
+          "name": "requestId",
+          "value": "${requestId}"
+        },
+        {
+          "name": "status",
+          "value": "REVOKED"
+        }
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true
+    },
+    {
+      "nodeId": 5,
+      "kind": "scriptTask",
+      "label": "Mark failed",
+      "hiddenInGraphicalView": false,
+      "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean",
+      "beanParams": [
+        {
+          "name": "requestId",
+          "value": "${requestId}"
+        },
+        {
+          "name": "status",
+          "value": "FAILED"
+        },
+        {
+          "name": "comment",
+          "value": "${revokeReport}"
+        }
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true
+    }
+  ],
+  "links": [
+    {
+      "fromNodeId": 1,
+      "toNodeId": 2,
+      "role": "default"
+    },
+    {
+      "fromNodeId": 2,
+      "toNodeId": 3,
+      "role": "default"
+    },
+    {
+      "fromNodeId": 3,
+      "toNodeId": 4,
+      "role": "ifTrue"
+    },
+    {
+      "fromNodeId": 3,
+      "toNodeId": 5,
+      "role": "ifFalse"
+    }
+  ]
+}

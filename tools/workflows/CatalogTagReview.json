@@ -1,0 +1,241 @@
+{
+ "dataContext": {
+  "variables": [
+   {
+    "name": "dataspace",
+    "defaultValue": "DataCatalog",
+    "direction": "in"
+   },
+   {
+    "name": "dataset",
+    "defaultValue": "DataCatalog",
+    "direction": "in"
+   },
+   {
+    "name": "xpath",
+    "direction": "in"
+   },
+   {
+    "name": "assetId",
+    "direction": "in"
+   },
+   {
+    "name": "assetLabel",
+    "direction": "in"
+   },
+   {
+    "name": "reviewer",
+    "direction": "in"
+   },
+   {
+    "name": "pending",
+    "direction": "out"
+   }
+  ]
+ },
+ "model": {
+  "name": "CatalogTagReview",
+  "label": {
+   "en_US": "Data catalog: tag review",
+   "fr_FR": "Data catalog : revue des étiquettes"
+  },
+  "description": {
+   "en_US": "Opened when an asset has pending tag suggestions: its steward (else owner, then the domain's) reviews them; without EBX access, the governance profile does it for them.",
+   "fr_FR": "Ouvert quand un actif a des suggestions en attente : son steward (sinon owner, puis ceux du domaine) les revoit ; sans accès EBX, le profil de gouvernance le fait pour lui.",
+   "it_IT": "Opened when an asset has pending tag suggestions: its steward (else owner, then the domain's) reviews them; without EBX access, the governance profile does it for them."
+  },
+  "owner": "Badministrator",
+  "launching": {
+   "quick": false,
+   "synchronous": false
+  },
+  "moduleName": "ebx-data-catalog",
+  "permissionsOnInstances": {
+   "administrate": "Badministrator",
+   "view": "Badministrator",
+   "agentAccessForAdmin": "Badministrator",
+   "agentAccessForInbox": "Badministrator",
+   "creatorIsViewer": true
+  },
+  "modelOrientation": 0,
+  "startNodeId": 1
+ },
+ "nodes": [
+  {
+   "nodeId": 1,
+   "kind": "userTask",
+   "label": "Review the tag suggestions",
+   "description": "Accept or reject the tag suggestions of the asset on this screen, then Done. Later ends the review; the next suggestion opens a new one.",
+   "firstInProcess": true,
+   "hiddenInGraphicalView": false,
+   "userTaskVersion": 2,
+   "agentAccess": "allowed",
+   "agentGuidance": "askHuman",
+   "agentInstruction": "List the pending tag suggestions of the asset (TagSuggestion rows of its columns), read origin, confidence and the masked evidence, and propose ACCEPTED or REJECTED for each with a one-line reason; a human confirms before anything is written.",
+   "serviceDeclarationKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@TagReview",
+   "profiles": [
+    "Badministrator"
+   ],
+   "offeredToProfiles": [
+    "Badministrator"
+   ],
+   "input": {
+    "parameters": [
+     {
+      "name": "service",
+      "value": "TagReview"
+     },
+     {
+      "name": "branch",
+      "value": "${dataspace}"
+     },
+     {
+      "name": "instance",
+      "value": "${dataset}"
+     },
+     {
+      "name": "xpath",
+      "value": "${xpath}"
+     }
+    ]
+   },
+   "userTaskBean": {
+    "osdClass": "com.on.ebx.catalog.ebx.workflow.TagReviewUserTask",
+    "params": [
+     {
+      "name": "fallbackProfile",
+      "value": "Badministrator"
+     }
+    ]
+   },
+   "enableReject": true,
+   "enableConfirmationRequest": false,
+   "enableComment": true,
+   "commentStrategyCode": "optional",
+   "customizedAcceptLabel": {
+    "en_US": "Done",
+    "fr_FR": "Terminé"
+   },
+   "customizedRejectLabel": {
+    "en_US": "Later",
+    "fr_FR": "Plus tard"
+   },
+   "termination": {
+    "completionStrategy": "allWorkItemsCompleted",
+    "rejectionThreshold": 0
+   }
+  },
+  {
+   "nodeId": 2,
+   "kind": "condition",
+   "label": "Done?",
+   "description": "True when the reviewer clicked Done, false for Later.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsLastUserTaskAccepted",
+   "conditionLibrary": true
+  },
+  {
+   "nodeId": 3,
+   "kind": "scriptTask",
+   "label": "Count what is left",
+   "description": "Counts the suggestions still pending; ends the review of the asset when none is left.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.TagReviewBean",
+   "beanParams": [
+    {
+     "name": "assetId",
+     "value": "${assetId}"
+    },
+    {
+     "name": "close",
+     "value": "false"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true,
+   "outputMappingParams": [
+    {
+     "name": "pending",
+     "value": "pending"
+    }
+   ]
+  },
+  {
+   "nodeId": 4,
+   "kind": "condition",
+   "label": "Nothing left?",
+   "description": "True when no suggestion of the asset is pending any more.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-root-1.0@com.orchestranetworks.workflow.beans.ConditionIsValueEqualsTo",
+   "conditionLibrary": true,
+   "beanParams": [
+    {
+     "name": "value1",
+     "value": "${pending}"
+    },
+    {
+     "name": "value2",
+     "value": "0"
+    }
+   ]
+  },
+  {
+   "nodeId": 5,
+   "kind": "scriptTask",
+   "label": "End the review",
+   "description": "Ends the review of the asset; the next pending suggestion opens a new one.",
+   "hiddenInGraphicalView": false,
+   "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.TagReviewBean",
+   "beanParams": [
+    {
+     "name": "assetId",
+     "value": "${assetId}"
+    },
+    {
+     "name": "close",
+     "value": "true"
+    }
+   ],
+   "scriptMode": "library",
+   "scriptLibrary": true,
+   "outputMappingParams": [
+    {
+     "name": "pending",
+     "value": "pending"
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "fromNodeId": 1,
+   "toNodeId": 2,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 2,
+   "toNodeId": 3,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 2,
+   "toNodeId": 5,
+   "role": "ifFalse"
+  },
+  {
+   "fromNodeId": 3,
+   "toNodeId": 4,
+   "role": "default"
+  },
+  {
+   "fromNodeId": 4,
+   "toNodeId": 5,
+   "role": "ifTrue"
+  },
+  {
+   "fromNodeId": 4,
+   "toNodeId": 1,
+   "role": "ifFalse"
+  }
+ ]
+}

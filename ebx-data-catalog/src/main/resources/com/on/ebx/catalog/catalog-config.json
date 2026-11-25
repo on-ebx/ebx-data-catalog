@@ -1,0 +1,1463 @@
+{
+  "Tag": [
+    {
+      "code": "ANONYMISED",
+      "label": "Anonymised",
+      "family": "OTHER",
+      "sensitivity": "INTERNAL",
+      "description": "Irreversibly anonymised. No longer personal data, but re-check it after joins with other data.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "BANK_ACCOUNT",
+      "label": "Bank account number (non-IBAN)",
+      "family": "PAYMENT",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Domestic account number, sort code or routing number (US ABA, UK sort code) outside the IBAN format.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "sort code",
+        "routing number",
+        "=aba",
+        "bank code",
+        "code banque",
+        "code guichet",
+        "cle rib",
+        "=bsb"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "BIC",
+      "label": "BIC / SWIFT code",
+      "family": "PAYMENT",
+      "sensitivity": "INTERNAL",
+      "description": "Bank identifier code: 8 or 11 characters (bank, country, location, branch). Identifies a bank, not an account.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "bic",
+        "bic code",
+        "swift",
+        "swift code",
+        "bank identifier code"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "BIOMETRIC",
+      "label": "Biometric data",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Fingerprints, facial or voice templates, iris scans used to identify a person. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "biometric*",
+        "fingerprint*",
+        "face template",
+        "facial template",
+        "facial recognition",
+        "iris scan",
+        "voiceprint",
+        "voice print",
+        "empreinte digitale"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "BINARY"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CARD_EXPIRY",
+      "label": "Card expiry date",
+      "family": "PAYMENT",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Expiry month and year of a payment card. In PCI DSS scope when stored with the card number.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "card expiry",
+        "card expiration",
+        "expiration carte"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "DATE",
+        "INTEGER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CARD_NUMBER",
+      "label": "Payment card number",
+      "family": "PAYMENT",
+      "sensitivity": "RESTRICTED",
+      "description": "16 digits, optional space or dash every four digits (Visa, Mastercard; 15-digit Amex is left to the steward).",
+      "detectionPattern": "(?:[0-9]{4}[ -]?){3}[0-9]{4}",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "card number",
+        "cardnumber",
+        "credit card",
+        "creditcard",
+        "=pan",
+        "carte bancaire",
+        "numero carte"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CARD_SECURITY_CODE",
+      "label": "Card security code (CVV)",
+      "family": "PAYMENT",
+      "sensitivity": "RESTRICTED",
+      "description": "CVV/CVC of a payment card. PCI DSS forbids storing it after authorisation; finding it in data is an incident.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "cvv",
+        "cvv2",
+        "cvc",
+        "cvc2",
+        "card security code",
+        "card verification",
+        "cryptogramme"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CERTIFIED",
+      "label": "Certified",
+      "family": "QUALITY",
+      "sensitivity": "INTERNAL",
+      "description": "Reviewed and approved by the data owner.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CHILD_DATA",
+      "label": "Data about minors",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Rows describe children under the age of digital consent. Consent and retention rules are stricter.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "=minor",
+        "is minor",
+        "=child",
+        "parental consent",
+        "legal guardian",
+        "guardian name"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "COMPANY_REGISTRATION",
+      "label": "Company registration number",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "Registry identifier of an organisation: SIREN/SIRET, D-U-N-S, Companies House, Handelsregister, KvK.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "siren",
+        "siret",
+        "duns",
+        "company number",
+        "company registration",
+        "registration number",
+        "trade register",
+        "commercial register",
+        "=rcs",
+        "kvk",
+        "handelsregister",
+        "registre commerce"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CONTRACT_TERMS",
+      "label": "Contract terms",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Commercial conditions of contracts with customers, suppliers or partners, such as prices, penalties and durations.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "contract terms",
+        "contractual terms",
+        "penalty clause",
+        "rebate agreement"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "COST_AND_MARGIN",
+      "label": "Cost, price and margin",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Purchase costs, cost prices, margins, discount conditions and pricing strategy.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "margin",
+        "margins",
+        "marge",
+        "cost price",
+        "unit cost",
+        "standard cost",
+        "purchase price",
+        "purchasing price",
+        "prix achat",
+        "prix de revient",
+        "landed cost",
+        "cogs"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "CRIMINAL_RECORD",
+      "label": "Criminal convictions and offences",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Convictions, offences, sanctions-list or background-check results about a person. Regulated by GDPR article 10.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "criminal*",
+        "conviction*",
+        "offence*",
+        "offense*",
+        "casier judiciaire",
+        "background check"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "BOOLEAN",
+        "DATE"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "DATE_OF_BIRTH",
+      "label": "Date of birth",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Birth date of a natural person.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "birth",
+        "birthdate",
+        "birthday",
+        "dob",
+        "naissance"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "DATE",
+        "TIMESTAMP",
+        "INTEGER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "DEPRECATED",
+      "label": "Deprecated",
+      "family": "QUALITY",
+      "sensitivity": "INTERNAL",
+      "description": "Do not build new usages on this asset.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "DRIVING_LICENCE",
+      "label": "Driving licence number",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Driving licence number of a person.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "driving licence",
+        "driving license",
+        "driver licence",
+        "driver license",
+        "drivers licence",
+        "drivers license",
+        "permis conduire",
+        "permis de conduire"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "EMAIL",
+      "label": "Email address",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Values look like an email address.",
+      "detectionPattern": "[^@\\s]+@[^@\\s]+\\.[A-Za-z]{2,}",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "email",
+        "emails",
+        "e mail",
+        "mail",
+        "courriel",
+        "mel"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": true,
+      "autoApply": true,
+      "active": true
+    },
+    {
+      "code": "ETHNIC_ORIGIN",
+      "label": "Racial or ethnic origin",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Race, ethnicity or ethnic background of a person. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "ethnic*",
+        "ethnie",
+        "origine ethnique",
+        "racial origin",
+        "=race"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "EXTERNAL_DATA",
+      "label": "Third-party data",
+      "family": "BUSINESS",
+      "sensitivity": "INTERNAL",
+      "description": "Bought or fetched from an outside provider (D&B, GLEIF, INSEE, geocoding). Check the licence before reuse or redistribution.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "GENDER",
+      "label": "Gender / civility",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Sex, gender or title (Mr, Mrs) of a person.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "gender",
+        "=sex",
+        "civility",
+        "civilite",
+        "salutation"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "GENETIC",
+      "label": "Genetic data",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "DNA sequences, genetic test results or inherited characteristics of a person. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "genetic*",
+        "genom*",
+        "=dna",
+        "dna sequence",
+        "dna test",
+        "genotype*"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "BINARY"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "GEOLOCATION",
+      "label": "Precise geolocation of a person",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "GPS coordinates or location history tied to a person or a personal device. The coordinates of a store, a site or a company are not.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "latitude",
+        "longitude",
+        "=lat",
+        "=lon",
+        "=lng",
+        "geolocation",
+        "geo location",
+        "gps",
+        "coordinates",
+        "geo point",
+        "geopoint"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "DECIMAL"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "GOLDEN_SOURCE",
+      "label": "Golden source",
+      "family": "QUALITY",
+      "sensitivity": "INTERNAL",
+      "description": "The authoritative asset for its subject; prefer it over copies.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "GTIN",
+      "label": "Product code (GTIN / EAN / UPC)",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "Global trade item number printed on the barcode: 8, 12, 13 or 14 digits with a check digit.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "gtin",
+        "gtin13",
+        "gtin14",
+        "ean",
+        "ean8",
+        "ean13",
+        "upc",
+        "barcode",
+        "bar code",
+        "code barre",
+        "code ean"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "HEALTH",
+      "label": "Health data",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "diagnos*",
+        "health",
+        "=medical",
+        "medical record",
+        "medical history",
+        "medical condition",
+        "sante",
+        "illness",
+        "disease",
+        "allerg*",
+        "disabilit*",
+        "pathology"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "IBAN",
+      "label": "IBAN",
+      "family": "PAYMENT",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Country code, two check digits, 11 to 30 alphanumerics.",
+      "detectionPattern": "[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "iban",
+        "=rib",
+        "bank account",
+        "bankaccount"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "IP_ADDRESS",
+      "label": "IP address",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "INTERNAL",
+      "description": "IPv4 address.",
+      "detectionPattern": "((25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])",
+      "detectionThreshold": 90,
+      "nameHints": [
+        "=ip",
+        "ip address",
+        "ipaddress",
+        "ipaddr",
+        "client ip",
+        "remote addr"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": true,
+      "active": true
+    },
+    {
+      "code": "KNOWN_ISSUE",
+      "label": "Known quality issue",
+      "family": "QUALITY",
+      "sensitivity": "INTERNAL",
+      "description": "A documented quality problem affects this data (gaps, duplicates, late loads). Read the alerts or the description before use.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "KPI",
+      "label": "KPI / analytical data",
+      "family": "BUSINESS",
+      "sensitivity": "INTERNAL",
+      "description": "Aggregated or calculated indicators used for steering and reporting, such as dashboards, cubes and marts.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "LEGAL_HOLD",
+      "label": "Legal hold",
+      "family": "OTHER",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Under litigation or investigation hold: do not purge or alter, even past its retention period.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "LEI",
+      "label": "Legal Entity Identifier (LEI)",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "ISO 17442 identifier of a legal entity: 18 alphanumerics then 2 check digits (GLEIF).",
+      "detectionPattern": "(?=[0-9]*[A-Z])[0-9A-Z]{18}[0-9]{2}",
+      "detectionThreshold": 90,
+      "nameHints": [
+        "lei",
+        "lei code",
+        "legal entity identifier"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "MASTER_DATA",
+      "label": "Master data",
+      "family": "BUSINESS",
+      "sensitivity": "INTERNAL",
+      "description": "Core business entities shared across processes: customers, products, suppliers, sites, employees.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "NATIONALITY",
+      "label": "Nationality",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Citizenship or nationality of a person. The country of a company or a store is not personal data.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "nationality",
+        "nationalite",
+        "citizenship"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "NATIONAL_ID",
+      "label": "National identity number",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Identity card or national identification number of a person, other than the French NIR which has its own tag.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "national id",
+        "nationalid",
+        "national identity",
+        "national identification",
+        "id card",
+        "identity card",
+        "identity number",
+        "carte identite",
+        "=cni",
+        "=dni"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "NIR",
+      "label": "French social security number (NIR)",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "15-digit French NIR: sex, year, month, department, commune, order, key.",
+      "detectionPattern": "[12][0-9]{2}(0[1-9]|1[0-2]|20|[3-9][0-9])(0[1-9]|[1-8][0-9]|9[0-9]|2A|2B)[0-9]{3}[0-9]{3}[0-9]{2}",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "=nir",
+        "ssn",
+        "social security",
+        "securite sociale",
+        "=secu",
+        "numero secu",
+        "national insurance"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "ONLINE_IDENTIFIER",
+      "label": "Online or device identifier",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Cookie IDs, advertising IDs, device IDs, IMEI or MAC addresses, login names that single out a person online.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "cookie",
+        "cookie id",
+        "device id",
+        "deviceid",
+        "advertising id",
+        "idfa",
+        "gaid",
+        "imei",
+        "mac address",
+        "user agent",
+        "session id",
+        "=login",
+        "username",
+        "user name"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "OPEN_DATA",
+      "label": "Open data",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "Published under an open licence, or safe to publish. Check that no other tag makes it sensitive.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PASSPORT_NUMBER",
+      "label": "Passport number",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Passport number of a person; often stored with its country and expiry date.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "passport",
+        "passeport"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PERSONAL_DATA",
+      "label": "Personal data (GDPR)",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Umbrella tag: any attribute that identifies a natural person directly or indirectly. Applied together with a specific tag (email, phone...).",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PERSONAL_TAX_ID",
+      "label": "Personal tax identifier",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Tax identification number of a natural person (French SPI number, US SSN/ITIN used for tax). Company tax numbers are VAT_NUMBER.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "tax id",
+        "taxid",
+        "tax identification",
+        "tax number",
+        "taxpayer",
+        "=tin",
+        "=itin",
+        "numero fiscal",
+        "identifiant fiscal"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PERSON_IDENTIFIER",
+      "label": "Person identifier",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "INTERNAL",
+      "description": "Internal number of a customer, employee, patient or member. Pseudonymous, but still personal data when it can be linked back to the person.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "customer id",
+        "customer number",
+        "customer no",
+        "customerid",
+        "client id",
+        "client number",
+        "employee id",
+        "employee number",
+        "employeeid",
+        "personnel number",
+        "patient id",
+        "member id",
+        "member number",
+        "matricule"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PERSON_NAME",
+      "label": "Person name",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "First name, last name or full name. Suggested from the column name or by the language model, never from values.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "first name",
+        "last name",
+        "firstname",
+        "lastname",
+        "full name",
+        "fullname",
+        "surname",
+        "given name",
+        "family name",
+        "prenom",
+        "middle name",
+        "maiden name",
+        "nom famille",
+        "nom usage",
+        "nom naissance"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PHONE",
+      "label": "Phone number",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Values look like a phone number: optional +country code, then digit groups separated by spaces, dots or dashes (at least two separators).",
+      "detectionPattern": "(\\+[0-9]{1,3}[ .-]?)?(\\(?[0-9]{1,4}\\)?[ .-]){2,}[0-9]{2,4}",
+      "detectionThreshold": 90,
+      "nameHints": [
+        "phone",
+        "telephone",
+        "tel",
+        "gsm",
+        "fax",
+        "=mobile",
+        "mobile phone",
+        "mobile number",
+        "cellphone",
+        "cell phone",
+        "=portable"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "POLITICAL_OPINION",
+      "label": "Political opinions",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Political views, party membership or donations of a person. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "political opinion*",
+        "political party",
+        "political affiliation",
+        "party affiliation",
+        "opinion politique"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "POSTAL_ADDRESS",
+      "label": "Postal address",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Street, city or full address of a person.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "address",
+        "addresses",
+        "adresse",
+        "street",
+        "rue",
+        "zip",
+        "zipcode",
+        "postcode",
+        "post code",
+        "postal code",
+        "code postal",
+        "postal zone",
+        "city",
+        "ville",
+        "town",
+        "-mail",
+        "-email",
+        "-e",
+        "-ip",
+        "-web",
+        "-url",
+        "-mac",
+        "-internet",
+        "-server",
+        "-remote",
+        "-ipaddress",
+        "@line",
+        "@line1",
+        "@line2",
+        "@line3",
+        "@number",
+        "@num",
+        "@no",
+        "@box",
+        "@complement",
+        "@building",
+        "@floor",
+        "@district",
+        "@province",
+        "@locality",
+        "@state",
+        "@region",
+        "@house",
+        "@housenumber",
+        "@streetnumber"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "PSEUDONYMISED",
+      "label": "Pseudonymised personal data",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "CONFIDENTIAL",
+      "description": "Personal data with direct identifiers replaced by a hash or token. Can be re-identified with the key, so it stays personal data under GDPR.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "pseudonym*",
+        "hashed",
+        "tokenised",
+        "tokenized"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "BINARY"
+      ],
+      "peopleOnly": true,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "REFERENCE_DATA",
+      "label": "Reference data",
+      "family": "BUSINESS",
+      "sensitivity": "INTERNAL",
+      "description": "Code lists and classifications that other data points to: countries, currencies, units, statuses.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "REGULATORY_REPORTING",
+      "label": "Regulatory reporting",
+      "family": "OTHER",
+      "sensitivity": "INTERNAL",
+      "description": "Feeds a statutory or regulatory report (financial statements, SOX, MDR vigilance, tax). Changes need controlled sign-off.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "RELIGIOUS_BELIEF",
+      "label": "Religious or philosophical beliefs",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Religion, faith or philosophical beliefs of a person, including dietary choices recorded for that reason. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "religion",
+        "religious",
+        "faith",
+        "confession",
+        "croyance*"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "SALARY",
+      "label": "Salary / compensation",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "RESTRICTED",
+      "description": "Pay, bonus or any compensation figure.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "salary",
+        "salaire",
+        "wage",
+        "wages",
+        "payroll",
+        "compensation",
+        "remuneration",
+        "gross pay",
+        "net pay",
+        "=pay",
+        "=bonus",
+        "annual bonus"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "INTEGER",
+        "DECIMAL"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "SECRET",
+      "label": "Secret / credential",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "RESTRICTED",
+      "description": "Passwords, tokens, API keys stored in data.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "password",
+        "passwd",
+        "pwd",
+        "secret",
+        "client secret",
+        "token",
+        "access token",
+        "api key",
+        "apikey",
+        "private key"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "SEX_LIFE_ORIENTATION",
+      "label": "Sex life or sexual orientation",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Sexual orientation or sex life of a person. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "sexual orientation",
+        "sexual preference",
+        "orientation sexuelle",
+        "sex life"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "TRADE_SECRET",
+      "label": "Trade secret / intellectual property",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "RESTRICTED",
+      "description": "Formulas, recipes, R&D results, source code or designs whose value depends on staying secret.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "formulation",
+        "recipe",
+        "recette",
+        "source code"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "TRADE_UNION",
+      "label": "Trade union membership",
+      "family": "PERSONAL_DATA",
+      "sensitivity": "RESTRICTED",
+      "description": "Whether a person belongs to a trade union, or their union role. Special category under GDPR article 9.",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "trade union",
+        "union member*",
+        "labor union",
+        "labour union",
+        "syndicat",
+        "syndical",
+        "syndique"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER",
+        "BOOLEAN"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "TRANSACTIONAL_DATA",
+      "label": "Transactional data",
+      "family": "BUSINESS",
+      "sensitivity": "INTERNAL",
+      "description": "Business events recorded over time: orders, invoices, payments, movements, logs.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "UDI",
+      "label": "Unique Device Identification (UDI)",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "UDI-DI or Basic UDI-DI of a medical device (EU MDR/IVDR, EUDAMED, FDA GUDID).",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "udi",
+        "basic udi"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "UNPUBLISHED_FINANCIALS",
+      "label": "Unpublished financial results",
+      "family": "CONFIDENTIAL",
+      "sensitivity": "RESTRICTED",
+      "description": "Revenue, earnings or forecasts not yet published. Inside information: restrict and log access until release.",
+      "detectionThreshold": 80,
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    },
+    {
+      "code": "VAT_NUMBER",
+      "label": "VAT number",
+      "family": "BUSINESS",
+      "sensitivity": "PUBLIC",
+      "description": "Intra-community VAT identifier: EU country prefix (EL for Greece) then the national format, plus GB and CHE…MWST/TVA/IVA.",
+      "detectionPattern": "(ATU[0-9]{8}|BE[01][0-9]{9}|BG[0-9]{9,10}|CY[0-9]{8}[A-Z]|CZ[0-9]{8,10}|DE[0-9]{9}|DK[0-9]{8}|EE[0-9]{9}|EL[0-9]{9}|ES[A-Z0-9][0-9]{7}[A-Z0-9]|FI[0-9]{8}|FR[0-9A-Z]{2}[0-9]{9}|HR[0-9]{11}|HU[0-9]{8}|IE[0-9][A-Z0-9][0-9]{5}[A-Z]{1,2}|IT[0-9]{11}|LT([0-9]{9}|[0-9]{12})|LU[0-9]{8}|LV[0-9]{11}|MT[0-9]{8}|NL[0-9]{9}B[0-9]{2}|PL[0-9]{10}|PT[0-9]{9}|RO[0-9]{2,10}|SE[0-9]{12}|SI[0-9]{8}|SK[0-9]{10}|GB([0-9]{9}|[0-9]{12})|CHE[0-9]{9}(MWST|TVA|IVA))",
+      "detectionThreshold": 80,
+      "nameHints": [
+        "vat",
+        "vat number",
+        "vat id",
+        "vatin",
+        "tva",
+        "numero tva",
+        "intracom*",
+        "intra community",
+        "ust id",
+        "ustid",
+        "-rate",
+        "-amount",
+        "-code",
+        "-regime",
+        "-exempt",
+        "-exemption",
+        "-included",
+        "-incl",
+        "-excl",
+        "-percent",
+        "-percentage",
+        "-group",
+        "-base",
+        "-total",
+        "-taux",
+        "-montant"
+      ],
+      "dataTypes": [
+        "STRING",
+        "OTHER"
+      ],
+      "peopleOnly": false,
+      "autoApply": false,
+      "active": true
+    }
+  ],
+  "Domain": [
+    {
+      "code": "CUSTOMER",
+      "label": "Customer",
+      "description": "Everything describing who buys from us. In ON EBX: the B2C customers (households, people, addresses, cross-references to the source systems) and the customer accounts; in the warehouse: SALES.CUSTOMER and its lifetime value. Business domain 'Sales' of the BusinessMetadata dataset.",
+      "owner": "crm-team@corp.example",
+      "displayOrder": 10
+    },
+    {
+      "code": "SALES",
+      "label": "Sales",
+      "description": "Orders, order lines and their lifecycle from basket to shipment (warehouse). The sales network itself - stores, channels, sales organisations - is governed in ON EBX under the Locations domain. BusinessMetadata domain 'Sales'.",
+      "owner": "sales-ops@corp.example",
+      "displayOrder": 20
+    },
+    {
+      "code": "FINANCE",
+      "label": "Finance",
+      "description": "Revenue, invoicing, payments and the figures reported to the board (warehouse); the chart of accounts and the ISO currencies are governed in ON EBX. BusinessMetadata domain 'Finance'.",
+      "owner": "finance-bi@corp.example",
+      "displayOrder": 30
+    },
+    {
+      "code": "PRODUCT",
+      "label": "Product & supply",
+      "description": "What we sell and buy. In ON EBX: the burger products (product lines, ingredients, menus) and the SAP-style material master (MARA and its plant, sales, valuation views, prices, documents, gas and regulatory data); in the warehouse: PRODUCT.PRODUCT, suppliers and stock.",
+      "owner": "product-data@corp.example",
+      "displayOrder": 40
+    },
+    {
+      "code": "MARKETING",
+      "label": "Marketing",
+      "description": "Campaigns, leads and attribution; personal data under marketing consent (warehouse). BusinessMetadata domain 'Marketing'.",
+      "owner": "marketing-ops@corp.example",
+      "displayOrder": 50
+    },
+    {
+      "code": "HR",
+      "label": "Human resources",
+      "description": "Employees, persons, contracts, assignments and organisation units governed in ON EBX (Employees dataset, current organisation), plus the payroll extract of the warehouse. Restricted by default. BusinessMetadata domain 'Human Resources'.",
+      "owner": "hr-data@corp.example",
+      "displayOrder": 60
+    },
+    {
+      "code": "PARTY",
+      "label": "Parties & legal entities",
+      "description": "Third parties as legal persons: companies with their identifiers (LEI, registration numbers), addresses, bank accounts, contacts and relationships, enriched from GLEIF and Wikidata; the legacy legal-entity model. Golden records are produced by Match and Merge. BusinessMetadata domain 'Business Development & Corporate Strategy'.",
+      "owner": "party-data@corp.example",
+      "displayOrder": 70
+    },
+    {
+      "code": "LOCATION",
+      "label": "Locations & sites",
+      "description": "Physical places we operate or sell from: points of sale (stores, corners, opening hours, ERP attributes) and the hotel portfolio with its points of interest. Geocoded; countries reference the ISO list.",
+      "owner": "retail-network@corp.example",
+      "displayOrder": 80
+    },
+    {
+      "code": "REFERENCE",
+      "label": "Reference data",
+      "description": "Shared code lists governed in ON EBX and published to every platform: ISO 3166 countries and subdivisions, ISO 4217 currencies, ISO 639 languages and locales, GS1 GPC, MSCI GICS, NAICS and NUCC classifications. The warehouse's REFERENCE schema is a copy. BusinessMetadata domain 'Common'.",
+      "owner": "data-office@corp.example",
+      "displayOrder": 90
+    },
+    {
+      "code": "MEDICAL_DEVICES",
+      "label": "Medical devices (EUDAMED)",
+      "description": "The European database on medical devices as loaded from the public open data: economic operators (manufacturers, authorised representatives, importers), Basic UDI-DI and UDI-DI, certificates and notified-body applications, four-year review reports. Cross-checked against the regulatory block of the material master.",
+      "owner": "regulatory-affairs@corp.example",
+      "displayOrder": 100
+    },
+    {
+      "code": "GOVERNANCE",
+      "label": "Data governance & privacy",
+      "description": "The metadata ON EBX keeps about itself and about the information system: business glossary, organisations, processes and policies (BusinessMetadata), applications, tables, attributes and flows (TechnicalMetadata), the GDPR register (processing activities, consents, breaches, data-subject requests) and the supervision of workflows and validation. BusinessMetadata domain 'Information Technology'.",
+      "owner": "data-office@corp.example",
+      "displayOrder": 110
+    }
+  ],
+  "GlossaryTerm": [
+    {
+      "code": "VAT_NUMBER",
+      "label": "VAT number",
+      "definition": "Intra-community VAT identifier of a taxable business: a two-letter country prefix (EL for Greece) then the national number; also the UK VAT number and the Swiss CHE…MWST/TVA/IVA.",
+      "synonyms": [
+        "VAT ID",
+        "VATIN",
+        "VAT identification number",
+        "Numéro de TVA",
+        "TVA intracommunautaire",
+        "USt-IdNr"
+      ],
+      "status": "APPROVED",
+      "tags": [
+        "VAT_NUMBER"
+      ]
+    },
+    {
+      "code": "GTIN",
+      "label": "GTIN",
+      "definition": "Global Trade Item Number of a product, printed on its barcode: 8, 12, 13 or 14 digits ending with a check digit (EAN-8, UPC-A, EAN-13, GTIN-14).",
+      "synonyms": [
+        "EAN",
+        "EAN code",
+        "UPC",
+        "Barcode",
+        "Code EAN",
+        "Code-barres"
+      ],
+      "status": "APPROVED",
+      "tags": [
+        "GTIN"
+      ]
+    },
+    {
+      "code": "LEI",
+      "label": "Legal Entity Identifier",
+      "definition": "20-character ISO 17442 code issued by a local operating unit of the GLEIF network; identifies a legal entity worldwide.",
+      "synonyms": [
+        "LEI",
+        "LEI code"
+      ],
+      "status": "APPROVED",
+      "tags": [
+        "LEI"
+      ]
+    },
+    {
+      "code": "REGISTRATION_NUMBER",
+      "label": "Registration number",
+      "definition": "Identifier given to a company by a business register (SIREN/SIRET in France, Companies House number in the UK, Handelsregister, KvK, D-U-N-S).",
+      "synonyms": [
+        "Company registration number",
+        "SIREN",
+        "SIRET",
+        "Companies House number",
+        "Trade register number"
+      ],
+      "status": "APPROVED",
+      "tags": [
+        "COMPANY_REGISTRATION"
+      ]
+    },
+    {
+      "code": "UDI_DI",
+      "label": "UDI-DI",
+      "definition": "Device Identifier part of the Unique Device Identification (EU MDR/IVDR, EUDAMED, FDA GUDID): identifies a specific version or model of a medical device.",
+      "synonyms": [
+        "UDI",
+        "Device identifier"
+      ],
+      "status": "APPROVED",
+      "tags": [
+        "UDI"
+      ]
+    }
+  ]
+}

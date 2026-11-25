@@ -1,0 +1,49 @@
+{
+  "dataContext": {
+    "variables": [
+      {"name": "dataspace", "defaultValue": "DataCatalog", "direction": "in"},
+      {"name": "dataset", "defaultValue": "DataCatalog", "direction": "in"},
+      {"name": "xpath", "direction": "in"},
+      {"name": "mappings", "defaultValue": "Catalog alert: ChatWebhook", "direction": "in"},
+      {"name": "report", "direction": "out"},
+      {"name": "okCount", "direction": "out"},
+      {"name": "errorCount", "direction": "out"},
+      {"name": "status", "direction": "out"},
+      {"name": "runId", "direction": "out"}
+    ]
+  },
+  "model": {
+    "name": "CatalogAlertDispatch",
+    "label": {"en_US": "Data catalog: dispatch an alert", "fr_FR": "Data catalog : envoi d'une alerte"},
+    "description": {
+      "en_US": "Launched for every new Alert row: runs the outbound mapping named in ${mappings} through the ebx-connectors script task, which posts the alert to Slack or Teams.",
+      "fr_FR": "Lancé pour chaque nouvelle alerte : exécute le mapping sortant nommé dans ${mappings} via la tâche script ebx-connectors, qui la poste sur Slack ou Teams.",
+      "it_IT": "Launched for every new Alert row: runs the outbound mapping named in ${mappings} through the ebx-connectors script task, which posts the alert to Slack or Teams."
+    },
+    "owner": "Badministrator",
+    "launching": {"quick": true, "synchronous": false},
+    "moduleName": "ebx-connectors",
+    "permissionsOnInstances": {"administrate": "Badministrator", "view": "Badministrator", "agentAccessForAdmin": "Badministrator", "agentAccessForInbox": "Badministrator", "creatorIsViewer": true},
+    "modelOrientation": 0,
+    "startNodeId": 1
+  },
+  "nodes": [
+    {
+      "nodeId": 1, "kind": "scriptTask", "label": "Post the alert",
+      "description": "Runs the outbound mapping ${mappings} on the alert ${xpath}.",
+      "firstInProcess": true,
+      "scriptClass": "ebx-connectors@com.on.ebx.connect.ebx.workflow.ConnectorScriptTaskBean",
+      "beanParams": [
+        {"name": "dataspace", "value": "${dataspace}"}, {"name": "dataset", "value": "${dataset}"},
+        {"name": "xpath", "value": "${xpath}"}, {"name": "mappings", "value": "${mappings}"},
+        {"name": "failOnError", "value": "false"}
+      ],
+      "scriptMode": "library", "scriptLibrary": true,
+      "outputMappingParams": [
+        {"name": "report", "value": "report"}, {"name": "okCount", "value": "okCount"}, {"name": "errorCount", "value": "errorCount"},
+        {"name": "status", "value": "status"}, {"name": "runId", "value": "runId"}
+      ]
+    }
+  ],
+  "links": []
+}

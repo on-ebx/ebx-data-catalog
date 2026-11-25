@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module xmlns="urn:ebx-schemas:module_2.4" xmlns:xsi="https://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="urn:ebx-schemas:module_2.4 https://schema.orchestranetworks.com/module_2.4.xsd">
+	<name>ebx-data-catalog</name>
+	<publicPath>ebx-data-catalog</publicPath>
+	<services>
+	</services>
+	<beans>
+		<bean className="com.on.ebx.catalog.ebx.workflow.AccessRequestStatusBean">
+			<documentation xml:lang="en-US">
+				<label>Data catalog: access request status</label>
+				<description>Moves an access request to a status (APPROVED, REJECTED, GRANTED, FAILED, REVOKED, EXPIRED; empty = no change) with its timestamps, and outputs the grant / revoke mapping labels of the request's source for the ebx-connectors script task.</description>
+			</documentation>
+			<documentation xml:lang="fr-FR">
+				<label>Data catalog : statut d'une demande d'accès</label>
+				<description>Fait passer une demande d'accès à un statut (APPROVED, REJECTED, GRANTED, FAILED, REVOKED, EXPIRED ; vide = inchangé) avec ses horodatages, et fournit les libellés des mappings d'ouverture / de révocation de la source pour la tâche script ebx-connectors.</description>
+			</documentation>
+			<properties>
+				<property name="requestId" input="true"><documentation xml:lang="en-US"><label>Access request id</label></documentation><documentation xml:lang="fr-FR"><label>Identifiant de la demande d'accès</label></documentation></property>
+				<property name="status" input="true"><documentation xml:lang="en-US"><label>Target status (APPROVED, REJECTED, GRANTED, FAILED, REVOKED, EXPIRED; empty = no change)</label></documentation><documentation xml:lang="fr-FR"><label>Statut cible (APPROVED, REJECTED, GRANTED, FAILED, REVOKED, EXPIRED ; vide = inchangé)</label></documentation></property>
+				<property name="comment" input="true"><documentation xml:lang="en-US"><label>Decision comment (optional)</label></documentation><documentation xml:lang="fr-FR"><label>Commentaire de décision (optionnel)</label></documentation></property>
+				<property name="grantMapping" output="true"><documentation xml:lang="en-US"><label>Label of the grant mapping of the source</label></documentation><documentation xml:lang="fr-FR"><label>Libellé du mapping d'ouverture de la source</label></documentation></property>
+				<property name="revokeMapping" output="true"><documentation xml:lang="en-US"><label>Label of the revoke mapping of the source</label></documentation><documentation xml:lang="fr-FR"><label>Libellé du mapping de révocation de la source</label></documentation></property>
+				<property name="requestLabel" output="true"><documentation xml:lang="en-US"><label>Request label (requester → asset)</label></documentation><documentation xml:lang="fr-FR"><label>Libellé de la demande (demandeur → actif)</label></documentation></property>
+				<property name="dbUser" output="true"><documentation xml:lang="en-US"><label>Account to grant</label></documentation><documentation xml:lang="fr-FR"><label>Compte à autoriser</label></documentation></property>
+				<property name="owner" output="true"><documentation xml:lang="en-US"><label>Approver of the request (name)</label></documentation><documentation xml:lang="fr-FR"><label>Approbateur de la demande (nom)</label></documentation></property>
+				<property name="decidedBy" input="true"><documentation xml:lang="en-US"><label>Decided by (optional; default: the user of the last completed task)</label></documentation><documentation xml:lang="fr-FR"><label>Décidée par (optionnel ; par défaut : l'utilisateur de la dernière tâche terminée)</label></documentation></property>
+			</properties>
+		</bean>
+		<bean className="com.on.ebx.catalog.ebx.workflow.AccessRouteBean">
+			<documentation xml:lang="en-US">
+				<label>Data catalog: route an access request</label>
+				<description>Finds the approver of an access request (owner of the asset, else of the data product, else of the domain), records it with the route of the decision and outputs the route: EBX_USER, EBX_ROLE, ON_BEHALF (governance profile decides for an owner without EBX access), EXTERNAL_LINK (signed approval link) or NO_APPROVER.</description>
+			</documentation>
+			<documentation xml:lang="fr-FR">
+				<label>Data catalog : aiguiller une demande d'accès</label>
+				<description>Trouve l'approbateur d'une demande d'accès (owner de l'actif, sinon du produit de données, sinon du domaine), l'enregistre avec le circuit de décision et fournit ce circuit : EBX_USER, EBX_ROLE, ON_BEHALF (le profil de gouvernance décide pour un owner sans accès EBX), EXTERNAL_LINK (lien d'approbation signé) ou NO_APPROVER.</description>
+			</documentation>
+			<properties>
+				<property name="requestId" input="true"><documentation xml:lang="en-US"><label>Access request id</label></documentation><documentation xml:lang="fr-FR"><label>Identifiant de la demande d'accès</label></documentation></property>
+				<property name="route" output="true"><documentation xml:lang="en-US"><label>Route of the decision</label></documentation><documentation xml:lang="fr-FR"><label>Circuit de décision</label></documentation></property>
+				<property name="approver" output="true"><documentation xml:lang="en-US"><label>Approver (name)</label></documentation><documentation xml:lang="fr-FR"><label>Approbateur (nom)</label></documentation></property>
+			</properties>
+		</bean>
+		<bean className="com.on.ebx.catalog.ebx.workflow.ExternalApprovalWaitTask">
+			<documentation xml:lang="en-US">
+				<label>Data catalog: wait for the approval link</label>
+				<description>Waiting step of an access request whose data owner has no EBX access: sends the owner a signed approval link and resumes with externalDecision, externalDecidedBy and externalComment (read from the data context variable requestId).</description>
+			</documentation>
+			<documentation xml:lang="fr-FR">
+				<label>Data catalog : attente du lien d'approbation</label>
+				<description>Étape d'attente d'une demande d'accès dont le data owner n'a pas accès à EBX : envoie au responsable un lien d'approbation signé et reprend avec externalDecision, externalDecidedBy et externalComment (lit la variable requestId du contexte).</description>
+			</documentation>
+		</bean>
+		<bean className="com.on.ebx.catalog.ebx.workflow.TagReviewBean">
+			<documentation xml:lang="en-US">
+				<label>Data catalog: tag review status</label>
+				<description>Counts the tag suggestions of an asset still pending and ends the asset's review when none is left, or when close is true (the reviewer postponed it).</description>
+			</documentation>
+			<documentation xml:lang="fr-FR">
+				<label>Data catalog : état de la revue d'étiquettes</label>
+				<description>Compte les suggestions d'étiquettes encore en attente sur un actif et termine la revue de l'actif quand il n'en reste plus, ou quand close vaut true (revue reportée).</description>
+			</documentation>
+			<properties>
+				<property name="assetId" input="true"><documentation xml:lang="en-US"><label>Asset id</label></documentation><documentation xml:lang="fr-FR"><label>Identifiant de l'actif</label></documentation></property>
+				<property name="close" input="true"><documentation xml:lang="en-US"><label>End the review even if suggestions are pending (true / false)</label></documentation><documentation xml:lang="fr-FR"><label>Terminer la revue même s'il reste des suggestions (true / false)</label></documentation></property>
+				<property name="pending" output="true"><documentation xml:lang="en-US"><label>Suggestions still pending</label></documentation><documentation xml:lang="fr-FR"><label>Suggestions encore en attente</label></documentation></property>
+			</properties>
+		</bean>
+		<bean className="com.on.ebx.catalog.ebx.workflow.PortPublishedBean">
+			<documentation xml:lang="en-US">
+				<label>Data catalog: output port published</label>
+				<description>Records the outcome of a product publication (ebx-connectors ProductPublishTaskBean) on the OutputPort: lastRunId, lastStatus, lastMessage, rowsPublished always; on OK also lastPublishedAt (the publication cut-off), tables, and the ProductField rows of the contract (read as data from the Connectors Publication row), created once per contract version.</description>
+			</documentation>
+			<documentation xml:lang="fr-FR">
+				<label>Data catalog : port de sortie publié</label>
+				<description>Enregistre le résultat d'une publication de produit (ProductPublishTaskBean d'ebx-connectors) sur l'OutputPort : lastRunId, lastStatus, lastMessage, rowsPublished toujours ; si OK aussi lastPublishedAt (la coupure de la publication), tables, et les lignes ProductField du contrat (lues comme donnée depuis la ligne Publication de Connectors), créées une fois par version de contrat.</description>
+			</documentation>
+			<properties>
+				<property name="portId" input="true"><documentation xml:lang="en-US"><label>Output port id</label></documentation><documentation xml:lang="fr-FR"><label>Identifiant du port de sortie</label></documentation></property>
+				<property name="runId" input="true"><documentation xml:lang="en-US"><label>Publication run id</label></documentation><documentation xml:lang="fr-FR"><label>Identifiant de l'exécution de publication</label></documentation></property>
+				<property name="status" input="true"><documentation xml:lang="en-US"><label>Publication status (OK, ERROR, DRY_RUN)</label></documentation><documentation xml:lang="fr-FR"><label>Statut de la publication (OK, ERROR, DRY_RUN)</label></documentation></property>
+				<property name="message" input="true"><documentation xml:lang="en-US"><label>Publication message</label></documentation><documentation xml:lang="fr-FR"><label>Message de la publication</label></documentation></property>
+				<property name="rowCount" input="true"><documentation xml:lang="en-US"><label>Rows published</label></documentation><documentation xml:lang="fr-FR"><label>Lignes publiées</label></documentation></property>
+			</properties>
+		</bean>
+	</beans>
+</module>

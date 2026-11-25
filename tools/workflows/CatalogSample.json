@@ -1,0 +1,68 @@
+{
+  "dataContext": {
+    "variables": [
+      {"name": "dataspace", "defaultValue": "DataCatalog", "direction": "in"},
+      {"name": "dataset", "defaultValue": "DataCatalog", "direction": "in"},
+      {"name": "tablePath", "defaultValue": "/root/ColumnSample", "direction": "in"},
+      {"name": "mappings", "direction": "in"},
+      {"name": "inputs", "direction": "in"},
+      {"name": "maxRecords", "defaultValue": "10000", "direction": "in"},
+      {"name": "dryRun", "defaultValue": "false", "direction": "in"},
+      {"name": "report", "direction": "out"},
+      {"name": "okCount", "direction": "out"},
+      {"name": "errorCount", "direction": "out"},
+      {"name": "status", "direction": "out"},
+      {"name": "runId", "direction": "out"}
+    ]
+  },
+  "model": {
+    "name": "CatalogSample",
+    "label": {"en_US": "Data catalog: sample one table", "fr_FR": "Data catalog : échantillonner une table"},
+    "description": {
+      "en_US": "Runs the sample flow ${mappings} of a source with run-time inputs ${inputs} (tables=...), for the on-demand language-model pass of the tag review.",
+      "fr_FR": "Exécute le flux d'échantillon ${mappings} d'une source avec les entrées ${inputs} (tables=...), pour la passe LLM à la demande de la revue."
+    },
+    "owner": "Badministrator",
+    "launching": {"quick": true, "synchronous": false},
+    "moduleName": "ebx-connectors",
+    "permissionsOnInstances": {
+      "administrate": "Badministrator",
+      "view": "Badministrator",
+      "agentAccessForAdmin": "Badministrator",
+      "agentAccessForInbox": "Badministrator",
+      "creatorIsViewer": true
+    },
+    "modelOrientation": 0,
+    "startNodeId": 1
+  },
+  "nodes": [
+    {
+      "nodeId": 1,
+      "kind": "scriptTask",
+      "label": "Sample the table",
+      "description": "Runs the sample flow ${mappings} with the run-time inputs ${inputs}.",
+      "firstInProcess": true,
+      "scriptClass": "ebx-connectors@com.on.ebx.connect.ebx.workflow.ConnectorScriptTaskBean",
+      "beanParams": [
+        {"name": "dataspace", "value": "${dataspace}"},
+        {"name": "dataset", "value": "${dataset}"},
+        {"name": "tablePath", "value": "${tablePath}"},
+        {"name": "mappings", "value": "${mappings}"},
+        {"name": "inputs", "value": "${inputs}"},
+        {"name": "maxRecords", "value": "${maxRecords}"},
+        {"name": "dryRun", "value": "${dryRun}"},
+        {"name": "failOnError", "value": "false"}
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true,
+      "outputMappingParams": [
+        {"name": "report", "value": "report"},
+        {"name": "okCount", "value": "okCount"},
+        {"name": "errorCount", "value": "errorCount"},
+        {"name": "status", "value": "status"},
+        {"name": "runId", "value": "runId"}
+      ]
+    }
+  ],
+  "links": []
+}

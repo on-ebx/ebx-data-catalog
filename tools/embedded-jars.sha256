@@ -1,0 +1,8 @@
+# The jars the war embeds (audit X3-07, X3-08). Columns: SHA-256, versioned jar name, Maven coordinates group:artifact:version (tools/deps_check.sh asks OSV about them).
+# All five are Apache License 2.0, Java 8 bytecode, downloaded from Maven Central on 2026-11-12 (SHA-1 checked against Maven Central), no OSV advisory that day.
+# Moving to another version is a decision: edit this file in its own commit, then rerun the delivery gate.
+367afb4be3efa8a1636200b5faefb67d7d0a1b730f64ec55a971229cb673bc23  jackson-core-2.18.12.jar  com.fasterxml.jackson.core:jackson-core:2.18.12
+02b62d64819bc1dbad7f1195c805f950ab3dceef1a479d0e9c55d99b7a04c255  jackson-databind-2.18.12.jar  com.fasterxml.jackson.core:jackson-databind:2.18.12
+143b94dd8caa3d5eb4417672f7d00472cec33626cbcb0fd35f0616de0dbccabf  jackson-annotations-2.18.12.jar  com.fasterxml.jackson.core:jackson-annotations:2.18.12
+a9ac98af0e0a3e3f2e9491abb8b55a1b431415397ce4e5e215622755a4506871  jackson-dataformat-yaml-2.18.12.jar  com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.18.12
+63a76fe66b652360bd4c2c107e6f0258daa7d4bb492008ba8c26fcd230ff9146  snakeyaml-2.3.jar  org.yaml:snakeyaml:2.3

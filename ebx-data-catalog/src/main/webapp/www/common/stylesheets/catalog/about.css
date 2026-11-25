@@ -1,0 +1,14 @@
+/* About page: the version of the module and the way to its documentation. Colours follow the perspective (ThemeTokens). */
+.ft-about{max-width:760px;margin:0 auto;padding:24px 16px;color:#172033}
+.ft-about-hero h1{font-size:25px;margin:0 0 6px;color:var(--ebx-main-ink,#0e6f8f)}
+.ft-about-hero p{margin:0 0 18px;color:#44546a}
+.ft-about-card{border:1px solid var(--ebx-table-border,#dde3ec);border-radius:9px;padding:16px 18px;margin-bottom:16px;background:#fff}
+.ft-about-card h2{font-size:16px;margin:0 0 10px;color:var(--ebx-main-ink,#0e6f8f)}
+.ft-about-dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:0 0 12px}
+.ft-about-dl dt{font-weight:600}.ft-about-dl dd{margin:0;overflow-wrap:anywhere}
+.ft-about-note{color:#44546a;margin:0 0 12px}
+.ft-about-copy{margin:0}
+.ft-about-copy button{background:var(--ebx-button,#0e6f8f);color:var(--ebx-button-text,#fff);border:0;border-radius:6px;padding:7px 14px;font:inherit;cursor:pointer}
+.ft-about-copy button:focus-visible,.ft-about-card a:focus-visible{outline:3px solid var(--ebx-focus,#0e6f8f);outline-offset:2px}
+.ft-about-card a{color:var(--ebx-main-ink,#0e6f8f);font-weight:600}
+.ft-about-card ul{margin:0;padding-left:20px}.ft-about-card li{margin:6px 0}

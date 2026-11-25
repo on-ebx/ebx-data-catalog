@@ -1,0 +1,63 @@
+/* Tag review service (TagReviewUserService, lot 14): uses the ftas-* classes of record-form.css for chips, stats and tables. */
+.ftrv{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;max-width:1320px;margin:0 auto;padding:6px 6px 28px}
+.ftrv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px}
+.ftrv-head h2{font-size:18px;margin:0 0 4px}
+.ftrv-head p{font-size:12px;color:#667085;margin:0 0 3px;max-width:860px}
+.ftrv-head .ftrv-meta{font-weight:600;color:#475467}
+.ftrv-back{font-size:12px;color:var(--ebx-main-ink,#0e6f8f);text-decoration:none;border:1px solid var(--ebx-selection,#cfe3ea);border-radius:8px;padding:6px 10px;white-space:nowrap}
+.ftrv-notice{border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:12px}
+.ftrv-notice-ok{background:#ecfdf3;border:1px solid #b7e3ca;color:#087443}
+.ftrv-notice-warn{background:#fffaeb;border:1px solid #fedf89;color:#b54708}
+.ftrv .ftas-stats{grid-template-columns:repeat(3,1fr)}
+.ftrv-toolbar{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:10px 12px;margin-bottom:14px;box-shadow:0 3px 12px rgba(16,24,40,.06)}
+.ftrv-select{font-size:12px;color:#475467;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ftrv-select button{font:inherit;font-size:11.5px;border:1px solid #d0d5dd;background:#f8fafc;border-radius:999px;padding:3px 10px;cursor:pointer;color:#344054}
+.ftrv-select button:hover{border-color:var(--ebx-main-ink,#0e6f8f);color:var(--ebx-main-ink,#0e6f8f)}
+.ftrv-count{margin-left:6px;color:#667085}
+.ftrv-toolbar textarea{width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;border:1px solid #d0d5dd;border-radius:8px;padding:6px 8px;resize:vertical;min-height:34px}
+.ftrv-actions{display:flex;gap:8px}
+.ftrv-actions button{font:inherit;font-size:12.5px;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer;border:1px solid transparent;white-space:nowrap}
+.ftrv-actions .ftrv-accept{background:var(--ebx-button,#0e6f8f);color:var(--ebx-button-text,#fff)}
+.ftrv-actions .ftrv-reject{background:#fff;color:#b42318;border-color:#fecaca}
+.ftrv-actions button:disabled{opacity:.45;cursor:default}
+.ftrv-done{background:#ecfdf3;border:1px solid #b7e3ca;color:#087443;border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:12px}
+.ftrv-section{margin-bottom:18px}
+.ftrv-section h3{font-size:13px;margin:0 0 6px;color:#344054}
+.ftrv-scroll{overflow-x:auto}
+.ftrv-confidence{white-space:nowrap;font-size:12px}
+.ftrv-bar{width:64px;height:6px;border-radius:3px;background:#eef0f4;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.ftrv-bar i{display:block;height:100%;background:var(--ebx-main,#0e6f8f)}
+.ftrv-evidence{font-size:11.5px;color:#475467;max-width:460px}
+.ftrv-decision{font-size:11.5px;color:#475467;min-width:150px}
+.ftrv-comment{margin-top:3px;font-style:italic}
+.ftrv-rejected tbody tr{opacity:.8}
+@media (max-width:900px){.ftrv-toolbar{grid-template-columns:1fr}.ftrv-head{flex-direction:column}}
+/* lot 19: the language model on demand */
+.ftrv-llm{border:1px solid var(--ebx-selection,#cfe3ea);background:var(--ebx-selection,#f5fafc);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.ftrv-llm h3{font-size:13px;margin:0 0 4px;color:var(--ebx-main-ink,#0e6f8f)}
+.ftrv-llm-help,.ftrv-llm-meta{font-size:12px;color:#475467;margin:0 0 8px;max-width:900px}
+.ftrv-llm-note{font-size:11.5px;color:#667085;margin:8px 0 0}
+.ftrv-llm-form{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:12.5px;color:#344054}
+.ftrv-llm-form label{display:flex;gap:6px;align-items:center}
+.ftrv-llm button{font:inherit;font-size:12.5px;font-weight:600;border-radius:8px;padding:7px 12px;cursor:pointer;border:1px solid #d0d5dd;background:#fff;color:#344054;white-space:nowrap}
+.ftrv-llm .ftrv-llm-primary{background:var(--ebx-button,#0e6f8f);border-color:var(--ebx-button,#0e6f8f);color:var(--ebx-button-text,#fff)}
+.ftrv-llm button:disabled{opacity:.45;cursor:default}
+.ftrv-llm-bulk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:#475467;margin:6px 0 8px}
+.ftrv-llm .ftrv-llm-bulk button{font-size:11.5px;font-weight:500;border-radius:999px;padding:3px 10px}
+.ftrv-llm table{background:#fff}
+.ftrv-llm select{font:inherit;font-size:12px;border:1px solid #d0d5dd;border-radius:6px;padding:3px 6px;background:#fff}
+.ftrv-llm-state{font-size:11.5px;color:#475467}
+.ftrv-llm-state-NEW{color:#087443;font-weight:600}
+.ftrv-llm-state-REJECTED{color:#b42318}
+.ftrv-llm-state-LOW{color:#98a2b3}
+.ftrv-llm tr.ftrv-llm-accept td{background:#ecfdf3}
+.ftrv-llm tr.ftrv-llm-review td{background:#fffaeb}
+.ftrv-llm tr.ftrv-llm-reject td{background:#fef3f2}
+.ftrv-llm tr.ftrv-llm-remove td{background:#fef3f2}
+.ftrv-llm-foot{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;margin-top:10px}
+.ftrv-llm-foot-end{grid-template-columns:auto;justify-content:start}
+.ftrv-llm-foot textarea{width:100%;box-sizing:border-box;font:inherit;font-size:12.5px;border:1px solid #d0d5dd;border-radius:8px;padding:6px 8px;min-height:34px;resize:vertical}
+.ftrv-llm-wait{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#344054}
+.ftrv-spin{width:14px;height:14px;border:2px solid var(--ebx-selection,#cfe3ea);border-top-color:var(--ebx-main-ink,#0e6f8f);border-radius:50%;animation:ftrvspin .8s linear infinite}
+@keyframes ftrvspin{to{transform:rotate(360deg)}}
+@media (max-width:900px){.ftrv-llm-foot{grid-template-columns:1fr}}

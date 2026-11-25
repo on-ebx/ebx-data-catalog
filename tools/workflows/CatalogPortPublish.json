@@ -1,0 +1,93 @@
+{
+  "dataContext": {
+    "variables": [
+      {"name": "portId", "direction": "in"},
+      {"name": "mappings", "direction": "in"},
+      {"name": "schema", "direction": "in"},
+      {"name": "product", "direction": "in"},
+      {"name": "contractVersion", "defaultValue": "1", "direction": "in"},
+      {"name": "dryRun", "defaultValue": "false", "direction": "in"},
+      {"name": "recreate", "defaultValue": "false", "direction": "in"},
+      {"name": "maxRecords", "defaultValue": "10000", "direction": "in"},
+      {"name": "title", "defaultValue": "", "direction": "in"},
+      {"name": "description", "defaultValue": "", "direction": "in"},
+      {"name": "owner", "defaultValue": "", "direction": "in"},
+      {"name": "domain", "defaultValue": "", "direction": "in"},
+      {"name": "runId", "direction": "out"},
+      {"name": "status", "direction": "out"},
+      {"name": "message", "direction": "out"},
+      {"name": "rowCount", "direction": "out"}
+    ]
+  },
+  "model": {
+    "name": "CatalogPortPublish",
+    "label": {"en_US": "Data catalog: publish an output port", "fr_FR": "Data catalog : publier un port de sortie"},
+    "description": {
+      "en_US": "Publishes the product of output port ${portId} as a whole (mappings ${mappings}) and records the outcome on the port.",
+      "fr_FR": "Publie le produit du port de sortie ${portId} dans son ensemble (mappings ${mappings}) et enregistre le résultat sur le port."
+    },
+    "owner": "Badministrator",
+    "launching": {"quick": true, "synchronous": false},
+    "moduleName": "ebx-data-catalog",
+    "permissionsOnInstances": {
+      "administrate": "Badministrator",
+      "view": "Badministrator",
+      "agentAccessForAdmin": "Badministrator",
+      "agentAccessForInbox": "Badministrator",
+      "creatorIsViewer": true
+    },
+    "modelOrientation": 0,
+    "startNodeId": 1
+  },
+  "nodes": [
+    {
+      "nodeId": 1,
+      "kind": "scriptTask",
+      "label": "Publish the product",
+      "description": "Runs the atomic publication of mapping(s) ${mappings} to ${schema} (product ${product}, contract ${contractVersion}).",
+      "firstInProcess": true,
+      "scriptClass": "ebx-connectors@com.on.ebx.connect.ebx.workflow.ProductPublishTaskBean",
+      "beanParams": [
+        {"name": "mappings", "value": "${mappings}"},
+        {"name": "schema", "value": "${schema}"},
+        {"name": "product", "value": "${product}"},
+        {"name": "contractVersion", "value": "${contractVersion}"},
+        {"name": "dryRun", "value": "${dryRun}"},
+        {"name": "recreate", "value": "${recreate}"},
+        {"name": "maxRecords", "value": "${maxRecords}"},
+        {"name": "title", "value": "${title}"},
+        {"name": "description", "value": "${description}"},
+        {"name": "owner", "value": "${owner}"},
+        {"name": "domain", "value": "${domain}"},
+        {"name": "failOnError", "value": "false"}
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true,
+      "outputMappingParams": [
+        {"name": "runId", "value": "runId"},
+        {"name": "status", "value": "status"},
+        {"name": "message", "value": "message"},
+        {"name": "rowCount", "value": "rowCount"}
+      ]
+    },
+    {
+      "nodeId": 2,
+      "kind": "scriptTask",
+      "label": "Record the outcome on the port",
+      "description": "Writes lastRunId/lastStatus/lastMessage/rowsPublished on ${portId}; on OK also lastPublishedAt, tables and the contract's ProductField rows.",
+      "scriptClass": "ebx-data-catalog@com.on.ebx.catalog.ebx.workflow.PortPublishedBean",
+      "beanParams": [
+        {"name": "portId", "value": "${portId}"},
+        {"name": "runId", "value": "${runId}"},
+        {"name": "status", "value": "${status}"},
+        {"name": "message", "value": "${message}"},
+        {"name": "rowCount", "value": "${rowCount}"}
+      ],
+      "scriptMode": "library",
+      "scriptLibrary": true
+    }
+  ],
+  "links": [
+    {"fromNodeId": 1, "toNodeId": 2, "role": "default"}
+  ]
+}
