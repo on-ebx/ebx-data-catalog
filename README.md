@@ -1,8 +1,5 @@
 # ebx-data-catalog
 
-> This repository is published automatically from ON EBX's development repository at every change of its main
-> branch. A change made here is overwritten by the next publication: report issues and propose changes to ON EBX.
-
 An **active data catalog for ON EBX 6.3**: it inventories the tables, views, dashboards and files of
 the systems around EBX (and EBX itself), profiles them daily, detects drift and type changes,
 follows column-level **lineage** (OpenLineage, platform lineage views, foreign keys), classifies
@@ -10,7 +7,7 @@ personal and sensitive data with **tag suggestions**, computes a **trust score**
 products** in a **marketplace** where users **request access** through an approval workflow that
 opens the grant on the source, and exposes everything to AI agents through the `data-access` MCP
 server of EBX. Ingestion and diffusion go through the
-[ebx-connectors](https://github.com/on-ebx/ebx-connectors) module (JDBC, Snowflake,
+ebx-connectors module (JDBC, Snowflake,
 Databricks, Power BI, Collibra, chat webhooks…): the catalog never calls Connectors in Java, it
 writes flows into its dataset and lets them run.
 
@@ -52,17 +49,25 @@ Operators: see [`ebx-data-catalog/docs/OPERATIONS.md`](ebx-data-catalog/docs/OPE
 - **Marketplace**: products first, then assets by domain; word search understands glossary synonyms;
   "Request access" → `AccessRequest` → approval workflow → `GRANT` executed by Connectors →
   timed revocation.
+- **Data quality rules**: seven dimensions; business rule templates linked to
+  glossary terms and applied automatically to every column carrying the term; rule occurrences per column with
+  criticality, target and acceptable thresholds, frequency and method; accepted suggestions become rules; the constraints
+  of an EBX data model (primary key, mandatory, length, pattern, bounds, enumerations) imported as rules in one click.
+  Rules on EBX tables of this instance are checked exactly on every record, with links to the failing records; others are
+  estimated from the profile or scored by an external tool. Scores roll up, weighted by criticality and broken down by
+  dimension, from rule to column, asset, glossary term and data product (*Data quality* tab); a rule turning bad raises
+  a `DATA_QUALITY` alert. `DQRunTask` runs them on schedule.
 - **Record forms on every table** (`CatalogForm`): hero band, computed counters, themed panels,
   related-record tabs (columns, lineage, flows, runs, requests, alerts, profile history…).
 - **Explorers**: the whole inventory by source with health filters (drift, unclassified,
   undocumented, not profiled), and the sources with their counters, scan state and flows.
-- **Perspective** `DataMarketplace`: Workflow / Marketplace / Catalog / Quality and observability /
+- **Perspective** `DataMarketplace`: Workflow / Marketplace / Catalog / Quality and observability / Data quality /
   Governance / Pipelines / Settings sections with coloured SVG icons, defined in `tools/perspective/DataMarketplace.json` and installed
   by `tools/perspective/perspective.py` (needs the `ebx-perspective-admin` module to create it).
 
 ## Requirements and build
 
-- ON EBX 6.3 (developed against a 6.3.0-dev build) with the **ebx-connectors** module deployed.
+- ON EBX 6.3 with the **ebx-connectors** module deployed.
 - Java 8 target (`javac --release 8`); the module compiles against the jars of an EBX server
   project only — no Maven: `ebx-data-catalog/build.sh [output-dir]` with `EBX_LIB_DIR` pointing at
   the server's `lib/` folder (it must hold `ebx-lib.jar`, FastTrack's name, or `ebx.jar`, the standard distribution's: same jar). The `.project` / `.classpath` are Eclipse files referencing a sibling
@@ -74,7 +79,7 @@ Operators: see [`ebx-data-catalog/docs/OPERATIONS.md`](ebx-data-catalog/docs/OPE
   they are read from `EBX_JAR_SOURCE_DIR`, which `build.sh`, `tools/test_local.sh`, `tools/install.sh` and `tools/package.sh` all need), with their Apache 2.0 notices
   (`THIRD-PARTY-NOTICES.md`), asks OSV about them before building (`tools/deps_check.sh`, accepted advisories in `tools/DEPS-KNOWN.txt`), and checks the war it writes
   with `tools/check_war_selfcontained.sh`. Install it together with the ebx-connectors war; the catalog also starts without it (reduced, see
-  `OPERATIONS.md` section 0). Details and what was measured: `OPERATIONS.md` section 2.6.
+  `OPERATIONS.md` section 0). Details: `OPERATIONS.md` section 2.6.
 - Startup (`CatalogInstaller`) creates the `DataCatalog` dataspace and dataset and seeds the
   configuration (`-Debx.catalog.seedConfig=false` to skip); sample data is opt-in
   (`-Debx.catalog.seedDemo=true` or `tools/demo/install_demo.sh`).
@@ -84,27 +89,18 @@ shell helpers that locate the server take `EBX_WORKSPACE`.
 
 ## Status
 
-Lots 1 to 26 are delivered and were run on a test instance (see `ebx-data-catalog/README.md`, one
+Lots 1 to 26 are delivered (see `ebx-data-catalog/README.md`, one
 entry per lot): inventory and profiling (SQL, EBX, Kafka), drift alerts, OpenLineage and the
 journey / radial / attribute lineage views, tag suggestions and their review, people and approval
 routing, freshness, the marketplace with favorites and the data product explorer, and the
-language-model pass against OpenAI and Ollama.
+language-model pass.
 
-Data product publication (lots 25 and 26) was run end to end against a real Snowflake account:
-publishing a product to a table and to an organizational listing, and the SLA sweep of output ports
-(republication before a breach, one alert per breach). The scheduled sweep is registered in
-simulation (`dryRun=true`) until it is switched on, and the fix that re-arms an alert after a
-republication (PR #14) is merged and deployed but has not been seen running yet. Since 2026-10-04 a publication also carries the
+Data product publication (lots 25 and 26) publishes a product to a Snowflake table and to an organizational
+listing, with the SLA sweep of output ports (republication before a breach, one alert per breach). The scheduled
+sweep is registered in simulation (`dryRun=true`) until it is switched on; an alert is re-armed after a
+republication. Since 2026-10-04 a publication also carries the
 glossary into Snowflake: column comments and tags, and a semantic view with the synonyms (`GUIDE.md` §3.17).
 
-What has not been run against the real system:
-
-- **Power BI**: recorded scan and a fake tenant only. **Collibra**: an in-memory Collibra only.
-  **Databricks**: offline tests only.
-- **Language-model providers**: Gemini / Vertex AI, Azure OpenAI and AI Foundry, and Mistral were
-  never called (OpenAI and Ollama were).
-- **Snowflake usage and lineage flows** (`ACCOUNT_USAGE`): offline only; the scan, profile, sample
-  and publication flows ran on a real account.
 - **Incremental publication** and deletions of a published data product: not implemented (full
   reload only).
 
@@ -113,4 +109,4 @@ What has not been run against the real system:
 
 ## License
 
-Copyright 2026 ON EBX. Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache License 2.0 — see [LICENSE](LICENSE).

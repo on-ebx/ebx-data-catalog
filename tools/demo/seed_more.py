@@ -52,7 +52,7 @@ def upsert(table, key, fields):
 
 
 def update_by_key(table, key_field, key, content):
-    """Audit D-07: a catalog record is addressed by its natural key in the body (POST ?updateOrInsert=true, partial
+    """A catalog record is addressed by its natural key in the body (POST ?updateOrInsert=true, partial
     update), never in the URL: an asset key (source:qualifiedName) can hold slashes, refused encoded in a path."""
     content = dict(content)
     content[key_field] = c(key)
@@ -74,7 +74,7 @@ for code, label, desc, order in DOMAINS:
 
 # ------------------------------------------------------------------ assets
 assets = {a["qualifiedName"]: a for a in rows("Asset")}
-aid = lambda qn: assets[qn]["assetKey"]  # what a foreign key to the asset holds (audit D-07)
+aid = lambda qn: assets[qn]["assetKey"]  # what a foreign key to the asset holds
 
 ASSETS = {  # qualifiedName: (businessName, description, domain, owner, steward, expert, refresh, sla, reads30d, tags)
     "SALES.ORDER_LINE": ("Order lines", None, "SALES", "sales-ops@corp.example", None, None, "HOURLY", None, 2980, []),
@@ -285,7 +285,7 @@ for src, dst, kind, expr in EDGES:
     cs, cd = colid.get("DEMO_H2:" + src), colid.get("DEMO_H2:" + dst)
     if not cs or not cd:
         print("column missing:", src if not cs else dst); continue
-    edge_key = cs["columnKey"] + ">" + cd["columnKey"]  # the primary key (audit D-07)
+    edge_key = cs["columnKey"] + ">" + cd["columnKey"]  # the primary key
     if edge_key in existing:
         continue
     new.append({"content": {"edgeKey": c(edge_key), "fromAsset": c(cs["asset"]), "fromColumn": c(cs["columnKey"]), "toAsset": c(cd["asset"]), "toColumn": c(cd["columnKey"]),
@@ -343,7 +343,7 @@ for kind, sev, asset, col, title, msg, rec, status, at, ack in ALERTS:
         f["recipients"] = rec
     if col and colid.get(f"DEMO_H2:{asset}.{col}"):
         f["column"] = colid[f"DEMO_H2:{asset}.{col}"]["columnKey"]
-    # the primary key (audit D-07): kind|subject|occurrence, the subject being the column, else the asset (CatalogKeys.alertKey)
+    # the primary key: kind|subject|occurrence, the subject being the column, else the asset (CatalogKeys.alertKey)
     f["alertKey"] = f"{kind}|{f.get('column') or f['asset']}|{at}"
     if ack:
         f["acknowledgedBy"] = ack

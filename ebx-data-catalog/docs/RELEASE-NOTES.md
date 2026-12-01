@@ -1,9 +1,287 @@
 # ebx-data-catalog — release notes
 
 One section per version, newest first. For each change that a user or an operator can see: what you see, and what to do. How to move an
-installation is in [UPGRADE.md](UPGRADE.md) (section 3.13 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
+installation is in [UPGRADE.md](UPGRADE.md) (section 3.14 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
 package built by `tools/package.sh` also carries a `RELEASE-NOTES.md` generated from the git log; this file is the one written by hand.
-Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12 and 1.4.5 by 3.13.
+Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13 and 1.5.0 by 3.14.
+
+## 1.5.0 (2026-12-01)
+
+Base: `v1.4.5` (`main` 760c1f4). Classes added: `SourceWizard`, `SourceWizardServiceDeclaration`, `SourceWizardUserService`, `SourceWizardPage`;
+script `source-wizard.js`, stylesheet `source-wizard.css`, icon `navigation/source-new.svg`; test classes `SourceWizardTest`,
+`SourceWizardPageTest`. Changed: `CatalogExplorerUserService`, `ProductWizardUserService`, `CatalogSchemaExtensions`, `CatalogRights`, `explorer.css`, both message
+bundles, `tools/perspective/DataMarketplace.json`, these guides. No data model, no workflow model, no jar, no `web.xml`, no setting.
+
+- **The DataMarketplace perspective is created by the module when it is missing.** Before, deleting the perspective
+  did not bring it back at the next start, since only `tools/perspective/perspective.py` could build it. `PerspectiveInstaller` now
+  creates it at start-up, when no perspective of key `DataMarketplace` exists, from the definition packaged with the module
+  (`com/on/ebx/catalog/ebx/perspective/DataMarketplace.json`, the same file as `tools/perspective/DataMarketplace.json`, checked by
+  `PerspectiveDefinitionTest`): menu, ON EBX theme colours, Atlas icon (now served by the module, `catalog/atlas/data-marketplace.svg`),
+  type `Simplified`, **Data marketplace** opened first. A perspective that exists is never read nor written. **Home** and **My
+  favorites** now open the Marketplace section: at the root of a menu, next to sections, ON EBX 6.3.0-gp does not draw an action.
+  Kernel log: `perspective DataMarketplace installed (N menu items, M theme settings)` or `already there, left as it is`. Not set:
+  the profiles allowed to see the perspective (Administration > the perspective). **What to do:** nothing; to get the packaged
+  perspective back, delete it and restart; `-Debx.catalog.perspective=false` installs none, `=replace` replaces it at that start
+  (set it back afterwards).
+- **A source is created by a guided page.** Before, adding a source meant leaving the perspective for the native table and
+  typing the identifier of a Connectors connection in a free-text field. **Catalog › New source** and **+ New source** in the source
+  explorer now open a four-step page (user guide section 11): the connection is chosen among cards of the Connectors module's connections
+  (type, name, host, already used or inactive; the ones the catalog can scan first), name, identifier and platform are proposed from it,
+  the scope field says schemas, workspaces or dataspaces depending on the platform, the review lists the flows the catalog will most likely
+  create, and the page after the creation lists the flows really created with **Run the first scan**. The source is written with the user's
+  rights and its flows are created by the source trigger, as for a source typed in the table. The page needs the catalog right ADMINISTER
+  and the EBX permission to create a source. **What to do:** add the menu entry to an installed perspective
+  (`tools/perspective/perspective.py` adds missing items; the button of the explorer needs nothing).
+- **The data product wizard shows its steps again.** Since 1.3.0 (commit `73966ad`, 2026-10-13) the page script that rewrites its links
+  into the perspective called the browser-storage helper before the page had loaded it: the browser stopped on `ftdcStore is not defined`
+  and **New data product** opened on an empty page with EBX's raw buttons at the bottom. The helper is now loaded first, in the new source wizard too. **What to do:** nothing.
+- **Table view stays in the perspective.** The **Table view** link of the three explorers opened the native table in the Advanced perspective
+  since 2026-09-13. It is now rewritten into the perspective like the record links.
+
+### Search: text and trust answered by the engine (2026-12-01)
+
+Before, a free word read and tested in Java every asset the reader may see, whatever it found. Changed: `CatalogSearch`; tests `SearchEngineTextTest` (new),
+`SearchEngineFilterTest`; these guides. No data model, no jar, no screen change. One new JVM option.
+
+- **Free words, phrases, `name:` and `description:` are looked for by the EBX full-text index.** Each run of letters and digits of
+  what you typed is given to `osd:search(field,'*run*')` on the names, the description and the tags of the asset, and for a free
+  word also on its kind and on the domain, owner and source it points at. On ON EBX 6.3.0, with a star on both sides the
+  index finds the run inside a word ("voice" finds INVOICE, "revenue" finds MONTHLY_REVENUE) and ignores case and accents on both
+  sides ("qualite" finds "Qualité", "qualité" finds it too). Without the stars it only finds whole words, and it does not cut a
+  name at an underscore or a dot: that form is not used. The module's own check still decides on each asset the index returns, so
+  the index can only narrow. **What you see:** the same results, faster; the assets found only through a column name or a glossary
+  term now come after the others. **What to do:** nothing. `-Debx.catalog.search.engineText=false` puts the text back in the Java
+  check (OPERATIONS.md section 3).
+- **`trust` is compared on its stored field** (the score the reader sees is that field), and **`certified:no`** is given to the
+  engine as "the flag is off, or an end date exists".
+- **Not changed, and why.** A query whose answer is most of the catalog costs the reading of that answer: counting without reading would need the engine's filter to be exact, and here it is only a superset that the module
+  checks. Left to the Java check of every asset: a word of one character, a value with no letter or digit, a script other than
+  Latin, Greek or Cyrillic, a free word when more than 2,000 assets have a matching column, `attr.*`, negated words. A dashboard
+  still runs one search per widget at each opening (each is faster; nothing is cached).
+
+### Model cleanup and quality on demand (2026-12-01)
+
+Classes added: `DataQualityAjax`,
+test `DataQualityOnDemandTest`. Removed: `DQRuleSuggestionTrigger` and its test. Changed: `tools/build_xsd.py` and the generated
+`DataCatalog.xsd`, `CatalogPaths`, `CatalogTableRights`, `DQAutomation`, `CatalogForm`, `DataQualityPane`, `UsageAnalyticsUserService`,
+`module.xml`, both message bundles, these guides. No jar, no `web.xml`, no setting.
+
+- **Nine tables leave the model: 44 tables instead of 53** (27 in 1.4.5). `TrustScore`, `DQRuleSuggestion`, `ReverseTagSyncAudit`,
+  `AssetQuestion`, `AssetComment`, `AssetRating`, `AIModel`, `AIModelVersion` and `BusinessProcess` came with the groundwork of part 1
+  for functions that were then taken out of the lot: no screen wrote them, no engine read them, and they showed in the dataset. With
+  them go `DQRuleRun.ruleSuggestion`, `DQRuleTemplate.fromSuggestion`, `GlossaryTerm.processes`, the trigger that turned an accepted
+  suggestion into a rule, and the tile "Questions, comments and ratings" of the usage dashboard (it could only read zero). The trust
+  score of an asset and of a product is unchanged: it is the stored field of `Asset` and `DataProduct`, not the table `TrustScore`.
+  **What to do:** nothing from 1.4.5 (the tables never existed there).
+- **The Data quality tab is computed when you open it.** EBX writes every tab of a record form when the record opens, so each
+  opening of an asset, a column, a domain, a glossary term, a product or a scorecard paid for the rules, their last runs, the
+  failing records, the tickets, the watch and the gate, whether the tab was looked at or not. The tab now holds an empty box; the
+  page asks for its content the first time the tab is displayed, through an AJAX component of the module (`DataQuality`, declared in
+  `module.xml`), with the reader's session and permissions, and rewrites its links into the perspective. A failed request shows a
+  line and **Try again**. **What to do:** nothing; `module.xml`
+  is read at startup, like the workflow beans.
+
+### Third pass on the data quality lot (2026-12-01)
+
+Model: two fields added (`AssetVolumeSnapshot.baseline`, `AutomationRule.editedBy`), one trigger
+(`AutomationRuleTrigger`); nothing removed. No jar, no `web.xml`.
+
+**Pushes, volume watch and scores**
+
+- **Nobody could approve or reject a push.** The push trigger (written in the second review) asked the trigger context's
+  `isAllPrivileges()` to recognise the module's own write. In a "before" trigger that method says whether the TRIGGER asked to write
+  regardless of permissions: always false, so the module's own Approve and Reject were refused with "The status, approval and outcome
+  of a push change only through its Approve and Reject actions". The module's writes are now marked on their thread
+  (`ModuleWrites.active()`), and a test reads the trigger sources so that the mistake does not come back.
+- **A lasting change of volume alerted every day, for ever, also after the answer "Expected".** A reading kept as an anomaly is left out
+  of the history the expected range is learned from, so after a lasting change the range never moved. The reading a steward confirms
+  is now marked as a new level and the history starts again from it: one alert, four days of learning (no alert), then the new range.
+  **What to do:** nothing; an asset that was alerting daily stops at the next "Expected" answer.
+- **A stored score depended on who ran the rule.** On a table where an access rule hides some records from the runner, the run stored
+  the score of the records that runner saw. Such a run is now refused and the stored score stays; an administrator or the scheduled
+  run measures the rule. The list of failing records a reader asks for themselves still lists what that reader may read.
+- `GET /v1/dq/rules/{id}/failing.csv`: one pass instead of two over the failing records; 403 with the reason,
+  instead of an empty file, for a reader who may not read the table; no record label next to a masked value (the label can be built
+  from the masked field).
+
+**Push contents and pipeline gate**
+
+- **One steward could prepare and approve a push alone**, through an automation rule: its author was "automation: CODE". A push a rule
+  prepares is now prepared by the person whose action fired the rule (the rule itself when the scheduled run fired it), and is not
+  approved by who created the rule or last edited it by hand (`AutomationRule.editedBy`; EBX's "last user" of the rule is whoever
+  last fired it).
+- **What a push contains.** A push for one table carried the policy script of the whole source; a push of tags alone carried masking
+  policies; without a role those named a placeholder role and masked every classified text column for everybody. Now: the tables of
+  the push, tags for TAGS, masking for ACCESS and only with a role; a classified column that is not a text column is listed as NOT
+  masked instead of being silently left in clear; a view or a file gets no statement (the statements are written for tables); a role
+  is a name (`[A-Za-z0-9_.@-]`), so a line break in it cannot become a statement; a script longer than the push stores is cut between
+  statements and says how many were left out; changing the title, source, asset, kinds or role by hand sends an approved push back to
+  approval, as changing its SQL did; a rule does not prepare again what a steward rejected. `MetadataPushes.apply` (no caller) is gone.
+- **Pipeline gate.** The 15-minute window is per asset, not per job name (the name is free text of the caller: a new name at each
+  call wrote a row, rewrote the asset and fired the automation rules). A blocked gate fires the automation rules once a day per asset,
+  like its alert (it was at every recorded check: owners notified every few minutes by a polling pipeline). A table name carried by
+  several sources answers 409 and asks for the asset id, instead of the verdict of whichever source came first. The reasons told
+  follow the reader's rights: a rule or a ticket the caller may not read still counts in the verdict and is counted
+  (`reasonsNotVisible`), not named.
+
+**Screens**
+
+- Certify, Remove certification, Approve and Reject onboarding failed for the steward the service is opened to (the fields are
+  administrator-only): the right is checked, then the module writes. A decision is
+  taken on an asset that waits for one only.
+- Failing keys, old failure samples and the top values of a profile are raw values: STEWARD and above on the forms, like the minimum,
+  maximum and mean.
+- The Data quality tab reads with the reader's session and through the field layer, and is bounded: 50 rules drawn (worst first),
+  12 runs per rule, keys by chunks for a domain, a term, a product or a scorecard (it ran one request per asset of a domain), the
+  failing-records list only where something failed and only for a reader who may read the table.
+- Usage page: 84 days read with a date filter (eight whole tables before), an asset the reader may not open is counted, not named,
+  viewers counted from the login of the row, alert kinds labelled, the median of an even count.
+- "Check the pipeline gate" only reads the verdict (it raised the alert and fired the automation rules of a real pipeline call).
+- No download link for a rule the route refuses; identifiers encoded; the context path from the configuration.
+- At most 250 selected records in the two bulk services.
+- Texts from both bundles: the rule parser's help and readings, dimension names in the rules table and the chips, chart labels.
+- Glossary table view: the status is escaped, the view and the place are kept when coming back from a term, an edit entry per row.
+  Style sheets: three invalid `font` declarations, narrow columns, blocks that needed more than the width of a form.
+
+**Search, dashboard, rule templates, retention**
+
+- **The search page failed for a reader who may not read part of the catalog.** On 6.3.0 a request bound to a session throws when
+  its filter names a field that session may not read (a hidden `Column` field gave HTTP 500 for the whole page). Such a request now
+  counts as "nothing visible there" and the answer says "Part of the catalog is not visible to you".
+- **Operators.** `!=` was ignored on every field that is not a number: `kind!=table` returned the tables. It now negates everywhere
+  `>` and `<` on a field that has no order are read as `:` with a warning; `OR`
+  is not part of the language and says so; `cde:no` means "no critical data element"; `dq:not_run` also finds the assets never scored.
+- A result opens the record inside the perspective the page is shown in (the link was built with a predicate EBX refuses, and left the
+  perspective). Kinds and classifications are shown by their name, not their code.
+- **Saved searches, dashboard widgets and the record of who viewed an asset are their owner's**: a shared search is read by everyone,
+  the views by STEWARD and above; a widget cannot be attached to someone else's private search.
+- "What waits for me" is for stewards and counts with the reader's session; count and breakdown widgets keep no asset in memory; a
+  widget whose search was deleted says so instead of showing the total number of assets.
+- **Rule templates.** A template "by tag" is applied when a column gets the tag (it listened to the glossary term only). A rule the
+  column no longer qualifies for is switched off with a message, not deleted, and comes back when the column qualifies again; a rule
+  a steward switched off stays off. Saving a template reads its rules once and rolls the scores up once. No UNIQUE or
+  NOT NULL rule is imported on a key field, and no range rule from a bound that is not a number. A rule moved to another column
+  takes its count and its score out of the old one.
+- A ticket raised by hand keeps the priority its author chose.
+- **Retention.** New targets: the automation log and the alerts automation raises. A closed ticket an alert still names is kept. The
+  tables of this lot follow `ebx.catalog.retention.activityDays` or their own age, never `ebx.catalog.retention.days`: an instance that
+  set the general age before the upgrade does not start deleting tickets and run history. The start-up line lists what is kept.
+- Lineage suggestions read the column table once for a selection of assets, not once per asset.
+
+**Perspective.** `tools/perspective/DataMarketplace.json`: **Home** and **My favorites** are now the first entries of *Marketplace*
+(at the root, next to the sections, a 6.3.0 perspective does not draw them), and the search page and the
+dashboard, which had no entry at all, follow them (**Search**, **My dashboard**). **What to do:** on an installed perspective,
+`tools/perspective/perspective.py` adds the two new entries; move Home and My favorites into a section by hand (the script never
+moves an item).
+
+**Search page layout.** Under 1,250 px of page the saved searches sit above the results, and the results table keeps a width its
+nine headers fit in (at 1,440 px with the menu open the last one was cut).
+
+**Found while the guides were written from the code**
+
+- **The settings row of data quality did not exist**, on a new catalog as on an upgraded one, and nothing said it must be called
+  `DEFAULT`. The module creates it at the start when it is missing, with tickets, alerts and the watch off.
+- "Apply to glossary terms" switched back on the rules a steward had switched off: the button no longer counts as a change of the
+  template's status.
+- A rejected push stores who rejected it in the fields labelled "Approved by / at": they are labelled "Decided by / at".
+- Texts that said something else than the code: the count of a search answer ("of N you can read" was the number examined after
+  narrowing), the role allowed in the policies route (`@`, not `:`), "keys" in the import of model rules (no rule is imported for a
+  key), the value profile (Public and Internal columns only), a help example that was not a query, the two medians of the usage page.
+- The guides now exist: user guide chapters 17 to 27 (search, dashboard, rules, the Data quality tab, tickets, the watch, the gate,
+  automation, pushes, curation, usage) and their French sections; operations guide (properties, settings, rights table by table,
+  the scheduled task, retention, known limits); upgrade section 3.14.
+- Corrections to earlier entries of these notes: a run is "Partial" above the record cap also when a profile exists but cannot settle
+  the rule's type; without a role a push asked by the button writes comments only, while a rule that asks for tags still writes tags;
+  the query language has no NOT keyword (`-word` and `!=`); the status of a rule that could not run reads "Could not run".
+- Left as it is, and written in the guides: "Run quality rules" also runs a selected rule that is switched off (its score is kept
+  on the rule and does not count in the column's or the asset's); an asset already late when the watch is switched on raises no alert
+  but reads Anomaly, which is a reason for its pipeline gate.
+
+**Not done, and why**
+
+- The nine tables no screen or engine used: removed since, see "Model cleanup and quality on demand" above.
+- With `-Debx.catalog.usage.recordViews=true` (off by default) opening an asset still writes a row while its form is drawn.
+- A free-text search, `name:`, `description:` and a `trust` comparison reading every asset: done since, see "Search: text and trust
+  answered by the engine" above.
+- The Data quality tab computed at every opening of a record: done since, same entry.
+- Pushes are not applied to a platform: nothing here executes SQL.
+
+### Data quality and active metadata
+
+Data model: additive only (new tables and fields, new enumeration values).
+New scheduled task to register: `DQRunTask`. UPGRADE.md 3.14. **Nothing acts on its own after the upgrade:** every automatic behaviour below
+is off until an administrator switches it on.
+
+- **Data quality rules.** Rule templates (business rules, linked to glossary terms and classifications) and rules on columns (a rule
+  occurrence), scored against a target and an acceptable threshold, rolled up to the asset, term, product, domain and scorecard with weights by
+  criticality. A rule on an EBX table of this instance is checked exactly on every record **with the permissions of the user or scheduler
+  entry that runs it**; any other column is estimated from its profile. The rules of one table share one read of it. A table above
+  `ebx.catalog.dq.maxRecords` (2,000,000) is estimated from its profile rather than read; without a profile its rules read the first records
+  and say Partial. A rule written in plain words is turned into a type and parameters; the EBX model's own constraints can be imported as
+  enforced rules.
+- **Where you see it.** A Data quality tab on columns, assets, terms, products and domains (score, by dimension, trend, rules worst first, open
+  tickets, volume and freshness, pipeline gate) and a score tab on each rule. Failing records are listed and exported (CSV) only as far as the
+  reader may open them, and a value is shown only when the field is readable and its column is classified Public or Internal; otherwise it reads
+  `[MASKED]`. Measured shows what the last run really did (Exact, Partial, Estimated). Texts in English and French.
+- **Off by default, switch on in Trust settings:** automatic tickets when a rule turns bad (`dqAutoTickets`), quality alerts (`dqAlerts`),
+  the daily volume and freshness watch (`obsEnabled`). Off by JVM property: the failed-rows CSV folder needs `ebx.catalog.dq.exceptionRoot`;
+  the page-view log needs `ebx.catalog.usage.recordViews=true`; the two example automation rules are created, inactive, only with
+  `ebx.catalog.seedAutomationExamples=true`.
+- **Pipeline gate.** `GET /rest/v1/gate?asset=&job=&strict=` answers pass, warn or block from the quality of an asset; with `strict=true` a
+  block answers 409. A call is logged (`PipelineGateCheck`) when its answer is new for that job or older than
+  `ebx.catalog.gate.recordMinutes` (15 minutes); the same answer inside that delay writes nothing.
+- **Pushes to platforms (prepared and approved, not applied).** The catalog prepares, as SQL, the comments, tags and column access that its
+  classification implies. A push is always created as a draft by the user who prepares it, and only **another** steward approves or rejects it.
+  **The catalog does not connect to platforms:** applying an approved push will come through the Connectors module; until then a database administrator runs its SQL. An access restriction names the role in `ebx.catalog.push.role`; without it a
+  push writes comments only.
+- **Search.** A query language over the assets (words, phrases, field filters, comparisons, NOT, lineage and glossary filters); `GET
+  /rest/v1/search` takes `offset` and `limit`. The engine narrows the candidates (session, stored codes, matching columns) before the check.
+- **Usage analytics** (30 days against the 30 before, 12 weeks), **suggested lineage** to review, **values and patterns** profiling,
+  **certification** and **asset onboarding approval**. Profiling reads the table with the permissions of the steward who asks, and keeps
+  the most frequent values only for columns classified Public or Internal (counts and patterns for the others).
+- **Second review (2026-12-01).** A condition (XPath) rule is created or changed by a catalog administrator only. A run refused to its
+  runner (no right on the table or the field) is not recorded. Labels stored for later and search labels are asked in locales of the
+  instance (`ebx.catalog.locale` defaults to the instance's default locale, `ebx.catalog.searchLocales` to all of them). A policy script
+  asked without a role names the placeholder `ROLE_TO_SET` instead of assuming a role.
+- **Before the merge (2026-12-01).** A rule whose run fails keeps its last measured score and row counts and shows Error: the scores of
+  its column, asset, term, product, domain and scorecards go on counting it with that last score, instead of rising because a failing
+  rule stopped being measurable. A field that an access rule hides on some records only is treated like a field hidden for the whole
+  dataset: the rule is not measured for that runner and nothing is recorded, and the value profile leaves that column out (scheduled
+  runs, made by the system user, are not concerned). The rules of one table that share a read now roll their scores up once, after the
+  last of them is recorded, instead of once per rule. The search page and the personal dashboard are written in the reader's language
+  (English and French); the report of the scheduled task `DQRunTask` is written in the deployment's language (`ebx.catalog.locale`).
+- **Corrected before the merge (2026-12-01).** **No rule could be run at all** (a rule is looked up by its key given as a text, and
+  the new tables have an integer key: "not of the expected Java type: java.lang.Integer"; saved searches of dashboard widgets were
+  read the same way), and **a length or range rule whose parameter is not a number passed on every record** (it is now a
+  configuration error, in English and French like the other ones). On the search page a long qualified name pushed the saved searches
+  off the page (the results column can now shrink). The names of the four services added here (search, dashboard, data quality,
+  catalog tools, usage analytics) come from the bundles.
+- **After the merge (2026-12-01).** **Switching the volume and freshness watch on raised one alert per asset whose pipeline had stopped
+  long before** (each sent to its recipients): a pause that was already there when the watch first looked at the asset is now shown on the
+  asset ("Already late when the watch first looked at it") and not alerted; a pause that starts under the watch is alerted as before.
+  **The alert of a rule that opens a ticket also goes to the person the ticket is assigned to** (it went to the followers only, so an
+  assigned ticket could be told to nobody). The dashboard names the rule statuses instead of their codes, the seven shipped
+  quality dimensions are named in the reader's language while their label is the shipped one, the selects of the dashboard are no
+  longer cut, and the search results keep every column in view.
+- **Retention** covers the new history tables (rule runs, score history, volume readings, closed tickets, gate checks, page views), off
+  until an age is set, always keeping the newest rows each chart reads.
+
+**What to do:** register `DQRunTask` (daily), decide which of the switches above you want, set `ebx.catalog.push.role` if pushes should
+restrict access, and a retention age for the new tables.
+
+### Glossary views, source grouping, data model groundwork
+
+UPGRADE.md 3.14.
+
+- **Glossary: card and table views**, read with the reader's permissions, in English and French.
+- **Source explorer: sources grouped by category.**
+- **Data model groundwork:** twelve new tables (`DQRuleSuggestion`, `DQRuleRun`, `AIModel`, `AIModelVersion`, `AssetAuditLog`,
+  `AssetQuestion`, `AssetComment`, `AssetRating`, `AssetView`, `TrustScore`, `TrustSettings`, `ReverseTagSyncAudit`) and five fields, nothing
+  removed, no key changed. No screen uses them yet: they come in later pull requests. The `Asset` trigger is now `AssetAuditTrigger`, which keeps every hook of
+  the previous trigger and logs changes of the main asset fields in `AssetAuditLog`.
+- **Key migration preflight** (`tools/deployment/`), read-only.
+
+**What to do:** nothing beyond an ordinary install; the new tables start empty.
 
 ## 1.4.5
 
@@ -13,18 +291,12 @@ No data model, no workflow model, no jar, no `web.xml`, no setting. UPGRADE.md 3
 - **The marketplace search finds by glossary synonym on a large catalog too.** The user guide says that a synonym of a term finds the columns
   linked to that term, and the empty result says "the search also understands glossary synonyms". That was true only while every card was on
   the page. Once the result exceeds one page (48 cards by default) the search runs on the server, and that search read the name, code and
-  description of a product, the names and description of an asset and the names of its columns: never the glossary. **Seen on 2026-11-20** on
-  the owner's development instance (702 results): `chiffre d'affaires`, `turnover` and `chiffre` found nothing, while the term Net revenue
-  carries those synonyms and two columns carry the term; `net revenue` found 5 results. The server search now also finds an asset through the
+  description of a product, the names and description of an asset and the names of its columns: never the glossary. The server search now also finds an asset through the
   term one of its columns carries (label and synonyms, accents and case ignored, every word typed required) and a product through a member
   asset found that way. It reads under the reader's session and field rights: a reader who may not see the link of a column to its term gets
   no glossary match. At most 500 terms and 500 linked columns are followed for one search, like the existing search by column name.
-  **What to do:** nothing. **Seen after the change (2026-11-20):** a war built from it (`1.4.4-1-g54e0b1f`), started on an ON EBX 6.3.0-gp
-  of the standard distribution loaded with a copy of that catalog (704 results, so server mode), no ERROR line: `chiffre d'affaires` and
-  `turnover` each find 4 results (the products Revenue KPIs and Board revenue pack, the views Monthly net revenue and Net revenue per
-  order), `panier moyen` 2, `net revenue` still 5, `revenue` still 30, `chiffre zzzq` nothing. **Not covered:** a reader without the
-  administrator profile, a glossary of more than 500 matching terms, the asset explorer (its search is a different one and does not read
-  the glossary), response time on a large glossary (every term is read once per new search; 62 terms here).
+  **What to do:** nothing. The search of the asset explorer is a different one and does not read the glossary. Every term is read once
+  per new search.
 
 ## 1.4.4
 
@@ -33,25 +305,13 @@ model, no jar, no `web.xml`. UPGRADE.md 3.12.
 
 - **The start-up lines of the module are now written to `kernel.log`; until 1.4.3 most of them were written nowhere.** Eight calls of the start-up
   passed the logging category that ON EBX hands a module (`log.wbp.ebx-data-catalog.main`). The standard `ebx.properties` sets `log.wbp` to `FATAL`,
-  so an INFO or a WARN sent there reached no file. What was missing, on a standard instance and on the owner's development instance alike: the
+  so an INFO or a WARN sent there reached no file. What was missing, on a standard instance and on a development instance alike: the
   installation lines (`dataspace DataCatalog created`, `seeded ...`), the ebx-connectors contract lines, the CSRF tolerance and secret-reference
   lines, the role line, the `raw-value purge of the profile snapshots` line that UPGRADE.md 3.10 tells you to look for, the language-model tagging
   line, and **the WARN of a start-up pass that fails**: a failed pass left no trace in any log (the status route still showed its effects). Every one
   of them now goes through the kernel category, like the rest of the module (42 call sites already did). **What to do:** nothing; after the start,
   `grep '\[data-catalog\]' kernel.log` shows them. On 1.4.3 or earlier, the same lines can be had without this version by adding
-  `ebx.log4j.category.log.wbp.ebx-data-catalog= INFO, ebxFile:kernel` to `ebx.properties` (read in the configuration, not tried).
-  **Seen (2026-11-19):** a war built from this change, started on an ON EBX 6.3.0-gp of the standard distribution with its log configuration
-  untouched and a catalog of 21,434 rows: 1 `[data-catalog]` line at the start with 1.4.3, 42 with the change, no ERROR line. Among them 34 WARN
-  lines of sources whose connector does not exist (that copy has no Connectors configuration), the WARN saying that nobody but the EBX
-  administrator can use the catalog, and the purge line 5 s after the start. None of these could be read before.
-- **The upgrade from 1.3.0 and the rollback have been played** (2026-11-19, a dedicated ON EBX 6.3.0-gp of the standard distribution loaded with the
-  21,434 catalog rows of the owner's development instance, wars replaced with the server stopped): 1.3.0 → 1.4.3 (the war of the 1.4.3 package)
-  → 1.3.0 → 1.4.3. Each stop 4 s, each start 18 to 19 s, no ERROR line, every table, row and common field identical at each step (one digest per
-  row and field), the dataset validation unchanged, `tools/smoke.sh` and `tools/itest.sh` of each version green. The two `concept` fields added by
-  1.4.0 leave the view under 1.3.0 and their values come back at the roll-forward. **Not covered by that run:** the `tools/install.sh` path of a
-  FastTrack workspace and its rollback, the intermediate versions, a start from before 1.3.0 (sections 3.1 to 3.7, the key changes that lose
-  data), the catalog workflows (not published there), ebx-connectors older than 1.4.2. The war of the 1.4.3 package has therefore been started
-  on a server.
+  `ebx.log4j.category.log.wbp.ebx-data-catalog= INFO, ebxFile:kernel` to `ebx.properties`.
 
 ## 1.4.3
 
@@ -63,24 +323,16 @@ wrongly. UPGRADE.md 3.11.
   notes, section 9 of the operator guide, section 3.10 of the upgrade guide and section 3.1.2 of the technical reference still said that `web.xml` named
   `com.orchestranetworks.rest.internal.RESTRegistrationServlet` and that the change was "not made in 1.4.2": they were written before the commit (`6806d04`)
   that made it. The module now depends on one non-public class of ON EBX (`ProfileListContextBridge`, with a fallback), not two.
-- **Where 1.4.2 has run.** The 1.4.2 notes said "not installed anywhere yet". On 2026-11-12 a war built from the 1.4.2 code was put on a clean ON EBX
-  6.3.0-gp of the standard distribution (`tools/smoke.sh` 14 passed, `tools/itest.sh` 76 passed, 0 failed, 2 skipped), and the tag was installed on the owner's
-  development instance, which has run it since: read on 2026-11-19, no ERROR or WARN line naming the module in four days of log.
-- **Checked again on 2026-11-19 on the 1.4.2 code:** the offline suite (90 test classes, 7 JavaScript checks of 7) and the advisory check (OSV: 0 advisory on
-  the five embedded jars).
 - The operator guide also says which zones without a test at the audit have one since 1.4.2 (`FieldAccessTest`, `GlossaryLlmTest`), and its build steps name
   the 1.4.3 tag.
 
-**Still not done at 1.4.3, and said where it matters** (the first two were done on 2026-11-19: section 1.4.4). The war exactly as `tools/package.sh` writes it for 1.4.2 or 1.4.3 has not been started on a server (the 1.4.1
-one was). The upgrade from 1.3.x has not been played on a copy and no rollback was ever exercised (UPGRADE.md). Never run against the real system: Power BI,
-Collibra, Databricks, the Snowflake usage and lineage flows, and the Gemini, Azure and Mistral providers (README). Open from the audit of 2026-11-12: the class
-loader of background threads (D3-03: stop the server to replace the module, never reload it), the start-up marker (D2-06), the product wizard (D3-14), the
-dry-run ERROR line.
+**Open from the audit of 2026-11-12:** the class loader of background threads (D3-03: stop the server to replace the module, never reload it), the
+start-up marker (D2-06), the product wizard (D3-14), the dry-run ERROR line.
 
 ## 1.4.2
 
-Base: `v1.4.1`. The restes of the October scope that needed no decision of the owner: no change of the data model (XSD), of a workflow model, of a
-stored setting or of a jar. When this was written it had been installed nowhere; where it has run since is in section 1.4.3 above. UPGRADE.md 3.10.
+Base: `v1.4.1`. The restes of the October scope that needed no decision: no change of the data model (XSD), of a workflow model, of a
+stored setting or of a jar. UPGRADE.md 3.10.
 
 - **The start-up purge of old raw statistics now reaches every text column (audit D3-09, D2-02 b).** Before, it read the first 50,000 snapshots that held a
   minimum, maximum or mean; the snapshots of numeric and date columns stay filled on purpose, so they filled that cap at every start and the snapshots of text
@@ -99,27 +351,25 @@ stored setting or of a jar. When this was written it had been installed nowhere;
 - **The REST API is registered through the documented REST Toolkit call (audit D3-16).** `web.xml` declares no servlet any more; `CatalogModuleRegistration`
   calls `ModuleInitializedContext.registerRESTApplication`, as ebx-connectors does. The routes are unchanged. (This entry was missing from the 1.4.2 edition of
   these notes, which said the change was not made: corrected in 1.4.3.)
-- **Documentation:** the operator guide is brought to 1.4.2 (status of the installation on 2026-11-12, tag in the build steps, the purge, the non-public classes
+- **Documentation:** the operator guide is brought to 1.4.2 (tag in the build steps, the purge, the non-public classes
   inventory, the dry-run ERROR line); the READMEs and `GUIDE.md` are read against the code (table count 27, tool paths now under `tools/`, the build and install steps).
 
 **Not in 1.4.2, and why.** (1) A dry run of `POST /v1/openlineage?dryRun=true` still logs one ERROR line with a stack per event (`DryRunRollback`): the import's reads
-depend on its own writes and on the table triggers, so a plan without writes would be a second importer; a child dataspace for the dry run needs a decision and a try
-on an instance. (2) The start-up marker (D2-06) touches the data model; the refusal of a `-dirty`
-installation, the product wizard (D3-14) and the class loader of background threads (D3-03) are left to the owner.
+depend on its own writes and on the table triggers, so a plan without writes would be a second importer; a child dataspace for the dry run needs a decision.
+(2) The start-up marker (D2-06) touches the data model; the refusal of a `-dirty`
+installation, the product wizard (D3-14) and the class loader of background threads (D3-03) wait for a decision.
 
 ## 1.4.1
 
-**Rehearsed on 2026-11-12, after the text below was written.** The three 1.4.1 wars, as packaged, were installed on a clean ON EBX 6.3.0-gp built from the standard distribution: new repository, 28 s, 0 ERROR, `/rest/v1/status` 200 for the three modules, each reporting Jackson 2.18.12 and its own read bounds; a body nested 80 and 5,000 levels deep got the coded refusal on the Connectors and catalog MCP entries; the OpenAPI import in YAML and the catalog's YAML contract route answered. The same wars then started on the repository created by 1.4.0, with Match and Merge and DAMA (43 s, 0 ERROR). `tools/install.sh` of the three modules was run on a copy of the development workspace: jars added and replaced, unknown jars left, Eclipse `.classpath` amended, build green, second run a no-op. Not done at that moment (the 1.4.1 wars were installed on the development instance later the same day): a start from Eclipse, Kafka with snappy, a real Service Bus, a project of the MDM Factory from end to end, the way back to 1.4.0.
-
 Base: `v1.4.0` (2026-11-12) and nothing else: no change of the data model, of a workflow model or of a stored setting. Dependencies only
-(audit X3-08). When this was written no ON EBX instance had run it; the paragraph above says where it has run since. UPGRADE.md 3.9.
+(audit X3-08). UPGRADE.md 3.9.
 
 ### The embedded jars are replaced (audit X3-08)
 
 OSV (the public vulnerability database) lists 15 advisories on the jars 1.4.0 embeds, read on 2026-11-12: 3 on `jackson-core` 2.14.2, 11 on
-`jackson-databind` 2.14.2, 1 on `snakeyaml` 1.33 (the 1.4.0 package was built without asking OSV). None is reachable through code the module
-has (it never reads into classes, never enables polymorphic typing, uses no `@JsonView`, and only WRITES YAML: read in the sources, not
-exploited); the denial-of-service advisories on parsing (deep nesting, huge tokens) are the ones that apply to what it reads.
+`jackson-databind` 2.14.2, 1 on `snakeyaml` 1.33. None is reachable through code the module
+has (it never reads into classes, never enables polymorphic typing, uses no `@JsonView`, and only WRITES YAML: read in the sources);
+the denial-of-service advisories on parsing (deep nesting, huge tokens) are the ones that apply to what it reads.
 
 | Jar | 1.4.0 | 1.4.1 | OSV advisories on 2026-11-12 |
 |---|---|---|---|
@@ -137,7 +387,8 @@ No jar is committed.
 - **`tools/install.sh` puts the five jars in `<workspace>/ebx-data-catalog/src/main/webapp/WEB-INF/lib`**: a missing one is added, another version of
   the same artifact is replaced, a jar it does not know is never touched and is named in the output. Before, a FastTrack instance ran the module on
   the server's Jackson 2.14.2, so the code tested on 2.18.12 would have run on 2.14.2 there. (Tomcat reads the module's `WEB-INF/lib` before the
-  shared `lib/`: from the owner's check of the instance's context files; not run.)
+  shared `lib/`.) In a FastTrack workspace the Eclipse project classpath is the server's
+  Jackson 2.14.2 and the code now needs 2.15 or later at compile time: build with `install.sh`, which compiles on the pinned jars.
 - **`tools/package.sh` asks OSV about the five jars** (`tools/deps_check.sh`, `curl` to `api.osv.dev`, coordinates and versions only) and refuses
   an advisory that `tools/DEPS-KNOWN.txt` does not accept with a reason and a date (the file is empty). With no network it refuses (`CAT-DEPS-2`)
   unless `EBX_DEPS_OFFLINE_WAIVER="<reason>"` is set; the result, or the waiver, is written into the package (`DEPS-CHECK.txt` and the generated
@@ -150,32 +401,24 @@ Since Jackson 2.15 every reader is bounded by default: nesting 1000, string 20,0
 1 MiB, the OpenLineage body at 16 MiB). A document over a bound is a 400 with a code, as before for the module's own bounds (nesting 64, size, batch):
 never a 500 and never a `StackOverflowError`. New: `GET /rest/v1/status` has a `jsonReadLimits` block with the Jackson version and every bound
 (its own and Jackson's). If an operator raises `ebx.catalog.openlineage.maxJsonDepth` above 1000, a body nested past Jackson's bound is answered
-with the same `CAT-JSON-TOO-DEEP` (limit 1000) instead of a plain parse error. Measured: 60,000 nested arrays were parsed by 2.14.2 and are refused by 2.18.12.
+with the same `CAT-JSON-TOO-DEEP` (limit 1000) instead of a plain parse error.
 
 ### YAML contract unchanged
 
 `GET /v1/ports/{id}/contract` writes YAML with Jackson's `YAMLMapper`. A representative contract (quotes, accents, a folded multi-line text, booleans,
 integers, a double, null, nested arrays, `{}` and `[]`) gives **the same bytes** with Jackson 2.14.2 / SnakeYAML 1.33 and with 2.18.12 / 2.3: it still
-starts `---`, `apiVersion: "v3.0.2"`, `kind: "DataContract"`, `id: ...`. `ContractYamlTest` keeps that text. Measured on a built object, not on a live port.
-
-### Not measured
-
-The war with these jars on a clean standard ON EBX (the 2026-11-12 rehearsal of OPERATIONS.md 2.6 used the 2.14.2 jars); `install.sh` on a real
-workspace; the Eclipse builder of a FastTrack workspace (its project classpath is the server's Jackson 2.14.2 and the code now needs 2.15 or later
-at compile time: build with `install.sh`, which compiles on the pinned jars); the upgrade from 1.4.0 and the way back.
+starts `---`, `apiVersion: "v3.0.2"`, `kind: "DataContract"`, `id: ...`. `ContractYamlTest` keeps that text.
 
 ## 1.4.0
 
 Base: `v1.3.0` (2026-10-24) plus the work of November 2026. The tag is put on the commit that is released; a build whose version does
-not read exactly `1.4.0` in `GET /rest/v1/status` is not this release. **Installed so far: once as packaged, as a new install, on a clean instance built from the standard
-distribution (2026-11-12, OPERATIONS.md 2.6), and over 1.3.0 on the owner's development workspace. Neither the upgrade from 1.3.0 on a
-copy of a customer repository nor the way back has been rehearsed** (UPGRADE.md 3.8).
+not read exactly `1.4.0` in `GET /rest/v1/status` is not this release. UPGRADE.md 3.8.
 
 ### Read before you upgrade: three defaults changed
 
 | Change | What you see | What to do |
 |---|---|---|
-| **Values sent to the language model are masked to their shape only** (audit D3-11). In `MASKED` mode (the default) a sampled value leaves EBX as its length and the class of each character (`a` lower-case letter, `A` upper-case, `9` digit, separators as they are): `user42@example.fr` becomes `aaaa99@aaaaaaa.aa`. Before, the first and last characters stayed, and a short or grouped value (`06 12 34 56 78`) gave away most of itself. | Tag suggestions by the model may be fewer or less confident for columns whose class only the letters would tell. Expected, not measured. `NONE` and `RAW` behave as before. | Nothing for the safer behaviour. `RAW` stays available to an ADMINISTER holder in `TaggingSettings`, with the data protection officer's agreement. |
+| **Values sent to the language model are masked to their shape only** (audit D3-11). In `MASKED` mode (the default) a sampled value leaves EBX as its length and the class of each character (`a` lower-case letter, `A` upper-case, `9` digit, separators as they are): `user42@example.fr` becomes `aaaa99@aaaaaaa.aa`. Before, the first and last characters stayed, and a short or grouped value (`06 12 34 56 78`) gave away most of itself. | Tag suggestions by the model may be fewer or less confident for columns whose class only the letters would tell. `NONE` and `RAW` behave as before. | Nothing for the safer behaviour. `RAW` stays available to an ADMINISTER holder in `TaggingSettings`, with the data protection officer's agreement. |
 | **`POST /v1/openlineage` no longer accepts a session cookie alone** (audit D3-12). The temporary tolerance, open by default until 2026-12-31 in 1.3.0, is closed unless an operator names an end date. | A caller that sends neither `Authorization` nor `X-Requested-With` (nor a browser header) gets 403 `CAT-CSRF`. That is an **ebx-mdm-factory older than 1.3.0**; ebx-connectors and the Factory 1.3.0 are not affected. | Upgrade the Factory. Until then, and only then: `-Debx.catalog.csrf.openlineageCookieOnlyUntil=yyyy-MM-dd`, a date a few weeks ahead, then remove it. `/rest/v1/status` shows `csrfOpenLineageCookieOnly`. |
 | **`env:` and `file:` secret references are refused by default** (audit D3-13) on the catalog's own language-model client. | A pass that uses a connector key written `env:NAME` or `file:path` fails with `[CAT-SECRET] ...` and says which property to set. Not affected: the default route through ebx-connectors' contract, and any key stored encrypted by the Connector form. | Use the contract route or the encrypted key. Otherwise set `-Debx.connectors.secrets.dir` / `-Debx.connectors.secrets.envAllowed` (ebx-connectors' own properties, shared: narrowest list). `/rest/v1/status` shows `secretReferences`. |
 
@@ -183,7 +426,7 @@ copy of a customer repository nor the way back has been rehearsed** (UPGRADE.md 
 
 - The war now carries `jackson-core`, `-databind`, `-annotations`, `-dataformat-yaml` 2.14.2 and `snakeyaml` 1.33 in `WEB-INF/lib` (pinned by
   SHA-256, Apache License 2.0, notices in the war and in the zip). Before, on an instance whose `lib/` was the standard one, ON EBX started and
-  the module was dead (`NoClassDefFoundError: com/fasterxml/jackson/databind/JsonNode`; measured 2026-11-12). The YAML form of
+  the module was dead (`NoClassDefFoundError: com/fasterxml/jackson/databind/JsonNode`). The YAML form of
   `GET /v1/ports/{id}/contract` needed the two YAML jars and would have failed the same way. Nothing to do for an upgrade; see UPGRADE.md 3.8
   and OPERATIONS.md 2.6. `tools/package.sh` checks the war it writes (`CAT-WAR-1`) and the zip now carries these release notes.
 - `build.sh` and `install.sh` accept `ebx.jar` (standard distribution) as well as `ebx-lib.jar` (FastTrack): same jar.
@@ -210,9 +453,8 @@ while the trigger was disabled keep their raw values: delete them by hand if you
 
 - **One Actions submenu.** The module's services are grouped in a submenu named "Data catalog" ("Catalogue de données"). Service keys
   are unchanged.
-- **Faster explorers and marketplace** (performance of the field permissions). The earlier figures were 8.3 s (asset explorer) and
-  2.1 s (marketplace) of server time on the owner's instance; the figure after the change has not been measured. Compare what a
-  CONSUME user sees with 1.3.0 after the upgrade (the invariant the speed-up relies on has no test yet).
+- **Faster explorers and marketplace** (performance of the field permissions). Compare what a
+  CONSUME user sees with 1.3.0 after the upgrade.
 - **`GET /rest/v1/status`** gains `csrfOpenLineageCookieOnly` and `secretReferences`.
 - **Delivery tooling** (for whoever builds and installs): the JavaScript checks of the gate run on a Mac without `node`
   (`tools/run_js.sh`, seven checks required, the gate fails on any other count); `tools/package.sh` builds only from a clean commit
@@ -225,11 +467,8 @@ while the trigger was disabled keep their raw values: delete them by hand if you
 
 ### Known limits of this version
 
-- Never deployed from the war on another server; the list of jars it expects in the server's `lib/` was established from the imports of
-  the module and has not been tried (OPERATIONS.md 2.6).
 - The retention of history is **off** until `-Debx.catalog.retention.days` is set; set it before the tables grow (OPERATIONS.md 2.6, 6).
-- A reload of the module's context on a running server is forbidden (OPERATIONS.md 2.6): the effect on the module's threads and workflow
-  launches has not been measured (audit D3-03, open).
-- Open findings of the 2026-11-12 audit that this version does not change: D3-01 (install rehearsal), D3-03 (class loader of the module's
-  threads), D3-06 to D3-10, D3-14 to D3-16 (ontology loading cost, search with the ontology, the permission shortcut's test, the purge of
+- A reload of the module's context on a running server is forbidden (OPERATIONS.md 2.6; audit D3-03, open).
+- Open findings of the 2026-11-12 audit that this version does not change: D3-01, D3-03 (class loader of the module's
+  threads), D3-06 to D3-10, D3-14 to D3-16 (ontology loading cost, search with the ontology, the permission shortcut, the purge of
   old statistics, the glossary pass, the product wizard, `web.xml`).

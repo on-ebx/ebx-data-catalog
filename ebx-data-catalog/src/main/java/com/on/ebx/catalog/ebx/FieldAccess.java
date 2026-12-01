@@ -40,8 +40,7 @@ import com.orchestranetworks.workflow.WorkflowEngine;
  * limit as EBX's own query engine per the Javadoc of {@code QueryPermissionException}) in the facet counts, the sort keys
  * and the server-side search of a catalog larger than one window. Fail closed: a permission that cannot be evaluated hides.
  * <p>
- * Cost, measured 2026-11-10 on the RC (asset explorer 8.3 s of server time, marketplace 2.1 s, every thread sample inside this
- * class): on a record of a request result, {@code Adaptation.getContainer()} re-reads the dataset from the blocks at EVERY
+ * Cost: on a record of a request result, {@code Adaptation.getContainer()} re-reads the dataset from the blocks at EVERY
  * call, and this class called it twice per field of every card. So the dataset of a record is now read once per table and
  * request ({@link #container}), the per-record key is built without it, and on the catalog's OWN tables (those of
  * {@link CatalogTableRights#policies()} on the module's model) the record-level answer is exact without one evaluation per

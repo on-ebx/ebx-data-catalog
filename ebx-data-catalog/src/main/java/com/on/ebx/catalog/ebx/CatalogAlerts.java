@@ -107,6 +107,34 @@ public final class CatalogAlerts
 		return CatalogAlerts.node(pKey, pArgs).toString();
 	}
 
+	/**
+	 * A free text (typed by a person, sent by a caller) as an argument of {@link #code}: it is never read as a coded text, whatever it
+	 * starts with.
+	 */
+	public static String free(final String pText)
+	{
+		return CatalogAlerts.isCoded(pText) ? " " + pText : pText;
+	}
+
+	/** Longest title an alert keeps ({@link #create} cuts there). */
+	static final int TITLE_MAX = 255;
+
+	/**
+	 * {@link #code} for a title made around one free text (the name of a rule, of an asset): the free text is shortened until the coded
+	 * title fits the title field, so that what is stored is never cut in the middle of its JSON (it would then show as stored).
+	 */
+	public static String title(final String pKey, final String pFree)
+	{
+		String free = pFree == null ? "" : CatalogAlerts.free(pFree);
+		String coded = CatalogAlerts.code(pKey, free);
+		while (coded.length() > CatalogAlerts.TITLE_MAX && free.length() > 1)
+		{
+			free = free.substring(0, Math.max(1, free.length() - (coded.length() - CatalogAlerts.TITLE_MAX) - 1));
+			coded = CatalogAlerts.code(pKey, free + "\u2026");
+		}
+		return coded;
+	}
+
 	/** A text made of several coded lines, joined by a line break when rendered. */
 	public static String lines(final List<String> pCoded)
 	{

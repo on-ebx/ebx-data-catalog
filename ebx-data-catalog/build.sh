@@ -12,6 +12,9 @@ set -euo pipefail
 module_dir="$(cd "$(dirname "$0")" && pwd)"
 fasttrack_dir="$(cd "$module_dir/.." && pwd)"
 server_lib="${EBX_LIB_DIR:-$fasttrack_dir/ebx-ps-fasttrack-server/lib}"
+if [[ ! -d "$server_lib" && -d "$fasttrack_dir/../ebx-ps-fasttrack-server/lib" ]]; then
+	server_lib="$fasttrack_dir/../ebx-ps-fasttrack-server/lib"
+fi
 out="${1:-$module_dir/target/classes}"
 
 # audit X3-07: ebx-lib.jar (FastTrack's name) and ebx.jar (the standard distribution's) are the same jar: either is accepted

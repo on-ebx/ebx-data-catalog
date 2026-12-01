@@ -201,6 +201,9 @@ public final class ProductWizardUserService implements UserService<TableViewEnti
 		{
 			pWriter.add(ProductWizardPage.render(this.model()));
 		}
+		// 2026-12-01: the storage helper first. Since 1.3.0 the link rewriting below calls ftdcStore, which script() defined only
+		// after it: the page stopped on "ftdcStore is not defined" and the wizard showed no step (seen on 6.3.0-gp with 1.4.5)
+		pWriter.addJS_cr(BrowserStorage.open(this.session));
 		pWriter.addJS_cr(FormHtml.perspectiveLinks(BrowserStorage.userId(this.session)));
 		pWriter.addJS_cr(ProductWizardUserService.script());
 		pWriter.addJS_cr(FacetedPage.windowScript("#ftpw", "ftpwAssetSearch"));

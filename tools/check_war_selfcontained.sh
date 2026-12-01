@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-sufficiency check of a war (audit X3-07): every class referenced by the classes and the jars of the war must be found
+# Self-sufficiency check of a war: every class referenced by the classes and the jars of the war must be found
 #   1. in the war itself (WEB-INF/classes, WEB-INF/lib/*.jar),
 #   2. in the JDK,
 #   3. in what ON EBX provides: the jar named by EBX_STANDARD_JAR (the standard distribution's ebx.jar, the same jar that FastTrack

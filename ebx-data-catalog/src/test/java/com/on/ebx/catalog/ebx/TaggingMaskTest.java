@@ -8,7 +8,7 @@ public final class TaggingMaskTest
 		same("99 99 99 99 99", Tagging.mask("06 12 34 56 78"), "a phone number grouped by two keeps no digit (it used to keep six of ten)");
 		same("+99 9 99 99 99 99", Tagging.mask("+33 6 12 34 56 78"), "international phone");
 		same("aaaa99@aaaaaaa.aa", Tagging.mask("user42@example.fr"), "e-mail");
-		same("A.Aaaa@aaa-aaaaa.aaa", Tagging.mask("J.Dupu@acm-paris.com"), "case of letters and separators are the shape");
+		same("A.Aaaa@aaa-aaaaa.aaa", Tagging.mask("J.Dupu@bnp-paris.com"), "case of letters and separators are the shape");
 		same("AA99 9999 9999 9999 9999 9999 999", Tagging.mask("FR76 3000 6000 0112 3456 7890 189"), "IBAN");
 		same("Aa aa", Tagging.mask("Li wu"), "short name, shape only");
 		same("", Tagging.mask(""), "empty value");

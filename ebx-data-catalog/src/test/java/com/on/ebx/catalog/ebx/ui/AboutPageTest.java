@@ -33,7 +33,7 @@ public final class AboutPageTest
 		check(none.contains("<dt>Version</dt><dd>unknown</dd>") && none.contains("ft-about-note") && !none.contains("<dt>ON EBX</dt>") && !none.contains("version="),
 			"a build without stamp: unknown, one line of explanation, no ON EBX line, no version in the links: " + none);
 		check(AboutUserService.render(new AboutUserService.Info("<b>x</b>", "unknown", "unknown", "<i>"), Locale.ENGLISH, "").indexOf("<b>") < 0, "values are escaped");
-		// audit D3-02 (1.4.2): a version from a modified tree is said in clear, in both languages; a clean one says nothing of the kind
+		// a version from a modified tree is said in clear, in both languages; a clean one says nothing of the kind
 		final AboutUserService.Info dirty = new AboutUserService.Info("1.4.1-dirty", "ffbf98b123", "2026-11-12T08:05:00Z", null);
 		check(AboutUserService.render(dirty, Locale.ENGLISH, "").contains("uncommitted changes"), "English page names the modified tree");
 		check(AboutUserService.render(dirty, Locale.FRENCH, "").contains("modifications non valid"), "French page names the modified tree");

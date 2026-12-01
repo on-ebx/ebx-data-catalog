@@ -28,8 +28,9 @@ import com.orchestranetworks.service.ValueContextForUpdate;
  * the largest e-mail address). They are stored only for a column whose type is numeric or a date/time
  * ({@link #keepsStatistics}); for any other type, or a column the catalog does not know, a trigger empties them on write
  * ({@link #maskStatistics}), and a start-up pass empties the ones written by earlier versions ({@link #purgeOnce}).</li>
- * <li>The statistics and {@code ColumnSample.values} (the sampled values, kept only while the sample trigger is disabled) are
- * drawn by the record forms only for a reader who holds STEWARD or more ({@link #mayRead}, {@link #visible}).</li>
+ * <li>The statistics, {@code ColumnSample.values} (the sampled values, kept only while the sample trigger is disabled) and the
+ * fields of {@link #SOURCE_VALUES} are drawn by the record forms only for a reader who holds STEWARD or more ({@link #mayRead},
+ * {@link #visible}).</li>
  * </ul>
  * The reader's right is passed as a {@link Reader}, so that the rule can be tested without a session.
  */
@@ -79,10 +80,19 @@ public final class RawValues
 		return CatalogRights.has(pSession, CatalogRights.Right.STEWARD);
 	}
 
-	/** True for the fields of a snapshot or a sample that hold a value of the source. */
+	/**
+	 * 2026-12-01 (review of the data quality screens): three more fields carry what the source holds and follow the same rule, STEWARD
+	 * and above only. {@code ProfileSnapshot.topValues}: the most frequent values of a column. {@code DQRuleRun.failedKeys}: the primary
+	 * keys of the records that failed a rule (a key can be an e-mail address or an identifier). {@code DQRuleRun.failureSamples}: values
+	 * kept by runs of earlier builds. They are not {@link #STATISTICS}: the purge and the mask of the statistics do not concern them.
+	 */
+	public static final List<Path> SOURCE_VALUES = Arrays.asList(CatalogPaths.ProfileSnapshot.TOP_VALUES, CatalogPaths.DQRuleRun.FAILED_KEYS,
+		CatalogPaths.DQRuleRun.FAILURE_SAMPLES);
+
+	/** True for the fields of a snapshot, a sample or a rule run that hold a value of the source. */
 	public static boolean isRawValue(final Path pPath)
 	{
-		return RawValues.STATISTICS.contains(pPath) || CatalogPaths.ColumnSample.VALUES.equals(pPath);
+		return RawValues.STATISTICS.contains(pPath) || CatalogPaths.ColumnSample.VALUES.equals(pPath) || RawValues.SOURCE_VALUES.contains(pPath);
 	}
 
 	/** {@code pPaths} without the raw-value fields when the reader may not read them (the same list otherwise). */

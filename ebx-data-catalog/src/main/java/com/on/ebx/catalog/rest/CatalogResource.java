@@ -541,6 +541,35 @@ public final class CatalogResource
 		}
 	}
 
+	/** 2026-11-26: {@code GET /policies/sources/{id}.sql?role=} — the classification of a source as Snowflake or Databricks policies, see {@link com.on.ebx.catalog.ebx.PolicyAsCode}. */
+	@GET
+	@Path("/policies/sources/{id}.sql")
+	@Produces("text/plain")
+	public Response policies(@PathParam("id") final String pId, @QueryParam("role") final String pRole)
+	{
+		final Response refused = this.refused("GET /v1/policies/sources/{id}.sql");
+		if (refused != null)
+		{
+			return refused;
+		}
+		if (pId == null || !pId.matches("[A-Za-z0-9_.:-]{1,200}") || pRole != null && !pRole.matches("[A-Za-z0-9_.@-]{1,120}"))
+		{
+			return CatalogResource.fail(400, this.t("rest.policies.names"));
+		}
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.notInstalled"));
+		}
+		final Adaptation source = dataset.getTable(CatalogPaths.SOURCE).lookupAdaptationByPrimaryKey(PrimaryKey.parseString(pId));
+		if (source == null || this.sessionContext.getSession().getPermissions().getAdaptationAccessPermission(source).isHidden())
+		{
+			return CatalogResource.fail(404, this.t("rest.sourceNotFound", pId));
+		}
+		return Response.ok(com.on.ebx.catalog.ebx.PolicyAsCode.script(dataset, source, pRole), "text/plain; charset=UTF-8")
+			.header("Content-Disposition", "attachment; filename=\"catalog-policies-" + pId.replaceAll("[^A-Za-z0-9_-]", "_") + ".sql\"").build();
+	}
+
 	/**
 	 * Audit D-24: {@code GET /jobs/{id}} - a background job started with {@code async=true} (or by a screen): its state
 	 * ({@code QUEUED}, {@code RUNNING}, {@code DONE}, {@code FAILED}, {@code CANCELLED}), progress ({@code done} of
@@ -607,6 +636,248 @@ public final class CatalogResource
 			out.set("result", (JsonNode) result);
 		}
 		return out;
+	}
+
+	/**
+	 * Data quality round 2: {@code GET /dq/rules/{id}/failing.csv} — every record failing an exact rule, measured now (
+	 * failed rows of a rule occurrence). Only the records the caller may read are listed; the rule itself must be readable.
+	 */
+	@GET
+	@Path("/dq/rules/{id}/failing.csv")
+	@Produces("text/csv")
+	public Response failingRows(@PathParam("id") final String pId)
+	{
+		final Response refused = this.refused("GET /v1/dq/rules/{id}/failing.csv");
+		if (refused != null)
+		{
+			return refused;
+		}
+		if (pId == null || !pId.trim().matches("[0-9]{1,18}"))
+		{
+			return CatalogResource.fail(400, this.t("rest.dq.ruleId"));
+		}
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		if (dataset == null || dataset.getSchemaNode().getNode(CatalogPaths.DQ_RULE_OCCURRENCE) == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.notInstalled"));
+		}
+		final com.orchestranetworks.service.Session session = this.sessionContext.getSession();
+		final Adaptation rule = dataset.getTable(CatalogPaths.DQ_RULE_OCCURRENCE).lookupAdaptationByPrimaryKey(PrimaryKey.parseString(pId.trim()));
+		if (rule == null || session.getPermissions().getAdaptationAccessPermission(rule).isHidden())
+		{
+			return CatalogResource.fail(404, this.t("rest.dq.ruleNotFound", pId.trim()));
+		}
+		final com.on.ebx.catalog.ebx.DQEngine.Measure m = com.on.ebx.catalog.ebx.DQEngine.failingNow(dataset, rule, session);
+		final Adaptation column = com.on.ebx.catalog.ebx.CatalogRecords.byKey(dataset, CatalogPaths.COLUMN, rule.getString(CatalogPaths.DQRuleOccurrence.COLUMN));
+		final com.on.ebx.catalog.ebx.DQEngine.LocalField local = column == null ? null : com.on.ebx.catalog.ebx.DQEngine.local(dataset, column);
+		if (m == null || local == null)
+		{
+			return CatalogResource.fail(409, this.t("rest.dq.notLocalRule"));
+		}
+		if (m.refused || m.error)
+		{
+			// 2026-12-01: an empty file read as "nothing fails" when the truth was "you may not read this table" (seen with a steward)
+			return CatalogResource.fail(m.refused ? 403 : 409, m.message == null ? this.t("rest.dq.notLocalRule") : m.message);
+		}
+		// one pass: csv() leaves out the records the caller may not open (2026-12-01: a first pass here read every record a second
+		// time, 24 s for 300,000 failing records on an instance)
+		final java.io.StringWriter out = new java.io.StringWriter();
+		try
+		{
+			com.on.ebx.catalog.ebx.DQOperations.csv(out, dataset, rule, local, m.failedKeys, session);
+		}
+		catch (final java.io.IOException ex)
+		{
+			return CatalogResource.fail(500, ex.getMessage());
+		}
+		return Response.ok(out.toString(), "text/csv; charset=UTF-8")
+			.header("Content-Disposition", "attachment; filename=\"dq-rule-" + pId.trim() + "-failing.csv\"").build();
+	}
+
+	/**
+	 * 2026-11-26: {@code POST /preview?asset=} — at most 20 records of an asset that is a table of this EBX instance, read with the
+	 * caller's own EBX permissions (hidden records and fields stay out). Values of columns not classified Public or Internal are
+	 * masked, as in the Connectors preview. Other assets: 409 (the Connectors preview serves them).
+	 */
+	@POST
+	@Path("/preview")
+	public Response preview(@QueryParam("asset") final String pAsset)
+	{
+		final Response refused = this.refused("POST /v1/preview");
+		if (refused != null)
+		{
+			return refused;
+		}
+		if (pAsset == null || pAsset.isEmpty() || pAsset.length() > 1000)
+		{
+			return CatalogResource.fail(400, this.t("rest.assetRequired"));
+		}
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.notInstalled"));
+		}
+		final com.orchestranetworks.service.Session session = this.sessionContext.getSession();
+		final Adaptation asset = dataset.getTable(CatalogPaths.ASSET).lookupAdaptationByPrimaryKey(PrimaryKey.parseString(pAsset));
+		if (asset == null || session.getPermissions().getAdaptationAccessPermission(asset).isHidden())
+		{
+			return CatalogResource.fail(404, this.t("rest.assetNotFound", pAsset));
+		}
+		final com.onwbp.adaptation.AdaptationTable table = com.on.ebx.catalog.ebx.DQEngine.localTable(dataset, asset);
+		if (table == null)
+		{
+			return CatalogResource.fail(409, this.t("rest.preview.notLocal"));
+		}
+		// the catalog's columns of the asset, with their classification
+		final java.util.List<String[]> columns = new java.util.ArrayList<String[]>();
+		final com.onwbp.adaptation.Request cq = dataset.getTable(CatalogPaths.COLUMN).createRequest();
+		cq.setSession(session);
+		cq.setXPathFilter("./asset='" + pAsset.replace("'", "''") + "'");
+		final com.onwbp.adaptation.RequestResult cr = cq.execute();
+		try
+		{
+			for (Adaptation c; (c = cr.nextAdaptation()) != null;)
+			{
+				columns.add(new String[] { c.getString(CatalogPaths.Column.NAME), c.getString(CatalogPaths.Column.SENSITIVITY), String.valueOf(c.get(CatalogPaths.Column.POSITION)) });
+			}
+		}
+		finally
+		{
+			cr.close();
+		}
+		java.util.Collections.sort(columns, new java.util.Comparator<String[]>()
+		{
+			@Override
+			public int compare(final String[] a, final String[] b)
+			{
+				return CatalogResource.position(a[2]) - CatalogResource.position(b[2]);
+			}
+		});
+		final com.fasterxml.jackson.databind.node.ArrayNode rows = new ObjectMapper().createArrayNode();
+		final com.onwbp.adaptation.Request q = table.createRequest();
+		q.setSession(session);
+		final com.onwbp.adaptation.RequestResult r = q.execute();
+		int masked = 0;
+		try
+		{
+			for (Adaptation rec; rows.size() < 20 && (rec = r.nextAdaptation()) != null;)
+			{
+				final ObjectNode row = rows.addObject();
+				for (final String[] c : columns)
+				{
+					final com.orchestranetworks.schema.Path field;
+					try
+					{
+						field = com.orchestranetworks.schema.Path.parse("./" + c[0]);
+					}
+					catch (final RuntimeException ex)
+					{
+						continue;
+					}
+					final com.orchestranetworks.schema.SchemaNode node = table.getTableOccurrenceRootNode().getNode(field);
+					if (node == null || session.getPermissions().getNodeAccessPermission(node, rec).isHidden())
+					{
+						continue; // a field the reader may not see is not even named
+					}
+					if (!"PUBLIC".equals(c[1]) && !"INTERNAL".equals(c[1]))
+					{
+						row.put(c[0], "[MASKED]");
+						masked++;
+						continue;
+					}
+					final Object v = rec.get(field);
+					final String text = v == null ? null : v instanceof java.util.Date ? new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.ENGLISH).format((java.util.Date) v) : String.valueOf(v);
+					row.put(c[0], text == null ? null : text.length() > 256 ? text.substring(0, 255) + "…" : text);
+				}
+			}
+		}
+		finally
+		{
+			r.close();
+		}
+		final ObjectNode out = new ObjectMapper().createObjectNode();
+		out.set("rows", rows);
+		out.put("masking", "Read in EBX with your permissions: " + rows.size() + " record(s). Columns not classified Public or Internal are masked"
+			+ (masked == 0 ? "." : " (" + masked + " value(s)). Classify a column Public or Internal on its record to show it."));
+		return Response.ok(out.toString()).build();
+	}
+
+	static int position(final String pValue)
+	{
+		try
+		{
+			return Integer.parseInt(pValue);
+		}
+		catch (final RuntimeException ex)
+		{
+			return Integer.MAX_VALUE;
+		}
+	}
+
+	/**
+	 * Active metadata: {@code GET /gate?asset=&job=&strict=} — the pipeline gate (circuit breaker). A pipeline asks before it runs on
+	 * an asset (its id or qualified name). The answer: {@code verdict} PASS, WARN or BLOCK, the gate {@code mode}, the quality
+	 * {@code score} and the {@code reasons}. With {@code strict=true} a block answers HTTP 409, so {@code curl --fail} stops the
+	 * pipeline. Every check is logged on the asset; a block raises an alert and fires the automation rules. The asset must be
+	 * readable by the caller.
+	 */
+	@GET
+	@Path("/gate")
+	public Response gate(@QueryParam("asset") final String pAsset, @QueryParam("job") final String pJob, @QueryParam("strict") final String pStrict)
+	{
+		final Response refused = this.refused("GET /v1/gate");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		if (dataset == null || dataset.getTable(CatalogPaths.PIPELINE_GATE_CHECK) == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.gate.none"));
+		}
+		if (com.on.ebx.catalog.ebx.PipelineGate.ambiguous(dataset, pAsset))
+		{
+			// the verdict of whichever source came first would be a wrong answer: the pipeline names its asset by its id
+			return CatalogResource.fail(409, this.t("rest.gate.ambiguous", String.valueOf(pAsset)));
+		}
+		final Adaptation asset = com.on.ebx.catalog.ebx.PipelineGate.find(dataset, pAsset);
+		final com.orchestranetworks.service.Session session = this.sessionContext.getSession();
+		if (asset == null || session.getPermissions().getAdaptationAccessPermission(asset).isHidden())
+		{
+			return CatalogResource.fail(404, this.t("rest.assetNotFound", String.valueOf(pAsset)));
+		}
+		final com.on.ebx.catalog.ebx.PipelineGate.Verdict[] out = new com.on.ebx.catalog.ebx.PipelineGate.Verdict[1];
+		final com.orchestranetworks.service.ProcedureResult res = com.orchestranetworks.service.ProgrammaticService.createForSession(session, dataset.getHome())
+			.execute(ctx -> out[0] = com.on.ebx.catalog.ebx.PipelineGate.check(ctx, dataset, asset, pJob, session.getUserReference() == null ? null
+				: session.getUserReference().getUserId()));
+		if (res.hasFailed() || out[0] == null)
+		{
+			return CatalogResource.fail(500, this.t("rest.gate.failed", res.getException() == null ? this.t("rest.unknownError") : String.valueOf(res.getException().getMessage())));
+		}
+		final com.on.ebx.catalog.ebx.PipelineGate.Verdict v = out[0];
+		final ObjectNode json = new ObjectMapper().createObjectNode();
+		json.put("asset", asset.getOccurrencePrimaryKey().format());
+		json.put("qualifiedName", asset.getString(CatalogPaths.Asset.QUALIFIED_NAME));
+		json.put("verdict", v.verdict);
+		json.put("mode", v.mode);
+		if (v.score != null)
+		{
+			json.put("score", v.score.setScale(2, java.math.RoundingMode.HALF_UP));
+		}
+		// 2026-12-01: the check is recorded with every reason; the caller is told the ones it may read, and how many it may not
+		final com.on.ebx.catalog.ebx.PipelineGate.Verdict told = com.on.ebx.catalog.ebx.PipelineGate.evaluate(dataset, asset, this.locale(), session);
+		final com.fasterxml.jackson.databind.node.ArrayNode reasons = json.putArray("reasons");
+		told.reasons.forEach(reasons::add);
+		if (told.reasonsNotVisible > 0)
+		{
+			json.put("reasonsNotVisible", told.reasonsNotVisible);
+		}
+		if (v.checkId != null)
+		{
+			json.put("check", v.checkId.longValue());
+		}
+		final boolean strict = "true".equalsIgnoreCase(pStrict) || "1".equals(pStrict);
+		return Response.status(strict && "BLOCK".equals(v.verdict) ? 409 : 200).entity(json.toString()).build();
 	}
 
 	/** {@code GET /lineage/neighbors}: see {@link LineageNeighbors#neighbors}. */
@@ -773,6 +1044,171 @@ public final class CatalogResource
 	private String t(final String pKey, final Object... pArgs)
 	{
 		return com.on.ebx.catalog.ebx.ui.Messages.get(com.on.ebx.catalog.ebx.ui.Messages.class, this.locale(), pKey, pArgs);
+	}
+
+	/**
+	 * {@code GET /search?q=&offset=&limit=} runs a catalog query (words, quoted phrases, field filters,
+	 * comparisons, NOT, lineage and glossary filters, custom attributes) over the assets the caller may read.
+	 */
+	@GET
+	@Path("/search")
+	@Produces(MediaType.APPLICATION_JSON)
+	public Response search(@QueryParam("q") final String pQuery, @DefaultValue("0") @QueryParam("offset") final int pOffset,
+		@DefaultValue("200") @QueryParam("limit") final int pLimit)
+	{
+		final Response refused = this.refused("GET /v1/search");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.SAVED_SEARCH);
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.search.none"));
+		}
+		return Response.ok(com.on.ebx.catalog.ebx.SearchViews.search(dataset, this.sessionContext.getSession(), pQuery, pOffset, pLimit).toString()).build();
+	}
+
+	/** dq9: the caller's saved searches and the shared ones. */
+	@GET
+	@Path("/searches")
+	@Produces(MediaType.APPLICATION_JSON)
+	public Response searches()
+	{
+		final Response refused = this.refused("GET /v1/searches");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.SAVED_SEARCH);
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.searches.none"));
+		}
+		return Response.ok(com.on.ebx.catalog.ebx.SearchViews.savedSearches(dataset, this.sessionContext.getSession()).toString()).build();
+	}
+
+	/** dq9: saves a search for the caller: {@code {"name","query","shared"}}. */
+	@POST
+	@Path("/searches")
+	@Consumes(MediaType.APPLICATION_JSON)
+	@Produces(MediaType.APPLICATION_JSON)
+	public Response saveSearch(final String pBody)
+	{
+		final Response refused = this.refused("POST /v1/searches");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.SAVED_SEARCH);
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.searches.none"));
+		}
+		try
+		{
+			final JsonNode in = CatalogResource.MAPPER.readTree(pBody == null ? "{}" : pBody);
+			final String id = com.on.ebx.catalog.ebx.SearchViews.saveSearch(dataset, this.sessionContext.getSession(), in.path("name").asText(null),
+				in.path("query").asText(null), in.path("shared").asBoolean(false));
+			return Response.status(201).entity(CatalogResource.MAPPER.createObjectNode().put("id", id).toString()).build();
+		}
+		catch (final java.io.IOException | IllegalArgumentException bad)
+		{
+			return CatalogResource.fail(400, bad.getMessage());
+		}
+		catch (final IllegalStateException failed)
+		{
+			return CatalogResource.fail(500, failed.getMessage());
+		}
+	}
+
+	/** dq9: deletes one of the caller's saved searches. */
+	@jakarta.ws.rs.DELETE
+	@Path("/searches/{id}")
+	public Response deleteSearch(@PathParam("id") final String pId)
+	{
+		final Response refused = this.refused("DELETE /v1/searches/{id}");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.SAVED_SEARCH);
+		return dataset != null && com.on.ebx.catalog.ebx.SearchViews.deleteOwned(dataset, this.sessionContext.getSession(), CatalogPaths.SAVED_SEARCH, pId)
+			? Response.noContent().build() : CatalogResource.fail(404, this.t("rest.searches.notYours", String.valueOf(pId)));
+	}
+
+	/** dq9: the caller's dashboard, widgets computed now. */
+	@GET
+	@Path("/dashboard")
+	@Produces(MediaType.APPLICATION_JSON)
+	public Response dashboard()
+	{
+		final Response refused = this.refused("GET /v1/dashboard");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.DASHBOARD_WIDGET);
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.dashboard.none"));
+		}
+		return Response.ok(com.on.ebx.catalog.ebx.SearchViews.dashboard(dataset, this.sessionContext.getSession()).toString()).build();
+	}
+
+	/** dq9: adds a widget: {@code {"title","kind":"COUNT|LIST|BREAKDOWN|DQ|PENDING","search":"<saved search id>","breakdownBy","width"}}. */
+	@POST
+	@Path("/dashboard/widgets")
+	@Consumes(MediaType.APPLICATION_JSON)
+	@Produces(MediaType.APPLICATION_JSON)
+	public Response addWidget(final String pBody)
+	{
+		final Response refused = this.refused("POST /v1/dashboard/widgets");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.DASHBOARD_WIDGET);
+		if (dataset == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.dashboard.none"));
+		}
+		try
+		{
+			final JsonNode in = CatalogResource.MAPPER.readTree(pBody == null ? "{}" : pBody);
+			final String id = com.on.ebx.catalog.ebx.SearchViews.addWidget(dataset, this.sessionContext.getSession(), in.path("title").asText(null),
+				in.path("kind").asText(null), in.path("search").asText(null), in.path("breakdownBy").asText(null), in.path("width").asText(null));
+			return Response.status(201).entity(CatalogResource.MAPPER.createObjectNode().put("id", id).toString()).build();
+		}
+		catch (final java.io.IOException | IllegalArgumentException bad)
+		{
+			return CatalogResource.fail(400, bad.getMessage());
+		}
+		catch (final IllegalStateException failed)
+		{
+			return CatalogResource.fail(500, failed.getMessage());
+		}
+	}
+
+	/** dq9: removes one of the caller's widgets. */
+	@jakarta.ws.rs.DELETE
+	@Path("/dashboard/widgets/{id}")
+	public Response deleteWidget(@PathParam("id") final String pId)
+	{
+		final Response refused = this.refused("DELETE /v1/dashboard/widgets/{id}");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation dataset = this.catalogWith(CatalogPaths.DASHBOARD_WIDGET);
+		return dataset != null && com.on.ebx.catalog.ebx.SearchViews.deleteOwned(dataset, this.sessionContext.getSession(), CatalogPaths.DASHBOARD_WIDGET, pId)
+			? Response.noContent().build() : CatalogResource.fail(404, this.t("rest.dashboard.notYours", String.valueOf(pId)));
+	}
+
+	private Adaptation catalogWith(final com.orchestranetworks.schema.Path pTable)
+	{
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		return dataset == null || dataset.getSchemaNode().getNode(pTable) == null ? null : dataset;
 	}
 
 	private static Response fail(final int pStatus, final String pMessage)

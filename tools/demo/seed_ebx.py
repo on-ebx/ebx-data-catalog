@@ -211,7 +211,7 @@ DATASETS = [
           "/root/Menu": T(desc="Menus composed of products, with a price and a validity period."),
       }),
     T(dataspace="Material", dataset="Material", domain="PRODUCT", owner=MATERIAL_TEAM, steward=INES, expert=PAUL, refresh="DAILY", sla="Synchronised with SAP MM every night",
-      about="SAP-style material master (Alhist model, revision 3): MARA global data with its plant, sales, valuation and unit views, descriptions, documents, prices, and the regulatory, safety and gas blocks.",
+      about="SAP-style material master (revision 3): MARA global data with its plant, sales, valuation and unit views, descriptions, documents, prices, and the regulatory, safety and gas blocks.",
       tables={
           "/root/MARA_Table": T(name="Material (MARA)", tags=["GOLDEN_SOURCE", "CERTIFIED"], reads=4100,
                                 desc="Global data of a material: identification, classification, dimensions, lifecycle, logistics, regulatory (medical device: UDI, CE certificate, notified body, risk class; pharmaceutical: AMM, CIP13, ATC), safety (dangerous goods, UN substance, pictograms, SDS), gas data (cylinder, pressure, purity), traceability, maintenance, sourcing, sustainability and governance. Keyed by MATNR."),

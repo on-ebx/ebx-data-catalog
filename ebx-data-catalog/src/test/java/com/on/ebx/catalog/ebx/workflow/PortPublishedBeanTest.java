@@ -61,7 +61,7 @@ public final class PortPublishedBeanTest
 			.readTree("{\"tables\":[{\"table\":\"A\",\"rows\":10},{\"table\":\"B\",\"rows\":20}]}");
 		check("A=10,B=20".equals(PortPublishedBean.tablesCsv(twoTables)), "several tables are comma-separated, in report order");
 
-		// cut-off parsing: never LocalDateTime.toString() (CLAUDE.md §14 — that format drops trailing zero seconds)
+		// cut-off parsing: never LocalDateTime.toString() (that format drops trailing zero seconds)
 		final Date cutoff = PortPublishedBean.parseCutoff("2026-09-19T14:30:00");
 		check(cutoff != null, "a well-formed cut-off parses");
 		check(PortPublishedBean.parseCutoff("2026-09-19T14:30") == null, "a cut-off missing its seconds (the LocalDateTime.toString bug) is rejected, not silently misread");

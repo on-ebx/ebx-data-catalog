@@ -198,7 +198,9 @@ def main(args):
     if items is None:
         print("Perspective %s absent: created with its whole menu%s" % (key, " (dry run)" if dry_run else ""))
         if not dry_run:
-            created = dict(definition, key=key)
+            # theme, type and entry opened first are written by the module's own start-up installer (PerspectiveInstaller),
+            # not by perspective_create
+            created = {k: v for k, v in dict(definition, key=key).items() if k not in ("theme", "perspectiveType", "defaultSelection")}
             tool("perspective_create", created)
             print("  %d items" % len(live_items(key)))
         return

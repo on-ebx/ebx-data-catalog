@@ -54,7 +54,7 @@ public final class CatalogMcpEndpoint
 	/**
 	 * Streamable HTTP without server-sent events: a client probing {@code GET} (to open a stream) or
 	 * {@code DELETE} (to end a session) must get {@code 405} with {@code Allow: POST, OPTIONS} to fall back to
-	 * plain request/response; any other answer makes Claude Code drop the connection silently (CLAUDE.md §1).
+	 * plain request/response; any other answer makes an MCP client drop the connection silently.
 	 */
 	@GET
 	@Produces(MediaType.WILDCARD)

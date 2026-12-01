@@ -118,7 +118,7 @@ function page(session, local) {
 // --- the registry covers every prefix the module's screens use
 {
   const w = page(new Storage(), new Storage());
-  const wanted = ['ftdcOrigin', 'ftcxFilter', 'ftServiceReturn', 'ftcxView', 'ftcxMoreOpen', 'ftcxRail', 'ftg'];
+  const wanted = ['ftdcOrigin', 'ftcxFilter', 'ftServiceReturn', 'ftcxView', 'ftcxMoreOpen', 'ftcxRail', 'ftg', 'ftErdPos'];
   assert.deepEqual(Array.from(w.ftdcStore.PREFIXES).sort(), wanted.slice().sort());
 }
 

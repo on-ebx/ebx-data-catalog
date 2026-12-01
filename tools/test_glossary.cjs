@@ -7,14 +7,16 @@ class Storage{
  getItem(k){return k in this.map?this.map[k]:null;} setItem(k,v){this.map[k]=String(v);} removeItem(k){delete this.map[k];}
 }
 class Element {
- constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.value='';this.attrs={};}
+ constructor(tag){this.tag=tag;this.children=[];this.dataset={};this.value='';this.attrs={};this.style={};this.classList={toggle:()=>{}};}
+ addEventListener(event,fn){this['on'+event]=fn;}
  appendChild(n){this.children.push(n);return n;} replaceChildren(){this.children=[];}
- setAttribute(k,v){this.attrs[k]=v;} querySelectorAll(tag){return this.children.filter(n=>n.tag===tag);}
+ setAttribute(k,v){this.attrs[k]=v;} querySelectorAll(tag){return this.children.filter(n=>n.tag===(tag==='tr[data-key]'?'tr':tag));}
  scrollIntoView(){this.scrolled=true;}
 }
 function searchValue(ids){return ids['ftg-search'].value;}
-async function run(failed=false,lang='en'){
+async function run(failed=false,lang='en',tableMode=false){
  const ids={};for(const id of ['search','status','index','terms','more','message','sentinel'])ids['ftg-'+id]=new Element('div');
+ if(tableMode)for(const id of ['tbl-body','card-view','table-view','view-card','view-table'])ids['ftg-'+id]=new Element('div');
  const root=new Element('main');root.dataset.user='alice';root.dataset.table='/ebx-ui/ui/custom/example/data/BDataCatalog/DataCatalog/root/GlossaryTerm';root.dataset.messages=JSON.stringify(bundle.dictionary(lang,'glossary.js.'));
  ids['ftg-endpoint']=new Element('span');ids['ftg-endpoint'].dataset.url='/ebx-ui/callback?service=glossary';
  const session=new Storage(),local=new Storage(),saved=session.map;
@@ -37,6 +39,16 @@ context.window=context; // as in a browser: the global object is the window
  assert.equal(saved.unrelated,'kept','keys of other applications are left alone');
  assert.equal(local.length,0,'the other users localStorage keys are gone too');
  assert.equal(searchValue(ids),'','another user\'s search is never restored');
+ if(tableMode){
+  ids['ftg-view-table'].onclick();
+  assert.equal(ids['ftg-card-view'].hidden,true);
+  assert.equal(ids['ftg-table-view'].hidden,false);
+  assert.equal(ids['ftg-tbl-body'].children.length,1);
+  assert(ids['ftg-tbl-body'].children[0].innerHTML.includes('Country'));
+  assert.equal(ids['ftg-more'].style.display,'');
+  ids['ftg-view-card'].onclick();assert.equal(ids['ftg-card-view'].hidden,false);
+  return;
+ }
  assert.equal(ids['ftg-index'].children.length,28);
  if(failed){assert.equal(ids['ftg-more'].textContent,lang==='fr'?'Réessayer le chargement':'Retry loading');return;}
  if(lang==='fr'){assert.equal(ids['ftg-index'].children[0].textContent,'Tout');assert(ids['ftg-message'].textContent.indexOf('1 termes chargés')===0,ids['ftg-message'].textContent);return;}
@@ -49,4 +61,4 @@ context.window=context; // as in a browser: the global object is the window
  assert(queries[1].includes('letter=C'));assert.equal(ids['ftg-terms'].children.length,1);
  assert.equal(ids['ftg-more'].hidden,true);
 }
-(async()=>{await run();await run(true);await run(false,'fr');await run(true,'fr');console.log('PASS: glossary alphabet, safe record URL, return context, filtering, end-of-results and bounded retry, texts from the page in English and French');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await run();await run(true);await run(false,'fr');await run(true,'fr');await run(false,'en',true);console.log('PASS: glossary alphabet, safe record URL, return context, filtering, end-of-results and bounded retry, bilingual texts, card/table toggle and shared paging');})().catch(e=>{console.error(e);process.exitCode=1;});

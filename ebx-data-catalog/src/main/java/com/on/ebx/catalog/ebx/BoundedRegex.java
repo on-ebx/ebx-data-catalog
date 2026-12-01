@@ -15,6 +15,16 @@ public final class BoundedRegex {
    return new Result(matched,total);
   }catch(RuntimeException|StackOverflowError failure){throw new IllegalArgumentException("Regex rule skipped: invalid syntax, unsupported repetition structure, or work/input limit.");}
  }
+ /** Data quality: compiles {@code expression} after the same length and structure checks as {@link #match}, or throws. */
+ public static Pattern compileChecked(String expression){
+  try{if(expression==null||expression.length()>MAX_PATTERN)throw new IllegalArgumentException();checkStructure(expression);return Pattern.compile(expression);}
+  catch(RuntimeException|StackOverflowError failure){throw new IllegalArgumentException("Regex rule skipped: invalid syntax, unsupported repetition structure, or length limit.");}
+ }
+ /** Data quality: a full match of one value under its own character-work budget; false when the value or the work is over the limits. */
+ public static boolean matchesOne(Pattern pattern,String value){
+  if(value==null||value.length()>MAX_INPUT)return false;
+  try{return pattern.matcher(new Input(value,0,value.length(),new Budget())).matches();}catch(RuntimeException|StackOverflowError failure){return false;}
+ }
  /** Conservative group repetition subset prevents zero-width repeated-group work bypassing charAt budgets.
   * Repeated groups may be optional or fixed 1..32 repeats, never nested repeated groups. */
  static void checkStructure(String p){

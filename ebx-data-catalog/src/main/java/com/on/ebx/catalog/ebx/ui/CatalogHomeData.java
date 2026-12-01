@@ -60,7 +60,7 @@ public final class CatalogHomeData {
             if("Source".equals(names[i])) sources(s,rows,permissions,session,locale);
         }
         s.favorites.addAll(favorites(dataset,session,8));
-        attention(s,dataset,session,permissions,"Alert",new HashSet<String>(Arrays.asList("NEW")),locale);
+        attention(s,dataset,session,permissions,"Alert",new HashSet<String>(Arrays.asList("NEW","DISPATCHED","SENT")),locale);
         attention(s,dataset,session,permissions,"TagSuggestion",new HashSet<String>(Arrays.asList("PENDING")),locale);
         for(Metric m:s.metrics)if("COUNTED".equals(m.state)){s.notes.add(0,Messages.get(CatalogHomeData.class,locale,"home.note.counted",String.valueOf(MAX_ROWS)));break;}
         return s;

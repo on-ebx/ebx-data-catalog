@@ -31,7 +31,9 @@ import com.orchestranetworks.service.Session;
  * <li>the right the table asks: read-write; on Asset, Column and Alert the fields that are not a steward's
  * ({@link Policy#stewardFields}) stay read only below {@link CatalogRights.Right#ADMINISTER};</li>
  * <li>creation asks its own right (an access request is created by a consumer, read only afterwards), closed field by
- * field; deletion follows the record, and on Asset, Column and Alert asks ADMINISTER (their triggers refuse it).</li>
+ * field; deletion follows the record, and on Asset, Column and Alert asks ADMINISTER (their triggers refuse it);</li>
+ * <li>2026-12-01: on the tables whose rows belong to one person ({@link Policy#rows}: saved searches, dashboard widgets, page
+ * views), a reader sees their own rows only ({@link OwnRowsAccessRule}).</li>
  * </ul>
  * The system user and the EBX administrator always write, except where a rule of the module says otherwise for
  * everybody (favorites are written by the star, shipped process workflows are duplicated). The rules only restrict:
@@ -54,6 +56,19 @@ public final class CatalogTableRights
 		HIDDEN, READ, WRITE
 	}
 
+	/** Which rows of a table a holder of a catalog right sees. */
+	public enum Rows
+	{
+		/** Every row (the tables of the catalog itself). */
+		ALL,
+		/** The rows whose owner is the reader (dashboard widgets). */
+		OWN,
+		/** The rows whose owner is the reader, and the rows shared with everyone (saved searches). */
+		OWN_OR_SHARED,
+		/** Every row for STEWARD and above; below, the rows about the reader (page views of assets). */
+		OWN_BELOW_STEWARD
+	}
+
 	/** The decision for one table. A null right means: the EBX administrator (and the system user) only. */
 	public static final class Policy
 	{
@@ -71,10 +86,19 @@ public final class CatalogTableRights
 		public final Set<String> stewardFields;
 		/** Why, in a few words (the decision table of the docs and of the test). */
 		public final String reason;
+		/** Which rows a reader sees ({@link Rows#ALL} unless said otherwise); a catalog administrator and the EBX administrator see every row. */
+		public final Rows rows;
 
 		Policy(final Path pTable, final CatalogRights.Right pWrite, final CatalogRights.Right pCreate, final CatalogRights.Right pDelete, final String[] pStewardFields,
 			final String pReason)
 		{
+			this(pTable, pWrite, pCreate, pDelete, pStewardFields, pReason, Rows.ALL);
+		}
+
+		Policy(final Path pTable, final CatalogRights.Right pWrite, final CatalogRights.Right pCreate, final CatalogRights.Right pDelete, final String[] pStewardFields,
+			final String pReason, final Rows pRows)
+		{
+			this.rows = pRows == null ? Rows.ALL : pRows;
 			this.table = pTable;
 			this.write = pWrite;
 			this.create = pCreate;
@@ -96,11 +120,13 @@ public final class CatalogTableRights
 	 * from the scans and the module. Custom attribute values are not among them: CustomAttributeValueTrigger already asks
 	 * ADMINISTER for them.
 	 */
-	static final String[] ASSET_STEWARD_FIELDS = { "businessName", "description", "sensitivity", "tags", "scanState", "scanConfirmedBy", "scanConfirmedAt" };
+	static final String[] ASSET_STEWARD_FIELDS = { "businessName", "description", "sensitivity", "tags", "scanState", "scanConfirmedBy", "scanConfirmedAt", "gateMode", "gateMinScore" };
 	/** The fields of a column a steward curates. */
 	static final String[] COLUMN_STEWARD_FIELDS = { "businessName", "description", "glossaryTerm", "sensitivity", "tags" };
 	/** The acknowledgement of an alert. */
-	static final String[] ALERT_STEWARD_FIELDS = { "status", "acknowledgedBy", "acknowledgedAt" };
+	static final String[] ALERT_STEWARD_FIELDS = { "status", "acknowledgedBy", "acknowledgedAt", "feedback" };
+	/** Data quality round 2: a steward confirms or rejects a suggested lineage edge. */
+	static final String[] LINEAGE_STEWARD_FIELDS = { "reviewStatus" };
 
 	private static final Map<Path, Policy> POLICIES;
 	static
@@ -121,7 +147,7 @@ public final class CatalogTableRights
 		CatalogTableRights.put(map, CatalogPaths.COLUMN, steward, admin, admin, COLUMN_STEWARD_FIELDS, "scan results; a steward curates names, descriptions, term, sensitivity, tags");
 		CatalogTableRights.put(map, CatalogPaths.JOB, admin, admin, admin, NONE, "scan and OpenLineage results");
 		CatalogTableRights.put(map, CatalogPaths.RUN, admin, admin, admin, NONE, "scan and OpenLineage results");
-		CatalogTableRights.put(map, CatalogPaths.LINEAGE_EDGE, admin, admin, admin, NONE, "scan and OpenLineage results");
+		CatalogTableRights.put(map, CatalogPaths.LINEAGE_EDGE, steward, admin, admin, LINEAGE_STEWARD_FIELDS, "scan and OpenLineage results; a steward confirms or rejects a suggested edge");
 		CatalogTableRights.put(map, CatalogPaths.PROFILE_SNAPSHOT, admin, admin, admin, NONE, "profiling results");
 		CatalogTableRights.put(map, CatalogPaths.ALERT, steward, admin, admin, ALERT_STEWARD_FIELDS, "raised by the module; a steward acknowledges; access alerts stay with their decider (AlertAccessRule)");
 		CatalogTableRights.put(map, CatalogPaths.TAG_SUGGESTION, steward, steward, steward, NONE, "the steward's review");
@@ -136,6 +162,32 @@ public final class CatalogTableRights
 		CatalogTableRights.put(map, CatalogPaths.ACCESS_RIGHT, null, null, null, NONE, "who uses the catalog: the EBX administrator alone (wave 6)");
 		CatalogTableRights.put(map, CatalogPaths.BACKGROUND_TASK, admin, admin, admin, NONE,
 			"background tasks: written by the module only; each user reads their own, ADMINISTER all (BackgroundTaskAccessRule)");
+		CatalogTableRights.put(map, CatalogPaths.TRUST_SETTINGS, admin, admin, admin, NONE, "score configuration");
+		map.put(CatalogPaths.ASSET_VIEW, new Policy(CatalogPaths.ASSET_VIEW, admin, admin, admin, NONE,
+			"usage events written by the module; STEWARD and above read them all (the usage page), the others their own views (OwnRowsAccessRule)", Rows.OWN_BELOW_STEWARD));
+		CatalogTableRights.put(map, CatalogPaths.ASSET_AUDIT_LOG, admin, admin, admin, NONE, "module audit history");
+		CatalogTableRights.put(map, CatalogPaths.DQ_RULE_RUN, admin, admin, admin, NONE, "quality execution evidence");
+		// data quality (2026-11-25): stewards own the rules, the module writes scores and runs
+		CatalogTableRights.put(map, CatalogPaths.DQ_DIMENSION, admin, admin, admin, NONE, "quality dimensions: shipped seven, extended by the administrator");
+		CatalogTableRights.put(map, CatalogPaths.DQ_RULE_TEMPLATE, steward, steward, steward, NONE, "business quality rules: stewards define, target and approve them");
+		CatalogTableRights.put(map, CatalogPaths.DQ_RULE_OCCURRENCE, steward, steward, steward, NONE, "quality rules on columns: stewards add, tune and disable them; the module writes the scores");
+		// data quality round 2 (2026-11-26): the module writes history and readings, stewards work tickets and scorecards
+		CatalogTableRights.put(map, CatalogPaths.DQ_SCORE_SNAPSHOT, admin, admin, admin, NONE, "daily quality scores written by the module");
+		CatalogTableRights.put(map, CatalogPaths.DQ_ISSUE, steward, steward, steward, NONE, "remediation tickets: opened by the module or a steward, worked by stewards");
+		CatalogTableRights.put(map, CatalogPaths.DQ_SCORECARD, steward, steward, steward, NONE, "scorecards: stewards choose what they group");
+		CatalogTableRights.put(map, CatalogPaths.ASSET_VOLUME_SNAPSHOT, admin, admin, admin, NONE, "volume and freshness readings written by the module");
+		// active metadata (2026-11-27): the module logs gate checks and automation firings; stewards prepare, approve and apply pushes and
+		// write their own automation rules
+		CatalogTableRights.put(map, CatalogPaths.PIPELINE_GATE_CHECK, admin, admin, admin, NONE, "pipeline gate checks logged by the module");
+		CatalogTableRights.put(map, CatalogPaths.METADATA_PUSH, steward, steward, steward, NONE, "pushes to platforms: prepared by one steward, approved by another, never applied by the module");
+		CatalogTableRights.put(map, CatalogPaths.AUTOMATION_RULE, steward, steward, steward, NONE, "automation rules: written by stewards");
+		CatalogTableRights.put(map, CatalogPaths.AUTOMATION_RUN, admin, admin, admin, NONE, "automation log written by the module");
+		// dq9 (2026-11-29): business processes are governed by stewards; saved searches and widgets are written by the module
+		// for their owner (a user only changes their own, through the REST routes)
+		map.put(CatalogPaths.SAVED_SEARCH, new Policy(CatalogPaths.SAVED_SEARCH, admin, admin, admin, NONE,
+			"saved searches written by the module for their owner; each user sees their own and the shared ones (OwnRowsAccessRule)", Rows.OWN_OR_SHARED));
+		map.put(CatalogPaths.DASHBOARD_WIDGET, new Policy(CatalogPaths.DASHBOARD_WIDGET, admin, admin, admin, NONE,
+			"dashboard widgets written by the module for their owner; each user sees their own (OwnRowsAccessRule)", Rows.OWN));
 		POLICIES = Collections.unmodifiableMap(map);
 	}
 
@@ -406,9 +458,23 @@ public final class CatalogTableRights
 			{
 				continue;
 			}
-			pContext.setAccessRuleOnOccurrence(policy.table, new RecordRule(policy, pExtras == null ? null : pExtras.get(policy.table)));
+			pContext.setAccessRuleOnOccurrence(policy.table, new RecordRule(policy, CatalogTableRights.extra(policy, pExtras)));
 			CatalogTableRights.fields(pContext, table.getTableOccurrenceRootNode(), policy, new CreateRule(policy), administered, true);
 		}
+	}
+
+	/**
+	 * The rule applied on top of a table's own: the module's earlier rule of that table when it has one, else the owner rule of a table
+	 * whose rows belong to one person ({@link Policy#rows}), else none.
+	 */
+	static AccessRule extra(final Policy pPolicy, final Map<Path, AccessRule> pExtras)
+	{
+		final AccessRule given = pExtras == null ? null : pExtras.get(pPolicy.table);
+		if (given != null)
+		{
+			return given;
+		}
+		return pPolicy.rows == Rows.ALL ? null : new OwnRowsAccessRule(pPolicy);
 	}
 
 	private static void fields(final SchemaExtensionsContext pContext, final SchemaNode pNode, final Policy pPolicy, final CreateRule pCreate,

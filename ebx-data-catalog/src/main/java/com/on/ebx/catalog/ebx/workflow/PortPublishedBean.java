@@ -41,8 +41,7 @@ import com.orchestranetworks.workflow.ScriptTaskBeanContext;
  * Lot 26 (2026-09-21) fix: {@code rowsPublished} (like {@code tables} and
  * {@code lastPublishedAt}) used to be written unconditionally, so a {@code DRY_RUN} simulation
  * overwrote it with the simulated row count while {@code tables}/{@code lastPublishedAt} still
- * described the previous real publication — seen live, a simulation left the port showing 2009
- * simulated rows against the previous run's tables. A {@code DRY_RUN} or {@code ERROR} run now only
+ * described the previous real publication. A {@code DRY_RUN} or {@code ERROR} run now only
  * updates {@code lastRunId}/{@code lastStatus}/{@code lastMessage}; on {@code ERROR} the port also
  * keeps its previous {@code lastPublishedAt}. The port's own {@code status} (PROPOSED/ACTIVE/...) is
  * never touched here: activation is a human decision. Audit D-19: a run the publisher reports {@code OK} but cut

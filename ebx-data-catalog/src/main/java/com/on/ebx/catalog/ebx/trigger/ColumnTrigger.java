@@ -77,6 +77,11 @@ public final class ColumnTrigger extends TableTrigger
 		{
 			GlossaryLinks.termChanged(pContext.getProcedureContext(), column.getContainer(), column, null, term);
 		}
+		// data quality: the automated rule templates of the term (or of its classification tags) apply to the new column
+		if ("true".equalsIgnoreCase(this.enabled) && (term != null || column.get(CatalogPaths.Column.TAGS) instanceof java.util.List))
+		{
+			com.on.ebx.catalog.ebx.DQAutomation.columnClassified(pContext.getProcedureContext(), column.getContainer(), column, true);
+		}
 		// audit D2-03: a new column moves its asset's stored trust score
 		if ("true".equalsIgnoreCase(this.enabled))
 		{
@@ -94,14 +99,41 @@ public final class ColumnTrigger extends TableTrigger
 			TrustScoreStore.columnChanged(pContext.getProcedureContext(), changed.getContainer(), changed, false, TrustScoreStore.changedScoreFields(pContext.getChanges()));
 		}
 		final ValueChange termChange = pContext.getChanges().getChange(CatalogPaths.Column.GLOSSARY_TERM);
+		boolean termChanged = false;
 		if ("true".equalsIgnoreCase(this.enabled) && termChange != null)
 		{
 			final Object before = termChange.getValueBefore(), after = termChange.getValueAfter();
 			if (before == null ? after != null : !before.equals(after))
 			{
+				termChanged = true;
 				final Adaptation column = pContext.getAdaptationOccurrence();
 				GlossaryLinks.termChanged(pContext.getProcedureContext(), column.getContainer(), column, before == null ? null : String.valueOf(before),
 					after == null ? null : String.valueOf(after));
+			}
+		}
+		// data quality: the automated rule templates of the column's term and tags apply to it, and the rule of a template it no longer
+		// qualifies for is switched off. 2026-12-01: on a change of tags too. A tag normally arrives after the column was created (its
+		// suggestion is accepted), and until now only a new column or a change of term brought the rules "by classification".
+		if ("true".equalsIgnoreCase(this.enabled) && (termChanged || pContext.getChanges().getChange(CatalogPaths.Column.TAGS) != null))
+		{
+			final Adaptation column = pContext.getAdaptationOccurrence();
+			com.on.ebx.catalog.ebx.DQAutomation.columnClassified(pContext.getProcedureContext(), column.getContainer(), column, false);
+		}
+		// active metadata (2026-11-27): a column classified or given a term fires the stewards' automation rules
+		if ("true".equalsIgnoreCase(this.enabled))
+		{
+			final ValueChange sensChange = pContext.getChanges().getChange(CatalogPaths.Column.SENSITIVITY);
+			final Adaptation col = pContext.getAdaptationOccurrence();
+			final Adaptation colAsset = com.on.ebx.catalog.ebx.CatalogRecords.byKey(col.getContainer(), CatalogPaths.ASSET, col.getString(CatalogPaths.Column.ASSET));
+			if (sensChange != null && sensChange.getValueAfter() != null && !sensChange.getValueAfter().equals(sensChange.getValueBefore()))
+			{
+				com.on.ebx.catalog.ebx.Automation.fire(pContext.getProcedureContext(), col.getContainer(),
+					com.on.ebx.catalog.ebx.Automation.Event.of("COLUMN_CLASSIFIED", colAsset).column(col));
+			}
+			if (termChange != null && termChange.getValueAfter() != null && !termChange.getValueAfter().equals(termChange.getValueBefore()))
+			{
+				com.on.ebx.catalog.ebx.Automation.fire(pContext.getProcedureContext(), col.getContainer(),
+					com.on.ebx.catalog.ebx.Automation.Event.of("COLUMN_TERM_LINKED", colAsset).column(col));
 			}
 		}
 		final ValueChange change = pContext.getChanges().getChange(CatalogPaths.Column.DATA_TYPE);
@@ -118,7 +150,7 @@ public final class ColumnTrigger extends TableTrigger
 		final List<Lineage.Impact> impacts = Lineage.downstreamOfColumn(dataset, column);
 		if (impacts.isEmpty() && asset != null)
 		{
-			impacts.addAll(Lineage.downstreamOfAsset(dataset, asset));
+			impacts.addAll(Lineage.downstreamOfAssetTableLevel(dataset, asset));
 		}
 		final StringBuilder message = new StringBuilder();
 		message.append("Column ").append(columnLabel).append(" changed from ").append(change.getValueBefore()).append(" to ")

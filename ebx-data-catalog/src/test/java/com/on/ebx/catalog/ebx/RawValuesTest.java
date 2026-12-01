@@ -86,6 +86,15 @@ public final class RawValuesTest
 		final List<Path> sample = Arrays.asList(ColumnSample.COLUMN, ColumnSample.VALUES, ColumnSample.SUMMARY);
 		check(RawValues.visible(sample, reader(false)).equals(Arrays.asList(ColumnSample.COLUMN, ColumnSample.SUMMARY)), "CONSUME: sampled values left out");
 		check(RawValues.visible(sample, reader(true)).equals(sample), "STEWARD: sampled values shown");
+		// 2026-12-01: the most frequent values of a column, the keys of the records that failed a rule and the samples of old runs are
+		// values of the source too: a CONSUME reader's form leaves them out, a STEWARD's shows them
+		final List<Path> run = Arrays.asList(com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.EXECUTED_AT, com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.FAILED_KEYS,
+			com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.FAILURE_SAMPLES, com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.RECORDS_FAILED);
+		check(RawValues.visible(run, reader(false)).equals(Arrays.asList(com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.EXECUTED_AT, com.on.ebx.catalog.core.CatalogPaths.DQRuleRun.RECORDS_FAILED)),
+			"CONSUME: failed keys and old samples left out");
+		check(RawValues.visible(run, reader(true)).equals(run), "STEWARD: failed keys shown");
+		final List<Path> profile = Arrays.asList(ProfileSnapshot.TOP_VALUES, ProfileSnapshot.PATTERNS, ProfileSnapshot.ROW_COUNT);
+		check(RawValues.visible(profile, reader(false)).equals(Arrays.asList(ProfileSnapshot.PATTERNS, ProfileSnapshot.ROW_COUNT)), "CONSUME: most frequent values left out, patterns kept");
 		purgeProgress();
 		System.out.println("PASS: RawValuesTest");
 	}

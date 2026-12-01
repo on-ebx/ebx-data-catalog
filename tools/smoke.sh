@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Post-install smoke test of the data catalog module (audit D-17, part). Read requests only: nothing is created or changed.
+# Post-install smoke test of the data catalog module. Read requests only: nothing is created or changed.
 # Usage: tools/smoke.sh <base-url>        e.g. tools/smoke.sh http://localhost:8080
 # Environment:
 #   EBX_AUTH         user:password of an account that holds the catalog right ADMINISTER (an EBX administrator, or a member of
-#                    CatalogAdmin or of a role given ADMINISTER in the table Access rights; audit D-09). REQUIRED.
+#                    CatalogAdmin or of a role given ADMINISTER in the table Access rights). REQUIRED.
 #   EBX_AUTH_NOROLE  user:password of an account WITHOUT any catalog right (optional): it must be refused (403) on
 #                    POST /rest/v1/openlineage?dryRun=true (answers before reading the body, writes nothing), on GET /rest/v1/status
-#                    and on GET /rest/v1/lineage/neighbors, and see an empty MCP tools/list (audit D-09).
+#                    and on GET /rest/v1/lineage/neighbors, and see an empty MCP tools/list.
 #   EXPECT_VERSION   when set, the version reported by /rest/v1/status must be exactly this one. A version that comes from a tree with
 #                    uncommitted changes (status version.fromModifiedTree, a "-dirty" version) is a FAIL when EXPECT_VERSION is set and
-#                    differs, and a WARN line otherwise (audit D3-02): it is fine on a development machine, not for a production instance.
+#                    differs, and a WARN line otherwise: it is fine on a development machine, not for a production instance.
 # The credentials never go on a command line or in the output: curl reads them from a private (mode 600) temporary
 # configuration file that is removed when the script ends (same technique as the MDM Factory's tools/deliver.sh).
 # Exit status: 0 all checks passed, 1 at least one FAIL, 2 usage or missing credentials.
@@ -124,7 +124,7 @@ else
 	else
 		ok "version $status_version (commit $(json_get 'd.get("version",{}).get("commit")'), built $(json_get 'd.get("version",{}).get("buildTime")'))"
 	fi
-	# audit D3-02 (1.4.2): said apart from the version check above, on its own line
+	# Said apart from the version check above, on its own line
 	if [[ "$(json_get 'd.get("version",{}).get("fromModifiedTree")')" == "True" || "$status_version" == *-dirty ]]; then
 		wrn "the installed version $status_version comes from a tree with uncommitted changes: the commit it names is not exactly what runs. Reinstall from a tagged release before a production use."
 	fi
@@ -160,7 +160,7 @@ if [[ -n "${EBX_AUTH_NOROLE:-}" ]]; then
 	norole_rc="$(make_curlrc "$EBX_AUTH_NOROLE")"
 	http "$norole_rc" POST "/ebx-data-catalog/rest/v1/openlineage?dryRun=true" '[]'
 	if [[ "$code" == "403" ]]; then ok "POST /rest/v1/openlineage?dryRun=true is refused (403) for the account without a role"; else bad "POST /rest/v1/openlineage?dryRun=true answers $code for the account without a role (expected 403)"; fi
-	# audit D-09: no catalog right, no read either
+	# No catalog right, no read either
 	http "$norole_rc" GET "/ebx-data-catalog/rest/v1/status"
 	if [[ "$code" == "403" ]]; then ok "GET /rest/v1/status is refused (403) for the account without a role"; else bad "GET /rest/v1/status answers $code for the account without a role (expected 403)"; fi
 	http "$norole_rc" GET "/ebx-data-catalog/rest/v1/lineage/neighbors?asset=smoke:test&direction=down"

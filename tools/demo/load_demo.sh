@@ -9,7 +9,7 @@
 # server, so it can be replayed at any time while EBX runs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-ws="${EBX_WORKSPACE:?set EBX_WORKSPACE to the ebx-ps-fasttrack folder of the FastTrack workspace}"
+ws="${EBX_WORKSPACE:-$HOME/Fasttrack/Test 6.3.0/FT 6.3.0/Workspace/ebx-ps-fasttrack}"
 h2jar="$ws/ebx-ps-fasttrack-server/lib/h2.jar"
 basedir="$ws/ebx-ps-fasttrack-home/home/ebxRepository/h2"
 tcp="jdbc:h2:tcp://localhost:9092/catalogdemo"

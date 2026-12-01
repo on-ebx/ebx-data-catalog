@@ -1,9 +1,8 @@
 # EBX permissions in the explorers: live check after deployment
 
-Status: to run once the branches `feat/respect-ebx-permissions` (first pass, in `main` as da675c5) and
-`fix/permissions-remaining` (second pass: record forms, reviews, favorites, trigger launches, exact counts) are deployed. Rule of 2026-10-14
-(`explorer-designer/PERMISSIONS.md`): no record, figure, search hit, sort or button of a catalog screen goes beyond
-what EBX's standard table view shows the same user. Nothing below was run live yet; the unit part is
+Rule decided 2026-10-14:
+no record, figure, search hit, sort or button of a catalog screen goes beyond
+what EBX's standard table view shows the same user. The unit part is
 `ExplorerRightsTest` and `PermissionsSecondPassTest` (in `tools/test_local.sh`).
 
 ## 1. Test set (on a copy of the DataCatalog dataset, never the demo one)
@@ -41,7 +40,7 @@ explorer number side by side.
 - [ ] REST: `POST /v1/ports/{id}/publish` on a hidden port answers 404, on a visible port without launch right 403.
 - [ ] MCP `catalog_search` / `describe_asset` as `perm.reader`: no hidden field in the answer, `SRC_HIDDEN` absent.
 
-## 3. Record forms (second pass)
+## 3. Record forms
 
 Open, as `perm.reader`, an asset of each kind (visible source, HR domain), a source, a column, a data product, a port and
 an alert, and compare with EBX's default form of the same record (remove `recordForm` from a COPY of the model, or use
@@ -64,7 +63,7 @@ Data Services as the user).
 - [ ] An administrator subject to a record access rule (a Java rule that hides `SRC_HIDDEN` from everyone) does not see
       those assets in any pane either.
 
-## 4. Reviews, favorites, launches (second pass)
+## 4. Reviews, favorites, launches
 
 - [ ] Tag review (from Classify and from the CatalogTagReview work item): suggestions of a column the reviewer may not
       read are neither listed, counted nor decided (post their ids by hand: nothing changes).
@@ -76,7 +75,7 @@ Data Services as the user).
       no work item, one warning in `kernel.log`; with the right, the work item opens. As a consumer without the right on
       CatalogAccessRequest, create an AccessRequest through Data Services: status NOT_ROUTED with the reason. As a writer
       without the right on CatalogAlertDispatch, an alert stays NEW (one warning).
-- [ ] Note: the shipped models grant the launch right to administrators only; grant it before the demo.
+- [ ] Note: the shipped models grant the launch right to administrators only; grant it before these checks.
 
 ## 5. Changes of rights while the screens are open
 

@@ -85,4 +85,8 @@
 			</properties>
 		</bean>
 	</beans>
+	<ajaxComponents>
+		<!-- the content of the "Data quality" tab, asked when the tab is shown (DataQualityPane) -->
+		<ajaxComponent name="DataQuality" className="com.on.ebx.catalog.ebx.ui.DataQualityAjax"/>
+	</ajaxComponents>
 </module>

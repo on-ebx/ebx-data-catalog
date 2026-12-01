@@ -13,7 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const bundle = require('./bundle.cjs');
-/* Audit D-23: the journey pane hands each page its texts (data-messages on the iframe); the test does the same. */
+/* The journey pane hands each page its texts (data-messages on the iframe); the test does the same. */
 const PREFIX = { 'radial-lineage.html': 'radial.js.', 'attribute-lineage.html': 'attribute.js.' };
 
 const dir = process.argv[2];
@@ -29,7 +29,7 @@ const ESCAPED = '&quot;&#39;&gt;&lt;img src=x onerror=PWN()&gt;';
 /* The page's script: the inline block, or the file a <script src> names next to the page. */
 function pageScript(file) {
   const html = fs.readFileSync(file, 'utf8');
-  /* audit D-26: ebx-theme.js (the perspective's colours, shared by the pages) comes first; the page's own script is the other one */
+  /* ebx-theme.js (the perspective's colours, shared by the pages) comes first; the page's own script is the other one */
   const external = (html.match(/<script\s+src="[^"]+"\s*><\/script>/g) || []).map(tag => /src="([^"?]+)/.exec(tag)[1]).filter(src => !/\/ebx-theme\.js$/.test(src)).map(src => [null, src])[0];
   if (external) return { html, script: fs.readFileSync(path.join(path.dirname(file), external[1]), 'utf8'), external: external[1] };
   const inline = /<script>([\s\S]*?)<\/script>/.exec(html);
@@ -235,7 +235,7 @@ function declared(page) {
   check(urls.length === 0, page + ': loads from another host: ' + urls.join(', '));
 }
 
-/* Audit D-26: the radial view with the keyboard - cards are labelled buttons naming their origin, arrows move between
+/* The radial view with the keyboard - cards are labelled buttons naming their origin, arrows move between
    them, Enter opens, Escape closes. */
 async function keyboard() {
   const page = 'radial-lineage.html';

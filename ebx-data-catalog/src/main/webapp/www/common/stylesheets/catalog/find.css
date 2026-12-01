@@ -1,0 +1,57 @@
+.ftf{padding:18px 22px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-size:13px;color:#1d2433}
+.ftf h2{font-size:20px;margin:0 0 4px}.ftf h3{font-size:14px;margin:0}
+.ftf-sub{color:#6b7280;font-size:12px}
+.ftf-row{display:flex;gap:8px;align-items:center;margin:12px 0}
+.ftf-row input[type=search],.ftf-row input[type=text]{flex:1;padding:9px 12px;border:1px solid #c4b5fd;border-radius:8px;font-size:14px}
+.ftf button,.ftf .ftf-btn{background:#7f17ff;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600;cursor:pointer}
+.ftf .ftf-btn.ghost{background:#fff;color:#7f17ff;border:1px solid #c4b5fd}
+/* 2026-12-01: EBX gives a select a fixed height, which cut the text of the padded ones */
+.ftf select{padding:8px;border:1px solid #d1d5db;border-radius:8px;height:auto;min-height:36px;line-height:1.3;box-sizing:border-box}
+.ftf-msg{margin:6px 0 10px;color:#374151}.ftf-msg.bad{color:#b91c1c}
+.ftf-t{width:100%;border-collapse:collapse;margin-top:6px}.ftf-t th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;text-align:left;border-bottom:1px solid #e5e7eb;padding:6px 8px}
+.ftf-t td{border-bottom:1px solid #f1f2f4;padding:7px 8px;vertical-align:top}.ftf-t td.num{text-align:right}
+.ftf-chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#3730a3;font-size:11px;margin-right:4px}
+.ftf-chip.ok{background:#dcfce7;color:#166534}.ftf-chip.warn{background:#fef3c7;color:#92400e}
+.ftf-help{background:#f8f7ff;border:1px solid #ede9fe;border-radius:10px;padding:10px 14px;margin:8px 0 14px;line-height:1.7}
+.ftf-help code,.ftf code{background:#f3f4f6;border-radius:4px;padding:1px 5px;font-size:12px}
+/* 2026-12-01: the results column must be allowed to shrink, or a long qualified name pushes the saved searches off the page */
+.ftf-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px}.ftf-cols>div{min-width:0}#ftfOut{overflow-x:auto}
+/* fixed column shares: the table always fits its box, the name column keeps a readable width and breaks a long qualified name */
+.ftf-t{table-layout:fixed}.ftf-t td:first-child{overflow-wrap:anywhere}.ftf-chip{white-space:nowrap}
+.ftf-t th:nth-child(1){width:24%}.ftf-t th:nth-child(2){width:7%}.ftf-t th:nth-child(3){width:10%}.ftf-t th:nth-child(4){width:14%}.ftf-t th:nth-child(5){width:10%}
+.ftf-t th:nth-child(6){width:13%}.ftf-t th:nth-child(7){width:7%}.ftf-t th:nth-child(8){width:7%}.ftf-t th:nth-child(9){width:8%}
+/* 2026-12-01: the last header, "QUALITY", ran out of its width and was cut.
+   The nine columns keep a width they fit in; a narrower box scrolls the table inside it */
+#ftfOut>.ftf-t{min-width:840px}
+/* ... and under 1,250 px of page (a 1,440 px window with the menu open) the saved searches go above the results, which take the width */
+@media (max-width:1250px){
+  .ftf-cols{grid-template-columns:minmax(0,1fr)}
+  .ftf-cols>aside{order:-1}
+}
+.ftf-saved li{margin:6px 0}
+/* 2026-12-01: columns that may shrink (a 1fr column grows with its content), a widget never wider than the page */
+.ftf-dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}
+.ftf-w{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;box-shadow:0 1px 2px rgba(0,0,0,.04);min-width:0;overflow-wrap:anywhere}
+.ftf-w.w2{grid-column:span 2}.ftf-w.w3{grid-column:span 3}
+.ftf-w header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ftf-big{display:block;font-size:40px;line-height:1.2;font-weight:800;color:#7f17ff;margin:4px 0 6px}
+.ftf-list{list-style:none;padding:0;margin:0}.ftf-list li{padding:5px 0;border-bottom:1px solid #f3f4f6}
+/* the label of a bar keeps its 130 px: a long name in one word (a source) is cut with an ellipsis, whole in its tooltip, instead of running over the bar */
+.ftf-bar{display:grid;grid-template-columns:130px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:5px 0}
+.ftf-bar .l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftf-bar .b{background:#f3f4f6;border-radius:4px;height:10px;overflow:hidden}.ftf-bar .b i{display:block;height:100%;background:#7f17ff}
+.ftf-bar .n{text-align:right;font-weight:600}
+.ftf-add{margin-top:18px;padding:12px 14px;border:1px dashed #c4b5fd;border-radius:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+/* 2026-12-01: a list in a widget of one or two columns has no room for the nine columns of the search page (24 px each in a third of the
+   page): it keeps the asset, its kind and its quality, as blocks that wrap; the full table stays in a widget of width 3 */
+.ftf-w.w1 .ftf-t,.ftf-w.w2 .ftf-t{table-layout:auto}
+.ftf-w.w1 .ftf-t th,.ftf-w.w2 .ftf-t th{width:auto}
+.ftf-w.w1 .ftf-t th:nth-child(n+3):not(:nth-child(9)),.ftf-w.w1 .ftf-t td:nth-child(n+3):not(:nth-child(9)){display:none}
+.ftf-w.w2 .ftf-t th:nth-child(n+5):not(:nth-child(9)),.ftf-w.w2 .ftf-t td:nth-child(n+5):not(:nth-child(9)){display:none}
+.ftf-w .ftf-t td,.ftf-w .ftf-t th{overflow-wrap:anywhere}
+/* under 900 px the dashboard is one column and the search page puts the saved searches under the results */
+@media (max-width:900px){
+  .ftf-dash{grid-template-columns:minmax(0,1fr)}
+  .ftf-w.w2,.ftf-w.w3{grid-column:auto}
+  .ftf-cols{grid-template-columns:minmax(0,1fr)}
+}

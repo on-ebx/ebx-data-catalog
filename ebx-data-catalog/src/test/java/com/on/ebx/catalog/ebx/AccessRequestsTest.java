@@ -1,8 +1,8 @@
 package com.on.ebx.catalog.ebx;
 
 /**
- * Audit D-04: the account of an access request goes as is into the grant statement of the source, and the
- * requester is the signed-in user. Audit D-14: when the expiry task launches a revocation. Pure rules; the
+ * The account of an access request goes as is into the grant statement of the source, and the
+ * requester is the signed-in user; when the expiry task launches a revocation. Pure rules; the
  * trigger and the scheduled task that apply them need a repository.
  */
 public final class AccessRequestsTest
@@ -81,7 +81,7 @@ public final class AccessRequestsTest
 		check(!AccessRequests.revocationDue(yesterday, twoHoursAgo, now, AccessRequests.DEFAULT_REVOCATION_RETRY_MINUTES), "the default waits a day");
 		check(!AccessRequests.revocationDue(yesterday, new java.util.Date(now.getTime() - 60_000L), now, 0), "a retry delay of 0 does not mean every run");
 		check(AccessRequests.revocationDue(yesterday, tenMinutesAgo, now, -3), "a nonsensical delay falls back to the minimum (5 min)");
-		// ------------------------------------------------------------------ audit D2-08: the duration is bounded on the server
+		// ------------------------------------------------------------------ the duration is bounded on the server
 		check(AccessRequests.durationProblem(Long.valueOf(731L), 730) != null, "731 days is refused");
 		check(AccessRequests.durationProblem(Long.valueOf(2_000_000_000L), 730) != null, "two billion days is refused");
 		check(AccessRequests.durationProblem(Long.valueOf(90L), 730) == null && AccessRequests.durationProblem(Long.valueOf(730L), 730) == null, "90 and 730 days pass");
@@ -96,7 +96,7 @@ public final class AccessRequestsTest
 		check(AccessRequests.maxDurationDays() == 730, "an unreadable setting falls back to the default");
 		System.clearProperty(AccessRequests.PROP_MAX_DURATION_DAYS);
 
-		// ------------------------------------------------------------------ audit D2-17: an administrator names a person the directory knows
+		// ------------------------------------------------------------------ an administrator names a person the directory knows
 		check(AccessRequests.requesterProblem("nobody", "admin", true, false) != null, "an unknown requester is refused for an administrator");
 		check(AccessRequests.R_REQUESTER_UNKNOWN.equals(AccessRequests.requesterProblem("nobody", "admin", true, false)), "with its own coded message");
 		check(AccessRequests.requesterProblem("marie", "admin", true, true) == null, "a known requester passes");

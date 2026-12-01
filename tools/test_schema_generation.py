@@ -11,6 +11,17 @@ NS = {'x': 'http://www.w3.org/2001/XMLSchema'}
 
 
 class SchemaGenerationTest(unittest.TestCase):
+    def test_integrated_feature_families_coexist(self):
+        tables = {table.name: {field.name for field in table.fields} for table in build_xsd.TABLES}
+        for name in ['DQRuleRun', 'TrustSettings', 'OutputPort', 'ProductField']:
+            self.assertIn(name, tables)
+        # 2026-12-01: tables no screen or engine used were taken out before any release carried them
+        for name in ['AIModel', 'AIModelVersion', 'BusinessProcess', 'ReverseTagSyncAudit', 'TrustScore', 'AssetQuestion', 'AssetComment',
+                     'AssetRating', 'DQRuleSuggestion']:
+            self.assertNotIn(name, tables)
+        self.assertIn('outputPort', tables['AccessRequest'])
+        self.assertTrue({'autoPublish', 'slaLaunchedAt', 'freshness', 'fields'} <= tables['OutputPort'])
+
     def test_checked_in_schema_matches_generator(self):
         self.assertEqual(SCHEMA.read_text(encoding='utf-8'), build_xsd.render())
 

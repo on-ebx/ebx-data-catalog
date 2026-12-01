@@ -57,6 +57,16 @@ public final class GlossaryData {
    ObjectNode term=terms.addObject();term.put("label",label);term.put("key",r.getOccurrencePrimaryKey().format());term.put("predicate",FormHtml.predicate(r));term.put("letter",initial(label));
    term.put("definition",value(p,r,"definition"));
    ArrayNode syn=term.putArray("synonyms");for(String x:synonyms(p,r).split("\n"))if(!x.trim().isEmpty())syn.add(x.trim());term.put("status",value(p,r,"status"));
+   // owner — resolved display name via Person table
+   String ownerPk=value(p,r,"owner");
+   if(ownerPk!=null&&!ownerPk.isEmpty()){
+    AdaptationTable personTable=data.getTable(com.orchestranetworks.schema.Path.parse("/root/Person"));
+    if(personTable!=null){
+     Adaptation person=personTable.lookupAdaptationByPrimaryKey(com.onwbp.adaptation.PrimaryKey.parseString(ownerPk));
+     if(person!=null){String dn=value(p,person,"displayName");term.put("owner",dn!=null?dn:ownerPk);}
+     else term.put("owner",ownerPk);
+    } else term.put("owner",ownerPk);
+   } else term.put("owner","");
    /* The standard EBX record form is the edit surface.  Its permission is
       evaluated for the current session, so administrators get a direct edit
       and other users get the same safe entry point where EBX can apply the

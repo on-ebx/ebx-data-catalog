@@ -39,8 +39,7 @@ import com.orchestranetworks.userservice.permission.UserServicePermission;
 /**
  * Audit D-09: the role model of the catalog. Nothing without a right; each right includes the narrower ones; the
  * administrator's table maps existing roles; every MCP tool, REST route, user service and form pane has a decided right
- * and enforces it before touching anything; a tool, route or service nobody classified is closed. What EBX answers for a
- * real directory and a real dataset needs a repository and is not covered here.
+ * and enforces it before touching anything; a tool, route or service nobody classified is closed.
  */
 public final class CatalogRightsTest
 {

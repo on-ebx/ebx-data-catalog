@@ -12,7 +12,7 @@
 #   demo_break.sh new-column-drop  # drops it, then scan
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-ws="${EBX_WORKSPACE:?set EBX_WORKSPACE to the ebx-ps-fasttrack folder of the FastTrack workspace}"
+ws="${EBX_WORKSPACE:-$HOME/Fasttrack/Test 6.3.0/FT 6.3.0/Workspace/ebx-ps-fasttrack}"
 h2jar="$ws/ebx-ps-fasttrack-server/lib/h2.jar"
 url="jdbc:h2:tcp://localhost:9092/catalogdemo"
 sql() { java -cp "$h2jar" org.h2.tools.Shell -url "$url" -user sa -sql "$1" | grep -v '^$' | tail -4; }

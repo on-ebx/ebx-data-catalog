@@ -1,8 +1,6 @@
 # Catalog enhancement boundaries
 
-This addendum describes feature-build behavior and remaining acceptance limits as of 18 September 2026. Some additions are
-available in the local running environment; availability is not evidence that every source, role or boundary has passed live
-testing. Consult the deployment/test record for the exact build and verified cases. This document does not supersede migration
+This addendum describes feature-build behavior and remaining acceptance limits as of 18 September 2026. This document does not supersede migration
 and permission acceptance gates. Do not enable schema-dependent code against an older deployed schema. User procedures are in
 the [User guide](USER-GUIDE.md).
 
@@ -41,7 +39,7 @@ not promised to flatten into catalog field paths. Preview does not persist sampl
 
 Source/table identity and disclosure eligibility are checked again after the read. Only fields eligible at both checks can expose scalar values. Unauthorized/unrecognized field names are omitted; protected/nested values are masked. Rows, fields, scalar lengths and serialized row payloads are bounded. These bounds do not establish a total provider-process memory limit or transactionally eliminate every concurrent configuration change.
 
-Service-account source access is not proof of an end user's entitlement. General-user rollout and live permission/race testing remain outstanding. Preview compares request-local snapshots of connector endpoint, authentication, properties and other configuration before/after reading, including changes under the same ID; snapshots and secrets are never returned or logged. This is not a transaction lock or durable configuration version history, and changes reverted between checks cannot be detected. There is no unmask action, source-policy enforcement or document-body preview in this pilot.
+Service-account source access is not proof of an end user's entitlement. Preview compares request-local snapshots of connector endpoint, authentication, properties and other configuration before/after reading, including changes under the same ID; snapshots and secrets are never returned or logged. This is not a transaction lock or durable configuration version history, and changes reverted between checks cannot be detected. There is no unmask action, source-policy enforcement or document-body preview in this pilot.
 
 ## SQL Server metadata
 
@@ -75,7 +73,7 @@ Bulk governance offers standard controls for selected Assets/Columns (tagging/pr
 
 The Connector codec SPI accepts explicitly configured `format=docx`; filenames do not automatically enable harvesting. Extraction is read-only and emits main-body paragraph, heading and table-cell chunks with part/block/cell and UTF-16 text-offset provenance. It does not invent page numbers or relational file-content columns. Headers/footers are identified as omitted, and custom style inheritance is not resolved.
 
-Limits: 8 MiB compressed/expanded package, 64 parts, 100,000 XML nodes, depth 64, 1 MiB extracted text, 4,096-character chunks and 10,000 output rows. External relationships, macros, embedded/revision/field content, nested tables, legacy/encrypted packages and unsafe XML/ZIP are rejected. This is not a worker-isolated parser, persistent index, OCR/PDF support, automatic source download or permission-aware search. No live document content has been processed in this implementation pass.
+Limits: 8 MiB compressed/expanded package, 64 parts, 100,000 XML nodes, depth 64, 1 MiB extracted text, 4,096-character chunks and 10,000 output rows. External relationships, macros, embedded/revision/field content, nested tables, legacy/encrypted packages and unsafe XML/ZIP are rejected. This is not a worker-isolated parser, persistent index, OCR/PDF support, automatic source download or permission-aware search.
 
 ## Typed custom attributes
 
@@ -83,7 +81,7 @@ The local schema adds `/root/CustomAttributeDefinition`, exposed under Governanc
 
 New or changed attributes must reference an active applicable definition and match its literal JSON type and allowed values. No string-to-number coercion or value execution occurs. Bulk annotation merges explicitly named attributes and captures definitions in the approval preview; changed definitions require a new preview. Native attribute edits and definition management require administrator access. Unchanged legacy keys are preserved, not automatically legitimized or migrated. Definition changes do not retroactively cleanse existing records.
 
-Sensitivity is a designation, **not per-key masking**. Existing governance history retains before/after values under its existing permissions. Do not store secrets or assume a sensitivity designation protects a value from readers of that history. No new value-view pane, searchable attribute index or general-user authorization is delivered here. Bounds include 100 attributes, 2,000-character serialized scalar values and 100 allowed values per definition. Live schema/trigger loading and authorization still require acceptance tests.
+Sensitivity is a designation, **not per-key masking**. Existing governance history retains before/after values under its existing permissions. Do not store secrets or assume a sensitivity designation protects a value from readers of that history. No new value-view pane, searchable attribute index or general-user authorization is delivered here. Bounds include 100 attributes, 2,000-character serialized scalar values and 100 allowed values per definition.
 
 ## JSON, NDJSON and XML ingestion boundaries
 

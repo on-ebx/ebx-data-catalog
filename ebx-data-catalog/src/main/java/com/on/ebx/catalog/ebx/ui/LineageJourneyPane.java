@@ -41,10 +41,16 @@ final class LineageJourneyPane implements UIFormPane {
   for(com.fasterxml.jackson.databind.JsonNode n:assets){
    Adaptation a=lookup.asset(n.get("id").asText());if(a==null)continue;
    // A native sub-session preview retains the parent form and its exact graph state on Close. Nodes loaded later open by their address.
-   com.orchestranetworks.ui.UIHttpManagerComponent preview=w.createWebComponentForSubSession();
-   preview.selectInstanceOrOccurrence(a);
-   previews.append("previews[").append(json.valueToTree(n.get("id").asText()).toString())
-    .append("]=function(){").append(w.buildButtonPreview(preview).getJavaScriptCommand()).append("};");
+   try {
+    com.orchestranetworks.ui.UIHttpManagerComponent preview=w.createWebComponentForSubSession();
+    preview.selectInstanceOrOccurrence(a);
+    String command=w.buildButtonPreview(preview).getJavaScriptCommand();
+    if(command!=null&&!command.trim().isEmpty())
+     previews.append("previews[").append(json.valueToTree(n.get("id").asText()).toString())
+      .append("]=function(){").append(command).append("};");
+   } catch (RuntimeException unavailablePreview) {
+    // The node still has its permission-checked native record URL as a fallback.
+   }
   }
   String dom="lineageJourney"+key;
   String assetName = FormHtml.str(focus, CatalogPaths.Asset.BUSINESS_NAME);
@@ -108,6 +114,7 @@ final class LineageJourneyPane implements UIFormPane {
     + "var on=v===view;b.classList.toggle('active',on);b.setAttribute('aria-selected',on?'true':'false');p.style.display=on?'block':'none';"
     + "if(on){var f=p.querySelector('iframe[data-src]');if(f){f.src=f.getAttribute('data-src');f.removeAttribute('data-src');}}"
     + "});"
+    + "if(view==='journey'){var r=document.getElementById('lineageJourney'+key);if(r&&typeof r.ftRedraw==='function')r.ftRedraw();}"
     + "window.dispatchEvent(new Event('resize'));"
     + "};";
   String expandScript = "window.ftToggleExpandContainer=window.ftToggleExpandContainer||function(key){"
@@ -166,7 +173,16 @@ final class LineageJourneyPane implements UIFormPane {
   w.addJS("window.ftLineageTexts="+texts+";");
   w.addJS(switchScript);
   w.addJS(expandScript);
-  w.addJS("(function(){var root=document.getElementById('"+dom+"');if(!root)return;var data="+data+",L="+texts+";L.lineageTab="+lineageTab.replace("<","\\u003c")+";"+previews+script()+"})();");
+  String launchScript = "(function(){var attempts=0;function initLineage(){"
+    + "var root=document.getElementById('"+dom+"');"
+    + "if(!root){if(++attempts<40)setTimeout(initLineage,150);return;}"
+    + "if(root.dataset&&root.dataset.ftInit)return;"
+    + "if(root.dataset)root.dataset.ftInit='true';"
+    + "var data="+data+",L="+texts+";L.lineageTab="+lineageTab.replace("<","\\u003c")+";"
+    + previews
+    + script()
+    + "}initLineage();})();";
+  w.addJS(launchScript);
  }
  private static String script(){
   return ClasspathText.of(LineageJourneyPane.class,"journey.js");

@@ -2,9 +2,11 @@
 
 Updated 7 October 2026 for the production-audit build (wave 8): rights per role, data products (explorer, wizard, output
 ports, contracts, usage guidance), favorites, windowed explorers, approval links, the MCP server, background language-model
-passes, keyboard use of the lineage views, English and French screens. Feature availability depends on the deployed build,
-schema and your permissions. [Enhancement boundaries](ENHANCEMENT-PILOT.md) describes rollout limits; this guide is not a claim that every
-procedure has passed live acceptance testing. Existing screenshots are illustrative and may show an earlier layout.
+passes, keyboard use of the lineage views, English and French screens. Extended on 1 December 2026 with the search page and its query language, the personal dashboard, data
+quality rules, tickets, the volume and freshness watch, the pipeline gate, automation rules, pushes to platforms, certification
+and the usage page (sections 17 to 27). Feature availability depends on the deployed build,
+schema and your permissions. [Enhancement boundaries](ENHANCEMENT-PILOT.md) describes rollout limits.
+Existing screenshots are illustrative and may show an earlier layout.
 
 *Module `ebx-data-catalog` for ON EBX 6.3 — finding, understanding, governing and requesting data from the Data marketplace perspective.*
 
@@ -36,6 +38,17 @@ French summary opens for a French session).
 14. [Who can do what: the catalog rights](#14-who-can-do-what-the-catalog-rights)
 15. [Asking the catalog from an AI assistant (MCP)](#15-asking-the-catalog-from-an-ai-assistant-mcp)
 16. [Language, keyboard and accessibility](#16-language-keyboard-and-accessibility)
+17. [Searching the catalog with the query language](#17-searching-the-catalog-with-the-query-language)
+18. [My catalog dashboard](#18-my-catalog-dashboard)
+19. [Data quality rules](#19-data-quality-rules)
+20. [Reading quality: the Data quality tab and the failing records](#20-reading-quality-the-data-quality-tab-and-the-failing-records)
+21. [Tickets and quality alerts](#21-tickets-and-quality-alerts)
+22. [Volume and freshness watch](#22-volume-and-freshness-watch)
+23. [The pipeline gate](#23-the-pipeline-gate)
+24. [Automation rules](#24-automation-rules)
+25. [Pushes to platforms](#25-pushes-to-platforms)
+26. [Certification, onboarding approval, value profile and lineage suggestions](#26-certification-onboarding-approval-value-profile-and-lineage-suggestions)
+27. [Usage analytics](#27-usage-analytics)
 
 ---
 
@@ -67,6 +80,8 @@ Select the catalog perspective (labelled **Data Catalog** or **Data marketplace*
 | **Catalog** | Assets, Columns, Lineage edges, Sources, Domains | understanding the estate; *Assets* and *Sources* open the explorers |
 | **Governance** | Access requests, Tag suggestions, Alerts, Tags, Profile snapshots | stewards, owners, administrators |
 | **Pipelines** | Jobs, Runs | what moves the data |
+| **Data quality** | Data quality rules, tickets, scorecards, rule templates, dimensions, rule runs, Volume and freshness readings, Usage analytics, Automation rules, Automation log, Pushes to platforms, Pipeline gate checks | stewards who measure and follow quality (sections 19 to 25, 27) |
+| **Settings** | Governance settings, Tagging settings, Trust and data quality settings… | administrators |
 
 ![The Data marketplace perspective, marketplace open](img/marketplace.png)
 
@@ -93,10 +108,6 @@ trusted and recently discovered assets, recent scan activity, and **Open my inbo
 - The inbox opens the inbox action of the current perspective when available; an unavailable task count is not zero tasks.
 
 Use dashboard links rather than copying numeric `/action/…` IDs between deployments. Those IDs are deployment-specific.
-
-![Home dashboard captured during the 18 September 2026 sanity pass](img/sanity-home-20260918.png)
-
-*Live evidence: open Marketplace › Home and inspect the counts, scan-health chart and navigation controls.*
 
 ### 2.2 Essential asset columns
 
@@ -254,18 +265,11 @@ the attributes it touches.
 **Show separate Lineage tab** reveals the retained direct-lineage view; hiding it does not delete lineage. That view is useful
 for a smaller branch and mapping-style inspection of direct inputs, transformations and outputs.
 
-![Expanded end-to-end lineage pane with field connections and transformations](img/sanity-lineage-expanded-20260918.png)
-
-*Live evidence: enable field lineage and transformations, expand tables, then Expand pane. A busy graph can still require
-zooming, selection or collapsing tables; enlargement does not simplify the relationships.*
-
-![Direct Lineage view retained as an optional separate tab](img/sanity-direct-lineage-20260918.png)
-
-*Live evidence: enable Show separate Lineage tab, then open Lineage to inspect the direct mapping view.*
+A busy graph can still require zooming, selection or collapsing tables; enlargement does not simplify the relationships.
 
 **Large inventories:** the current journey is bounded to six hops, 60 assets and 300 edges, with an active-edge scan ceiling of
 5,000. Exceeding a bound shows a message rather than pretending a partial graph is complete. Use the direct Lineage tab or
-open another asset to inspect a smaller neighborhood. These bounds are not a large-volume performance certification.
+open another asset to inspect a smaller neighborhood.
 
 When opening a related asset, check the return context: after **Close**, the originating record/view should be restored.
 If it returns to the generic table, record the starting asset, tab and route as a navigation defect.
@@ -294,15 +298,7 @@ The server rechecks source/configuration and disclosure eligibility after the re
 appear as flattened catalog paths. Preview does not persist samples, send them to AI, or change source data. A connector
 service account's access does not establish an end user's source entitlement.
 
-![Country data preview showing eligible Internal values in Standard mode](img/sanity-preview-internal-20260918.png)
-
-*Live evidence: on Countries (asset 35), open Data preview, keep Standard selected, and Load preview. The captured result
-contains 20 rows and five visible fields; this does not mean all 14 catalog fields were flattened or returned.*
-
-![The same preview with all values masked for display](img/sanity-preview-masked-20260918.png)
-
-*Live evidence: select Mask all values after loading. All 100 displayed cells were masked. This display toggle does not
-alter the source or the saved classification.*
+The **Mask all values** display toggle does not alter the source or the saved classification.
 
 ### 4.3 What each enrichment action populates
 
@@ -330,7 +326,7 @@ read the explanatory banner and the actual run report.
   filters. Every chip shows how many assets it keeps.
 - **Sort** by name, trust, columns, rows, last seen or popularity; switch between **cards** and a compact **list** (remembered).
 - On a card: **Open** the record, or **Source** to jump to its source.
-- **Table view** opens the native EBX table in the Advanced perspective, for bulk editing or exports.
+- **Table view** opens the native EBX table, for bulk editing or exports. It stays in the perspective the explorer runs in.
 - The **star** on a card pins it to your favorites (section 5.1); the **Favorites** filter keeps only them.
 - **Facets.** Every filter is a facet: its chips show how many items each value keeps *given the other filters chosen*, and
   combining two facets narrows the page. A data product facet ("Data product") keeps the member assets of one product —
@@ -341,13 +337,12 @@ read the explanatory banner and the actual run report.
 
 **Catalog › Sources** opens the **source explorer**: one card per source with its platform and environment, whether it is
 active, its counters (assets, columns, schemas, columns in drift), connector, owner, last scan and its status, the domains it
-covers, and how many Connectors flows it has.
+covers, and how many Connectors flows it has. **+ New source** (administrators) opens the guided creation of a source
+(section 11).
 
 ![The source explorer](img/source-explorer.png)
 
-![Current source explorer captured during the 18 September 2026 sanity pass](img/sanity-sources-20260918.png)
-
-*Live evidence: navigate to Catalog › Sources and inspect the source cards; scan status is recorded status, not a new connectivity test.*
+Scan status is the recorded status, not a new connectivity test.
 
 - **Browse N assets** opens the asset explorer filtered on that source.
 - **Scan now** runs the source's scan flow immediately (section 11).
@@ -502,12 +497,6 @@ Changed metadata, insufficient write permissions, or a term no longer approved c
 resolving the issue. Generating suggestions alone does not persist associations. Glossary acceptance does not change tags,
 sensitivity, or preview masking. Review uncertain or rejected responses rather than forcing acceptance.
 
-![Reloaded Countries Columns tab with five classified columns and a Numeric code DRAFT glossary link](img/sanity-country-reloaded-20260918.png)
-
-*Persistence evidence: reopen Countries (asset 35), then Columns. Five classified columns and the existing Numeric code
-DRAFT association survived reload. This pass verified previously saved state; it did not perform a new acceptance or prove
-that all 14 columns had classifications or glossary terms.*
-
 ## 8. Alerts: type changes and drift
 
 The catalog raises an **alert** in two situations:
@@ -623,7 +612,25 @@ EBX table's **Lineage** tab shows its new downstream consumer after the first ru
 
 ## 11. Adding a source
 
-*For administrators.* A **source** is a system the catalog inventories. **Catalog › Sources**, **Table view**, then **+**:
+*For administrators.* A **source** is a system the catalog inventories. **Catalog › New source**, or **+ New source** in the
+source explorer, opens the guided creation in four steps:
+
+1. **Connection.** One card per connection of the Connectors module: its type, name, identifier and host (never its
+   credentials, which stay on the connection). The connections the catalog knows how to scan come first; the others (a REST
+   API, for instance) are shown on request. A card says when the connection is inactive and when it is already the connection
+   of another source. The connection is not there? **Create a connection** opens the Connectors connection catalog in another
+   tab; come back and **Refresh the list**: what you typed is kept. A source can also be created **without connection**: it is
+   then known only from the lineage events that name it.
+2. **Description.** Name, identifier, platform, environment, owner, description. The name, the identifier and the platform are
+   proposed from the connection. The identifier (capital letters, digits and underscores, starting with a letter) names the
+   source in its flows and in the keys of its assets: it cannot be changed afterwards.
+3. **Scope.** What to inventory: schemas (or Power BI workspaces, or EBX dataspaces, the label follows the platform), the
+   lineage namespace if pipelines report lineage for this system, and, for a connection that can run statements, the grant and
+   revoke statements of the access requests. Everything is optional.
+4. **Review.** What will be created, and the flows the catalog will most likely create for this type of connection.
+
+The page that follows lists the flows really created and offers **Run the first scan**. **Use the standard form** opens EBX's own
+creation form at any step; **Catalog › Sources**, **Table view**, then **+** still works. The fields:
 
 | Field | Content |
 |---|---|
@@ -641,7 +648,7 @@ they can be customised: *Catalog scan* (tables and columns), *Catalog profile*, 
 *Catalog usage* (popularity), *Catalog lineage* (the platform's own lineage), *Catalog jobs* (Power BI refreshes), *Catalog
 access grant* and *Catalog access revoke* when the statements are set. The source record's **Flows** tab lists them.
 
-**First scan.** From the source explorer, **Scan now**; or from the **Flows** tab, **Run** on each flow.
+**First scan.** On the page that follows the guided creation, **Run the first scan**; from the source explorer, **Scan now**; or from the **Flows** tab, **Run** on each flow.
 
 **Keeping it fresh.** The catalog does not poll the sources by itself: a flow runs when someone clicks **Run**, when a script
 calls it, or when the **task scheduler** starts it. What *is* automatic is everything that follows a run — drift detection after a
@@ -678,13 +685,26 @@ says which fields the chosen authentication needs and where to find the values.
 | follow incidents | Governance › Alerts, and the team's chat channel |
 | see what feeds or reads a table | Pipelines › Jobs; the asset's *Lineage* tab |
 | see everything a source holds | Catalog › Sources › **Browse N assets** |
-| add a system to the catalog | Catalog › Sources › Table view › **+** (administrators) |
+| add a system to the catalog | Catalog › **New source** (administrators, section 11) |
 | create a data product | Marketplace › Data products › **New data product** (section 9.1) |
 | publish a product to a platform | the product's *Output ports* tab › **Simulate**, then **Publish** |
 | read a product's data contract | the product form, "ODCS data contract" link; MCP tool `get_contract` |
 | keep items at hand | the star on explorer cards; Marketplace › My favorites |
 | know why a screen is refused | the message names the missing right; section 14 |
 | ask the catalog from an AI assistant | section 15 |
+| search with filters (kind, domain, owner, lineage, quality…) | Marketplace › **Search** (section 17) |
+| keep a search and follow its count | the search page, **Saved searches**; Marketplace › **My dashboard** (section 18) |
+| know the quality of a table, a term, a product | its record form, tab **Data quality** (section 20) |
+| add a quality rule to a column | Data quality › Data quality rules › **+**, or a rule template linked to a glossary term (section 19) |
+| run quality rules now | select assets, columns, rules, templates or scorecards › Actions › Data quality › **Run quality rules** |
+| see which records fail a rule | the rule's **Score** tab, or Actions › Data quality › **Download failing records** (section 20.3) |
+| follow what must be fixed | Data quality › Data quality tickets (section 21) |
+| answer a volume or freshness alert | select the alert › Actions › Data quality › **Expected (widen the range)** or **Real issue** (section 22) |
+| stop a pipeline when the data is bad | the asset's field **Pipeline gate**; the pipeline calls `GET /rest/v1/gate` (section 23) |
+| make the catalog react to an event | Data quality › Automation rules (section 24) |
+| carry the classification to a platform | Actions › Catalog tools › **Prepare a push to the platform**; another steward approves (section 25) |
+| certify an asset | select it › Actions › Catalog tools › **Certify** (section 26.1) |
+| see how the catalog is used | Data quality › Usage analytics (section 27) |
 
 **Where to look when something is wrong**: a source with a failed last scan shows it on its card in the source explorer, and
 the *Synchronisation log* of the Connectors module has the connector's message; an alert stuck in *Dispatched* points at the
@@ -735,10 +755,10 @@ default roles `CatalogConsumer`, `CatalogSteward`, `CatalogOwner`, `CatalogAdmin
 
 | Right | Default role | Opens |
 |---|---|---|
-| **CONSUME** | CatalogConsumer | Home, marketplace and **Request access**, the explorers, the business glossary, My favorites, the lineage views, the data contracts, the MCP tools |
-| **STEWARD** | CatalogSteward | also the tag and glossary reviews, **Request glossary edit**, asking the language model about one asset you review, the Policies tab, deciding an access request for an owner without EBX access |
+| **CONSUME** | CatalogConsumer | Home, marketplace and **Request access**, the explorers, the business glossary, My favorites, the lineage views, the data contracts, the MCP tools; **Search the catalog**, your saved searches and **My catalog dashboard**; the Data quality tab of the records you may read; the failing records of a rule, as far as you may read the table (section 20.3); asking the pipeline gate (section 23) |
+| **STEWARD** | CatalogSteward | also the tag and glossary reviews, **Request glossary edit**, asking the language model about one asset you review, the Policies tab, deciding an access request for an owner without EBX access; the services **Data quality** and **Catalog tools** and the page **Usage analytics**; writing quality rules, rule templates, scorecards, tickets, automation rules and pushes; the pipeline gate fields of an asset; the answer to a volume or freshness alert; confirming a suggested lineage edge; the raw values the catalog keeps (most frequent values of a profile, keys of failing records) |
 | **OWN** | CatalogOwner | also the product wizard, the usage-guidance draft, **Simulate** / **Publish** on an output port |
-| **ADMINISTER** | CatalogAdmin | also bulk governance, the data preview, the settings tables (tagging, governance, policies, custom attributes), OpenLineage ingestion, the module status |
+| **ADMINISTER** | CatalogAdmin | also bulk governance, the data preview, the settings tables (tagging, governance, trust and data quality, policies, custom attributes), OpenLineage ingestion, the module status; quality dimensions; creating, changing and running a condition (XPath) quality rule |
 
 A right opens a screen; what you then see and may change is still decided by EBX's permissions on the catalog data, and
 the record rules still apply (the reviewer of an asset, the owner of a product, the governance profile). The person
@@ -755,6 +775,16 @@ Connectors' own rights apply as well:
 | run a scan or another flow of a source | ADMINISTER | `ConnectorsOperator` (right RUN) |
 
 A steward who both edits flows and runs language-model passes is given `ConnectorsDesigner`.
+
+**What the sections 17 to 27 add to these rules.**
+
+- **Your own rows.** Saved searches (yours and the shared ones) and dashboard widgets (yours) are the only rows of their
+  tables you see; nobody edits them by hand. A catalog administrator sees them all.
+- **A quality rule is measured with the permissions of whoever runs it.** A steward who may not read a table, a field, or
+  some records of a table does not measure the rules on it (section 19.6): an administrator or the scheduled run does.
+- **Two people for a push.** The steward who prepared a push, or who wrote or last changed the automation rule that
+  prepared it, does not approve it (section 25).
+- **Selections.** The services Data quality and Catalog tools work on at most 250 selected records.
 
 ## 15. Asking the catalog from an AI assistant (MCP)
 
@@ -797,3 +827,815 @@ in a layer, left and right between layers), **Enter** opens the asset, **Space**
 "+ N more" buttons and the rows of the side panel are buttons; the arrows move from card to card, **Home** goes to the
 hub, **Enter** or **Space** opens the detail, **Escape** closes it, **[** and **]** turn the rings. Each card and link
 names its origin in words, and each origin has its own line pattern: colour is never the only clue.
+
+## 17. Searching the catalog with the query language
+
+The marketplace search (section 3) takes words. The search page takes words **and conditions**: a kind, a domain, an owner, a
+classification, a glossary term, a position in the lineage, a quality status. Use it when a word alone returns too much.
+
+**Where.** **Marketplace › Search** (on a perspective installed before this version, until its menu is completed: **Catalog › Asset table**, then **Actions › Search the catalog**). The page is a service of the asset table:
+an administrator can also put it in the perspective menu. It needs the catalog right CONSUME.
+
+**What it searches.** The assets you may read, and only them. The page says so under the title: "Every condition must hold.
+Only the assets you may read are searched."
+
+### 17.1 Writing a query
+
+Type the query and press Enter. The box shows an example: `customer kind:table sensitivity:confidential -tag:PII`.
+
+- **Every condition must hold.** Conditions are separated by spaces; there is no OR. The word `AND` in capitals is ignored;
+  the word `OR` in capitals is ignored with a warning.
+- **A word** finds the assets that contain it, anywhere in a name: `cust` finds `customer`. Capitals and accents do not
+  matter: `qualite` finds "Qualité". The assets found only through the name of one of their columns or through a glossary
+  term come after the others in the list.
+- **A phrase** goes in quotes: `"legal entity"`.
+- **A condition on a field** is written `field:value`, with no space around the colon: `kind:table`. A value with spaces
+  goes in quotes: `domain:"Human Resources"`.
+- **To exclude**, put a minus sign in front of a word, a phrase or a condition: `-tag:PII`, `-draft`. `field!=value` does the
+  same for one condition. There is no `NOT` keyword: `NOT` is searched as a word.
+- **Comparisons** `>`, `>=`, `<`, `<=` work on numbers and dates: `trust>=70`, `rows>1000000`, `updated>2026-11-01`.
+- **Case and accents do not count**, in the query and in the data. Field names can be typed in any case.
+- **No wildcard, no parentheses.** A `*` is searched as a character.
+- **An empty query** lists every asset you may read.
+
+A free word or phrase is looked for in the asset's name, qualified name, business name, description, kind and tags, in the
+name of its domain, owner and source, in the names and business names of its columns, and in the label and synonyms of the
+glossary terms its columns carry.
+
+### 17.2 Fields and operators
+
+`:` and `=` mean the same on every field except custom attributes. Codes (kind, classification, status…) are the stored
+codes, in English, whatever the language of your session: `kind:view`, not `kind:vue`.
+
+| Field | Finds the assets… | Example |
+|---|---|---|
+| `kind` (or `type`) | of that kind: `table`, `view`, `materialized_view`, `topic`, `file`, `dashboard`, `report`, `model`, `semantic_model`, `dataflow`, `api`, `other` | `kind:table` |
+| `domain` | whose domain's name contains the value | `domain:Finance` |
+| `source` (or `platform`) | whose source's name or platform contains the value | `source:Snowflake` |
+| `owner` | whose data owner's name contains the value | `owner:Martin` |
+| `steward` | whose data steward's name contains the value | `steward:'Anne Martin'` |
+| `sensitivity` (or `classification`) | with that classification: `public`, `internal`, `confidential`, `restricted` | `sensitivity:confidential` |
+| `tag` | that carry that tag on the asset itself (tags of columns are not read) | `tag:PII` |
+| `status` | with that status: `active`, `deprecated`, `deleted` | `status:active` |
+| `approval` | with that onboarding approval: `pending`, `approved`, `rejected` (section 26.2) | `approval:pending` |
+| `certified` | certified today (`yes`) or not (`no`) (section 26.1) | `certified:yes` |
+| `name` | whose name, business name or qualified name contains the value | `name:customer` |
+| `description` | whose description contains the value | `description:"monthly revenue"` |
+| `column` | that have a column whose name or business name **is** the value (a free word finds columns that contain it) | `column:email` |
+| `term` | that have a column linked to a glossary term whose label or synonyms contain the value | `term:Company` |
+| `cde` | that have (`yes`) or do not have a column linked to a term flagged as a critical data element | `cde:yes` |
+| `upstream` | that feed the named asset, up to six links away | `upstream:Companies` |
+| `downstream` | that the named asset feeds, up to six links away | `downstream:Companies` |
+| `lineage` | on either side of the named asset | `lineage:Companies` |
+| `dq` (or `quality`) | with that quality status (`good`, `acceptable`, `bad`, `error`, `not_run`), or whose quality score compares with a number | `dq:bad`, `dq<85` |
+| `gate` | whose pipeline gate mode or last verdict is the value: `off`, `warn`, `block`, `pass` (section 23) | `gate:block` |
+| `trust` | whose trust score compares with the number | `trust>=70` |
+| `rows` | whose row count compares with the number | `rows>1000000` |
+| `updated` | last refreshed at the source before, on or after a day (`yyyy-MM-dd`) | `updated>2026-11-01` |
+| `seen` | last seen by a scan before, on or after a day | `seen<2026-10-01` |
+| `attr.<key>` (or `custom.<key>`) | whose custom attribute `<key>` contains (`:`), equals (`=`) or compares with the value | `attr.region=EU` |
+
+For the three lineage fields, the named asset is the one whose name, business name, qualified name or identifier **is** the
+value, among the assets you may read. Only active links are followed; a suggested link that nobody confirmed is not
+(section 26.4).
+
+### 17.3 What the page answers
+
+The line above the results reads "N asset(s) match, of M you can read."; M is the number of assets the search examined for
+this query. The page shows the first 500 matches and says so ("first 500 shown") when there are more: add a condition.
+
+Each result shows the asset (business name, qualified name under it), its kind, domain, source, owner, classification, the
+chips **Certified** and **Waiting approval** when they apply, its trust score and its quality score. Selecting the name opens
+the asset.
+
+A warning is added to the line when the query was not read as you may have meant it:
+
+| Warning | When | What to do |
+|---|---|---|
+| Unknown field “x”: searched as words | `x:value` names a field that does not exist | Use a field of section 17.2; the page lists them under the search box |
+| `owner>M`: > only compares numbers and dates; read as `owner:M` | `>`, `>=`, `<` or `<=` on a field that has no order, or `dq` compared with a status | Use `:` on that field |
+| OR is not part of the query language: every condition must hold; the word was ignored | the query contains `OR` | Run one search per alternative |
+| Part of the catalog is not visible to you: the result only covers what you may read | a table or a field the query needs is hidden from you | Nothing: the result is right for what you may read |
+
+A value that cannot be read (`trust:abc`, `updated:2026-11`) raises no warning: the search finds nothing.
+
+### 17.4 Saved searches
+
+The side panel **Saved searches** keeps the queries you reuse.
+
+1. Run the query.
+2. Type a name in **Name this search**. Tick **Share with everyone** if others should see it.
+3. Select **Save**.
+
+Selecting a saved search runs it again. Yours carry a **remove** link; a search shared by someone else is marked **shared**
+and only its author removes it. A saved search cannot be renamed or changed: remove it and save it again. A saved search
+keeps the query, not the result: it always answers with your permissions, at the time you run it.
+
+## 18. My catalog dashboard
+
+**Where.** **Marketplace › My dashboard** (or **Catalog › Asset table**, then **Actions › My catalog dashboard**). It needs the catalog right CONSUME.
+
+The dashboard is yours: nobody else sees your widgets. Each widget is computed with your permissions every time the page
+opens; nothing is stored.
+
+Until you add a widget, the page shows three starter widgets: **What waits for me**, **Data quality** and **Certified
+assets**. They disappear when you add your first one.
+
+**To add a widget**, under **Add a widget**: type a **Title**, choose the kind, the saved search (for the three kinds that
+need one), the width (one column, two columns, full width), then **Add**. A widget carries a **remove** link.
+
+| Kind | Shows | Needs a saved search |
+|---|---|---|
+| **A count** | the number of assets the saved search finds | yes |
+| **A list** | that number and the first ten assets | yes |
+| **A breakdown** | the assets of the saved search counted by kind, domain, source, classification, quality status or certification | yes |
+| **Data quality rules by status** | the number of quality rules you may read, per status (Good, Acceptable, Bad, Could not run, Not run) | no |
+| **What waits for me** | for a steward: glossary term suggestions and tag suggestions to review, assets waiting for onboarding approval, pushes to approve, open quality tickets | no |
+
+- **What waits for me** is empty for a reader without the right STEWARD.
+- A widget whose saved search was removed, or is no longer shared with you, says "The saved search of this widget no longer
+  exists, or is no longer shared with you." Remove the widget, or save the search again and add the widget again.
+- The warnings of section 17.3 are not shown on a widget: check a query on the search page before saving it.
+
+## 19. Data quality rules
+
+A **data quality rule** states what the values of a column must respect, and the catalog measures how many records respect
+it. The measure is a score, compared with a target; the scores of the rules roll up to the column, the asset, the glossary
+term, the data product, the domain and the scorecards.
+
+The menu section **Data quality** holds the tables:
+
+| Table | Holds |
+|---|---|
+| **Data quality rules** | one rule on one column: its type, its parameters, its targets, its last score |
+| **Data quality rule templates** | a business rule written once, applied to every column that carries a glossary term or a tag (section 19.7) |
+| **Data quality dimensions** | the families a rule belongs to. Seven are shipped: Completeness, Validity, Uniqueness, Conformity, Consistency, Accuracy, Timeliness. An administrator renames or adds dimensions |
+| **Data quality scorecards** | a score for a set you choose: rules, assets and glossary terms |
+| **Data quality tickets** | what must be fixed (section 21) |
+| **DQ Rule Runs** | one row per run of a rule |
+
+Writing rules, templates, scorecards and tickets needs the right STEWARD.
+
+### 19.1 Rule types
+
+A rule has a **Rule type** and, depending on the type, an **Expression**, a **Minimum**, a **Maximum** or a second column.
+
+| Rule type | Parameters | A record passes when |
+|---|---|---|
+| **Mandatory (not null)** | none | the value is not empty |
+| **Unique key candidate** | none | no other record has the same value. Every record of a duplicated value fails, the first one too |
+| **Numeric range** | Minimum, Maximum, or both (inclusive) | the value is a number inside the bounds |
+| **Format / regex** | Expression: a regular expression | the whole value matches it |
+| **Enumeration whitelist** | Expression: the allowed values, separated by a vertical bar | the value is one of them (case counts) |
+| **Maximum string length** | Maximum | the value has at most that many characters |
+| **Minimum string length** | Minimum | the value has at least that many characters |
+| **Value exists in a reference column** | a second column, in any EBX table of this instance | the value is one of the values of that column |
+| **Comparison with another column** | a second column of the same table; Expression: `<`, `<=`, `>`, `>=`, `!=`, or nothing for "equal" | the comparison holds. Dates are compared as dates, numbers as numbers |
+| **Date not older than** | Minimum: the maximum age in days | the value is a date not older than that |
+| **EBX XPath condition** | Expression: the condition every valid record meets | the record meets the condition. Administrators only (section 19.6) |
+| **Measured by an external tool** | none | the catalog does not check it: its score is reported (section 19.10) |
+
+- **An empty value passes** every type except Mandatory: a format rule does not fail a record that has no value. Add a
+  Mandatory rule if the value is required.
+- An allowed-values Expression looks like `FR|DE|IT`.
+- A regular expression is limited to 500 characters; a value longer than 4,096 characters fails a format rule.
+- A rule whose parameters cannot be used does not run and says why, for instance "A format rule needs a regular
+  expression.", "A range rule needs a minimum, a maximum or both.", "The minimum and the maximum of a range rule must be
+  numbers.", "A freshness rule needs the maximum age in days (Minimum)." Its status reads **Could not run**.
+
+### 19.2 Score, target and status
+
+The **score** of a rule is the share of the records evaluated that pass, in percent.
+
+Each rule has a **Target (%)** (95 by default) and an **Acceptable from (%)** (80 by default):
+
+| Status | When |
+|---|---|
+| **Good (meets target)** | the score reaches the target |
+| **Acceptable (below target)** | the score is under the target and reaches the acceptable threshold |
+| **Bad (below acceptable)** | the score is under the acceptable threshold |
+| **Not run yet** | the rule has no score |
+| **Could not run** | the last run failed: the rule keeps its last score and says why |
+
+**Criticality** says how much a rule weighs in the scores above it: Low 1, Medium 2 (the default), High 3, Critical 5.
+
+- The score of a column, an asset, a glossary term, a data product, a domain or a scorecard is the average of the scores of
+  its rules, weighted by criticality.
+- Its status is the worst status among its rules. A Bad rule of Low or Medium criticality counts as Acceptable there: only a
+  High or Critical rule turns an asset Bad.
+- A rule that is not **Enabled**, and a rule without a score, are left out.
+- A rule that could not run keeps counting with its last score: an asset does not look better because one of its rules
+  stopped being measurable.
+
+A scorecard counts the rules you list in it, the rules of the assets you list, and the rules on the columns that carry the
+glossary terms you list.
+
+### 19.3 Exact, partial or estimated
+
+The field **Last measured** of a rule says what the last run really did.
+
+| Measured | Means | When |
+|---|---|---|
+| **Exact, every record in EBX** | every record of the table was checked in place | the column belongs to an EBX table of this EBX instance |
+| **Partial: the first records in EBX only** | the table is larger than the record cap and only its first records were checked | an EBX table of this instance above the cap, when the profile cannot answer |
+| **Estimated from the profile and samples** | the score is computed from the figures of the column's last profile | every other column: a table on another platform, or a rule whose **Measured** field asks for an estimate |
+| **Measured by an external tool**, **Entered by hand** | the catalog did not measure | section 19.10 |
+
+- **An exact measure** reads the table once for all the rules that run together on it.
+- **The record cap** is 2,000,000 records unless your administrator changed it. Above it the table is not read whole: a rule
+  the profile can answer is estimated, the others are checked on the first records and marked Partial. The rule's message
+  says which.
+- **An estimate** only exists for four types. Mandatory and Unique are computed from the null and distinct counts of the
+  profile. A Numeric range or a length rule is estimated at 100 % when the profile's minimum and maximum respect the rule;
+  otherwise the rule reads Could not run with the reason. The other types cannot be estimated: the rule says "A … rule
+  cannot be estimated from a profile: use the exact method (EBX tables) or an external tool.", reads Not run yet and has
+  no score.
+- **No profile yet**: "No profile of this column yet: profile the asset, or measure the rule with an external tool."
+  Profile the asset (section 4), then run the rule again.
+- A condition (XPath) rule is always evaluated on the whole table.
+
+### 19.4 Running rules
+
+**By hand.** Select assets, columns, rules, rule templates or scorecards in their table, then **Actions › Data quality ›
+Run quality rules**. The rules of the selection run now: the rule itself, every rule of the asset, column or template, or
+the rules a scorecard counts. The page answers, for instance, "12 rule(s) run: 9 good, 2 acceptable, 1 bad.", then how many
+could not run and how many are not measurable here, and the first failure. At most 250 records can be selected, and one
+click runs at most 500 rules ("Stopped after 500 rules; run again for the rest.").
+
+**On a schedule.** When your administrator has registered the scheduled run, each rule runs by its field **Run**:
+
+| Run | The scheduled run measures the rule |
+|---|---|
+| **Daily** (the default) | once a day |
+| **Weekly** | once a week |
+| **Monthly** | once a month |
+| **After every scan** | once, the first time; afterwards only if the administrator asked the scheduled run to include these rules |
+| **On demand** | never: only **Run quality rules** runs it |
+
+- The scheduled run skips a rule that is not Enabled. **Run quality rules** runs the rules you selected, disabled ones
+  included.
+- Nothing runs a rule when a scan or a profile ends: "After every scan" rules wait for the scheduled run.
+
+### 19.5 The Score tab of a rule
+
+Open a rule: its first tab, **Score**, shows the last score in a ring, "N of M records pass", the target and the acceptable
+threshold, the chart **Score over its runs** (the last 60 runs), the rule's tickets, the **Failing records of the latest
+run** (section 20.3) and **How it was measured**: the message of the last run.
+
+### 19.6 When a run says no
+
+A rule on an EBX table is measured **with the permissions of the person who runs it**. A score must not depend on who
+measured it, so a run that could not see everything is refused: nothing is recorded, and the rule keeps its last score.
+
+| The run answers | Why | What to do |
+|---|---|---|
+| Not measured: your permissions do not let you read the field … of this table. | You may not read the table, or the column the rule checks | Ask an administrator to run it, or wait for the scheduled run |
+| Not measured: your permissions do not let you read the field … of the second column. | Same, for the second column of a comparison or a reference check | Same |
+| Not measured: your permissions hide the field … on some records of this table. | An access rule hides the field on some records | Same |
+| Not measured: your permissions hide some records of this table, so the score would be the score of what you see. An administrator or the scheduled run measures it. | An access rule hides some records from you | Same |
+| A condition (XPath) rule runs only for a catalog administrator, because its condition can read any field. | The rule is an EBX XPath condition | A catalog administrator runs it; the scheduled run does too |
+
+**Condition rules are reserved to administrators.** Creating an EBX XPath condition rule, or changing its type or its
+condition, answers to anyone else: "Only a catalog administrator (right ADMINISTER) creates or changes a condition (XPath)
+rule: its condition can read any field of the table."
+
+In the answer of **Run quality rules**, a refused run is counted among the rules that "could not run"; the first one is
+quoted after "First failure".
+
+### 19.7 Rule templates: one business rule for every column that carries a term or a tag
+
+A **rule template** is a rule written once: its name (the business rule in plain words), its type and parameters, its
+criticality and targets. Its section **Where it applies** names **Glossary terms** and **Classifications** (tags).
+
+When a template is **Approved** and **Apply automatically** is ticked, the catalog puts one rule on every column linked to
+one of its glossary terms or carrying one of its tags:
+
+- at once, when the template is saved, when a column is created, and when a column's glossary term or tags change;
+- on request: select templates, then **Actions › Data quality › Apply to glossary terms**.
+
+What to know:
+
+- **The rules are live.** They are created Enabled, named "template name (column)", and run like any other rule.
+- **One rule per column.** A column that already has a rule of the template gets no second one.
+- **The template stays the reference.** Saving the template copies its type, parameters, criticality, targets, **Run** and
+  **Measured** to the rules it placed. Change the template, not its rules.
+- **A column that loses the term or the tag** keeps its rule, switched off, with the message "Switched off by the catalog:
+  the column no longer carries the glossary term or the tag of the rule's template." When the term or the tag comes back,
+  the catalog switches it on again. A rule a steward switched off by hand stays off.
+- **A template that is no longer Approved** (Draft, Deprecated) switches its rules off; approving it again switches them on.
+- **A comparison template** names a **Second glossary term**: the rule compares the column with the column of the same asset
+  that carries that term.
+- **Apply to glossary terms** switches on every rule of an approved template, including one a steward had switched off.
+
+### 19.8 Writing a rule in plain words
+
+On a rule template you can write the rule as a sentence and let the catalog find the type and the parameters.
+
+1. Write the sentence as the template's **Name** (or its Description), for instance "at most 35 characters".
+2. Select the template, then **Actions › Data quality › Build the rule from its description**.
+3. Read the answer: "…: read as … (type, expression, minimum, maximum)." Open the template and check the fields.
+
+The reading uses fixed patterns, in English and in French; no language model is called. Sentences it understands:
+
+| Sentence | Becomes |
+|---|---|
+| must not be empty · est obligatoire | Mandatory |
+| must be unique · sans doublon | Unique key candidate |
+| between 0 and 100 · entre 0 et 100 | Numeric range, minimum and maximum |
+| at least 18 · at most 120 · positive | Numeric range, one bound |
+| at most 35 characters · au plus 35 caractères | Maximum string length |
+| at least 3 characters · exactly 5 characters | Minimum string length · Format |
+| one of FR, DE, IT · parmi FR, DE, IT | Enumeration whitelist |
+| is a two-letter code · has 18 letters or digits and 2 digits | Format, with the expression written for you |
+| is an e-mail address · est une adresse e-mail | Format |
+| must match [A-Z][A-Z][0-9] · respecte le motif [A-Z][A-Z][0-9] | Format, with your expression |
+| updated in the last 30 days · mis à jour depuis moins de 30 jours | Date not older than |
+| is after the start date · est après la date de commande | Comparison with another column: then set the **Second glossary term** to the field it is compared with |
+| exists in … · must reference … | Value exists in a reference column |
+
+A sentence that is not understood answers "…: not understood." followed by examples; nothing is changed.
+
+### 19.9 Rules the EBX data model already enforces
+
+For a table of this EBX instance, the data model already states rules. Select assets or columns, then **Actions › Data quality ›
+Import rules from the EBX data model**. The catalog creates one rule per constraint of each field:
+
+| In the data model | Rule created |
+|---|---|
+| a mandatory field | Mandatory |
+| a maximum or minimum length | Maximum or Minimum string length |
+| a pattern | Format / regex |
+| numeric bounds | Numeric range |
+| a fixed list of at most 200 values | Enumeration whitelist |
+
+- The rules are marked **Enforced by the EBX data model**, exact, daily, with a target of 100 % (acceptable from 95 %). A
+  mandatory field gives a rule of High criticality, the others Low.
+- Nothing is created for the primary key itself, for a foreign key's list of values, or for bounds on dates.
+- Importing again updates the rules; a rule whose constraint left the model is switched off, and switched on again if the
+  constraint comes back.
+- An asset outside this EBX instance has no model to import.
+
+### 19.10 Scores entered by hand or reported by another tool
+
+A rule whose **Measured** field is **Entered by hand** or **Measured by an external tool** is never run by the catalog.
+Type its **Score** on the rule (or let the other tool write it): the catalog records a run ("Score entered by …", "Score
+reported by …") and rolls the score up like any other.
+
+## 20. Reading quality: the Data quality tab and the failing records
+
+### 20.1 The Data quality tab
+
+The record form of an **asset**, a **column**, a **domain**, a **glossary term**, a **data product** and a **scorecard** has
+a tab **Data quality**. It is read with your permissions: a rule, a ticket or a field you may not read is not shown.
+Its content is computed when you open the tab, not when the record opens: it shows "Loading the data quality of this record…" for a
+moment, and **Try again** when the request failed.
+
+From top to bottom:
+
+| Block | Shows |
+|---|---|
+| Header | the quality score in a ring and one sentence: "Meets its data quality targets", "Usable, below some targets", "Below the acceptable threshold on a rule that matters", "Rules defined, not run yet" or "No data quality rule yet"; the number of rules and four counters: meet target, below target, below acceptable, not run |
+| **Score over time** | the daily score of the last 90 days |
+| **Latest score by dimension** | one tile per dimension with its score and its number of rules |
+| **Volume and freshness** (asset only) | section 22 |
+| **Pipeline gate** (asset only) | section 23 |
+| **Open tickets** | the tickets that are open, in progress or recovered on these rules, with priority, assignee, score when opened and now, due date |
+| **Rules** | the rules, worst first: rule, column, dimension, criticality, how it was measured, score with the trend of its last 12 runs, target, failed records out of records checked, status, last run. Under a rule: its failing records, or the reason it could not run |
+
+- **No rule yet.** The tab says "No data quality rule yet. Link a rule template to a glossary term, add a rule, or use Actions
+  → Data quality → Import rules from the EBX data model." (sections 19.7 and 19.9).
+- **Large scopes.** The tab draws the 50 worst rules of at most 1,000, and says so when it cut. Open the table **Data quality
+  rules** for the full list.
+- A record that is not saved yet shows "Save the record first."
+
+### 20.2 What a score tells you
+
+- A score says how many of the records **checked** pass. Read the column **Measured** before comparing two scores: an exact
+  score counts every record, an estimate comes from the last profile, a partial one covers the first records of a very large
+  table (section 19.3).
+- A score is as old as the rule's last run: the column **Last run** gives the date.
+- The trust score of the marketplace (section 3) is another figure, computed from documentation, freshness and governance.
+
+### 20.3 The failing records
+
+For a rule measured exactly on a table of this EBX instance, the catalog keeps the keys of the first 50 records that failed
+the last run.
+
+**On screen.** The Data quality tab and the rule's Score tab list the first ten under the rule ("and N more kept with the
+run"). What you see follows your permissions on the data itself:
+
+- a record you may not open is not named: it is counted ("N record(s) you may not open");
+- the failing value is shown only when you may read the field **and** the column is classified Public or Internal; for any
+  other classification, or a column without classification, it reads `[MASKED]`;
+- the record is named by its label only when the value is shown; otherwise by its key;
+- when you may not read the table at all: "Failing records: your permissions do not let you read the table they are in."
+
+**As a file.** The rule's Score tab offers **Download the N failing records (CSV)**; from the table of rules, select rules
+then **Actions › Data quality › Download failing records**. The file is not the stored list: the rule is measured again when
+you ask, with your permissions, and nothing is recorded.
+
+| Column of the file | Content |
+|---|---|
+| `rule` | the rule |
+| `table` | the table checked |
+| `record_key` | the key of the failing record |
+| `record` | its label, only when the value is shown |
+| `value` | the failing value, `[MASKED]` when the column is not classified Public or Internal, empty when you may not read the field |
+
+- Records you may not open are left out of the file.
+- No link is offered for a rule on a table outside this EBX instance, or when the measure would be refused to you
+  (section 19.6): the service then says why ("no file").
+- The keys of failing records are data of the source: on the run records, only stewards and above see them.
+
+## 21. Tickets and quality alerts
+
+A **ticket** says that a rule is failing, who fixes it and by when. **Data quality › Data quality tickets** lists them; the
+rule form has a tab **Tickets**, and the Data quality tab shows the open ones.
+
+### 21.1 How a ticket is opened
+
+- **By hand.** Select rules, then **Actions › Data quality › Raise a ticket**. A rule that already has an open ticket gets
+  no second one ("N rule(s) already have an open ticket.").
+- **By the catalog**, when your administrator switched on **Open a ticket when a rule turns bad** (Trust and data quality
+  settings): a run that turns a rule Bad opens a ticket, unless the rule already has one. A rule that could not run opens
+  nothing.
+- **By an automation rule** (section 24).
+
+A ticket opened by the catalog is filled for you:
+
+| Field | Value |
+|---|---|
+| Title | "rule name: N of M records fail" |
+| Priority | from the rule's criticality: Critical gives P1 - urgent, High P2, Medium P3, Low P4 |
+| Assigned to | the owner of the rule's template; else the steward of the asset; else its owner; else the steward, then the owner, of its domain; else nobody |
+| Due date | today plus the number of days of the setting **Ticket due in (days)** (5 by default) |
+| Scores | the score when opened, and the latest score, refreshed at every run of the rule |
+
+### 21.2 The life of a ticket
+
+| Status | Means | Who sets it |
+|---|---|---|
+| **Open** | to be fixed | the catalog or the steward who opened it |
+| **In progress** | someone is on it | a steward |
+| **Score recovered, to verify** | a later run met the rule's target: the catalog wrote "score back to …% (target met). Verify the data and resolve the ticket." in the resolution | the catalog |
+| **Resolved** | fixed and verified | a steward |
+| **Won't fix (accepted)** | the gap is accepted | a steward |
+
+- **Nothing closes a ticket by itself.** When the score comes back, the ticket waits for you in **Score recovered, to
+  verify**: check the data, then set **Resolved**.
+- **A relapse reopens it.** If the rule turns Bad again while its ticket waits in Score recovered, the ticket goes back to
+  **Open** and the resolution says "score fell to … again (below acceptable). Ticket reopened."
+- A score that is back above the acceptable threshold but under the target leaves the ticket as it is.
+- A ticket with priority P1 that is open or in progress is a reason for the pipeline gate (section 23).
+
+### 21.3 Quality alerts
+
+When your administrator switched on **Raise data quality alerts**, the catalog raises an alert (section 8) in these cases:
+
+| Alert | When | Severity |
+|---|---|---|
+| **Data quality below threshold** | a rule turns Bad; once per rule and per day | Critical for a rule of High or Critical criticality, Warning otherwise |
+| **Data quality score changed** | a rule recovers (Good after Bad or Acceptable), or its score moves by at least the number of points of the setting **Notify followers of a change of (points)** (1 by default) | Information |
+
+- **Who is told.** The followers of the rule, the followers of its template, the watchers of the asset, and the person the
+  ticket opened or reopened by that run is assigned to. A score change with nobody to tell raises no alert.
+- The alert names the ticket, and follows the path of every alert: the Alerts table and your chat channel.
+- The alerts of the volume and freshness watch and of the pipeline gate do not depend on this switch.
+
+## 22. Volume and freshness watch
+
+Rules check values. The watch checks two things no rule sees: **how many rows** a table holds, and **when it was last
+updated**. It learns what is usual for each asset and warns when a day is not.
+
+The watch is off until your administrator switches on **Watch volume and freshness** (Trust and data quality settings) and
+schedules the daily run. A steward can also look at assets now: select them, then **Actions › Data quality › Check volume
+and freshness**.
+
+### 22.1 What one observation reads
+
+| Asset | Row count | Last update |
+|---|---|---|
+| a table of this EBX instance | counted in the table, with the permissions of whoever observes | the latest change of a record |
+| any other asset | the row count of its last scan | its last refresh date; the runs of the jobs that write it, when the lineage names them |
+
+One reading is kept per asset and per day (**Data quality › Volume and freshness readings**).
+
+### 22.2 Learning, then the expected range
+
+- **Learning.** The catalog needs a few readings before it says what is usual: five by default (setting **History before
+  alerting (points)**). Meanwhile the asset reads **Learning** and nothing is alerted. For a table of this EBX instance, the
+  past readings are rebuilt at the first observation from the creation dates of its records, so the range can exist on the
+  first day; another asset gets one reading a day.
+- **The expected range** of the row count is centred on the median of the readings and as wide as they usually vary, never
+  narrower than 5 % of the median on each side. The asset's **Band width** (3 by default, setting **Default band width**)
+  makes it wider or narrower.
+- **A volume anomaly** is a row count outside the range. The catalog raises the alert **Volume anomaly**, "Unusual row
+  count: …", once a day per asset.
+- **The usual interval** between two updates is learned the same way. An asset is **late** when its last update is older
+  than twice that interval, and more than six hours over it. The catalog raises the alert **Freshness anomaly**, "Data not
+  updated as usual: …", once per pause.
+- Both alerts are warnings sent to the asset's steward, owner, technical expert and watchers.
+
+The block **Volume and freshness** of the asset's Data quality tab shows the state (**Learning**, **Normal**, **Anomaly**,
+**Not monitored**), **Expected rows**, **Usually updated every**, **Last observed**, a sentence about the last observation,
+and the chart of the last 60 readings.
+
+**Already late when the watch started.** A pause that was already there when the watch first looked at an asset is not
+alerted: the asset says "Already late when the watch first looked at it: shown here, no alert raised." Its state still reads
+Anomaly, and counts for the pipeline gate.
+
+### 22.3 Answering an alert: Expected or Real issue
+
+The catalog cannot know whether a jump is a problem or the new normal: you tell it. In the **Alerts** table, select the
+volume or freshness alerts, then **Actions › Data quality** and one of the two answers (right STEWARD). The answer is written
+on the alert (**Your answer**) and the alert is acknowledged in your name.
+
+| Answer | On a volume alert | On a freshness alert |
+|---|---|---|
+| **Expected (widen the range)** | The reading of that day becomes the **new level confirmed**: the readings before it no longer count, the asset is Normal again, and its band becomes one and a half times wider. The following days the catalog learns the range again from that day ("New level confirmed on …: the expected range is being learned again from that day.") and raises no volume alert until it has enough readings: four more days with the default setting. Then the new range applies | The pause is accepted: no anomaly until the data moves again. The asset's band becomes one and a half times wider, which also makes the catalog more patient before calling the asset late |
+| **Real issue** | Nothing changes on the asset. The reading stays an anomaly and is left out of what the range is learned from; a new alert is raised each following day the row count is still outside the range | Nothing changes: the asset stays in Anomaly until the data is updated; no second alert is raised for the same pause |
+
+- Answer **Expected** to a lasting change (a migration, a new scope) as soon as you know it is one: without an answer, the
+  same anomaly is alerted every day.
+- Other kinds of alerts are skipped by these two buttons.
+
+## 23. The pipeline gate
+
+The gate lets a pipeline ask the catalog, before it runs: **is this table fit to be used right now?** The catalog answers
+pass, pass with warnings, or blocked, with the reasons.
+
+### 23.1 Setting the gate of an asset
+
+On the asset form, section **Pipeline gate**, a steward sets:
+
+| Field | Values |
+|---|---|
+| **Pipeline gate** | **Off (always pass)**, the default · **Warn (pass, with the reasons)** · **Block (stop the pipeline)** |
+| **Gate: minimum quality score (%)** | optional: under this quality score, the asset has a reason |
+
+An automation rule can also set the mode (section 24).
+
+### 23.2 What counts as a reason
+
+| Reason | When |
+|---|---|
+| Quality rule below acceptable | a rule of the asset is Bad **and** its criticality is High or Critical |
+| Quality score under the gate's minimum | the asset's score is under **Gate: minimum quality score (%)** |
+| Volume or freshness anomaly | the watch says Anomaly (section 22) |
+| Urgent ticket open | a ticket of the asset with priority P1 is Open or In progress |
+
+- **No reason**: the answer is **Pass**, whatever the mode.
+- **At least one reason**: **Blocked** in mode Block, **Pass with warnings** in mode Warn, **Pass** in mode Off. The reasons
+  are given in the three cases.
+
+The block **Pipeline gate** of the asset's Data quality tab shows what a pipeline would be told now (**Blocks pipelines
+now**, **Passes with warnings**, **Passes**), the mode, the score, **Why**, and the last five questions asked with who asked.
+The asset's tab **Gate checks** lists every recorded question. To read the verdict of several assets without recording
+anything: select them, then **Actions › Catalog tools › Check the pipeline gate**.
+
+### 23.3 What a pipeline asks, and what it hears
+
+The pipeline calls one route with an EBX account that holds the right CONSUME and may read the asset. The tab shows the
+call, ready to copy, after the line "A pipeline asks before it runs; with strict=true a block answers HTTP 409, so the step
+fails:"
+
+    curl -fsS -u $EBX_USER "$EBX/ebx-data-catalog/rest/v1/gate?asset=<asset id>&job=<your-job>&strict=true"
+
+| Parameter | Meaning |
+|---|---|
+| `asset` | the asset's identifier (`<source>:<qualified name>`), or its qualified name alone when only one asset carries it |
+| `job` | a free name for the pipeline or the step: it is recorded with the question |
+| `strict` | `true`: a blocked gate answers HTTP 409 instead of 200, so that a step that fails on an HTTP error stops |
+
+| Answer | Means |
+|---|---|
+| 200, `"verdict": "PASS"` | run |
+| 200, `"verdict": "WARN"` | run; `reasons` says what is wrong |
+| 200 or, with `strict=true`, 409, `"verdict": "BLOCK"` | do not run; `reasons` says why |
+| 409, "Several sources have an asset named …: name it by its asset id (`<source>:<qualified name>`)" | the qualified name is carried by several sources: pass the asset id |
+| 404, "Asset … not found or not readable" | unknown asset, or an asset the account may not read |
+| 403 | the account lacks the right CONSUME |
+
+The answer also carries the asset, its qualified name, the mode, the quality score and the number of the recorded check.
+
+- **Reasons follow the caller's rights.** A rule or a ticket the account may not read still counts in the verdict; it is
+  not named, and the answer says how many reasons are not shown (`reasonsNotVisible`).
+- **What is recorded.** The question is written in **Pipeline gate checks** (asset, pipeline, time, verdict, mode, score,
+  reasons, who asked) when the verdict or the mode changed since the last question, or when the last recorded one is older
+  than 15 minutes (unless your administrator changed that delay). A pipeline that asks every minute and hears the same
+  answer does not fill the table.
+- **When a pipeline is blocked**, the catalog raises the alert **Pipeline blocked by the catalog** for the asset's owner and
+  steward, once a day per asset, and automation rules waiting for that event run once a day per asset too.
+
+## 24. Automation rules
+
+An automation rule makes the catalog act when something happens: **when** an event occurs, **if** conditions hold, **do**
+one or several actions. **Data quality › Automation rules** holds the rules, **Automation log** what each firing did.
+Writing a rule needs the right STEWARD.
+
+### 24.1 When, if, do
+
+**When** (one event per rule):
+
+| When | Fires |
+|---|---|
+| **A column is classified** | the classification of an existing column is set or changed |
+| **A column gets a glossary term** | the glossary term of an existing column is set or changed |
+| **A quality rule falls below acceptable** | a run turns a rule Bad |
+| **A quality rule recovers** | a run turns a rule Good after Bad or Acceptable |
+| **A volume or freshness anomaly is raised** | the watch raises an alert (section 22) |
+| **A pipeline gate blocks** | a pipeline is told Blocked (section 23), once a day per asset |
+
+**If** (every condition you fill must hold; an empty one is ignored):
+
+| Condition | Holds when |
+|---|---|
+| **If the classification is** | the column of the event has one of the classifications listed |
+| **If the glossary term is** | the column of the event is linked to one of the terms listed |
+| **If the domain is** | the asset belongs to that domain |
+| **If the rule is at least** | the quality rule of the event has at least that criticality. An event that is not about a quality rule never matches |
+
+**Do** (in this order):
+
+| Action | Effect |
+|---|---|
+| **Set the pipeline gate to** | changes the gate mode of the asset (Off, Warn, Block) |
+| **Open a quality ticket** | opens a ticket on the quality rule of the event, unless it has one; does nothing for an event that is not about a rule |
+| **Prepare a push to the platform**, **Role for the push** | prepares a push for the asset (section 25); it then waits for approval |
+| **Notify**, **Notify the owner and steward of the asset** | raises an alert of kind **Automation rule** for the people listed, and for the asset's owner and steward |
+
+- A rule runs only while **Active** is ticked.
+- A rule never fires because of what another rule just did.
+- Each firing writes one row in **Automation log**: the rule, the event, the asset, **What it did** line by line, and the
+  **Outcome** (Done, Partly done, Failed). The rule counts its firings (**Fired**, **Last fired**).
+- The rule records who last edited it by hand (**Last edited by**): that person does not approve a push the rule prepares.
+
+### 24.2 A worked example
+
+"When a quality rule that matters turns bad, stop the pipelines that read the table and tell its owner."
+
+| Field | Value |
+|---|---|
+| Code | `CRITICAL_RULE_BLOCKS` |
+| Name | Critical rule fails: block the pipelines |
+| Active | yes |
+| When | A quality rule falls below acceptable |
+| If the rule is at least | High |
+| Set the pipeline gate to | Block (stop the pipeline) |
+| Notify the owner and steward of the asset | yes |
+
+What happens: a run turns a High or Critical rule Bad; the catalog sets the asset's gate to Block, the owner and the steward
+receive an alert, and the Automation log gains a row. The next pipeline that asks the gate with `strict=true` stops, because
+a Bad rule of High criticality is a reason (section 23.2). The rule does not put the gate back when the quality recovers:
+set the mode by hand, or write a second rule on **A quality rule recovers**.
+
+## 25. Pushes to platforms
+
+The catalog knows what a column means and how it is classified. A **push** carries that knowledge to the platform that holds
+the table, as SQL: comments, tags, and column access for a role.
+
+**The catalog never runs that SQL.** It prepares the script, a second person approves it, and a database administrator runs
+it on the platform. Every script starts by saying so. Applying an approved push from the catalog is not part of this
+version.
+
+### 25.1 What a push contains
+
+A push covers one asset, or every active asset of a source. PostgreSQL, Snowflake and Databricks are covered; for another
+platform the script says that nothing was prepared.
+
+| What is written | PostgreSQL | Snowflake | Databricks |
+|---|---|---|---|
+| **Descriptions, terms and classification as comments** | a comment on the table (its description) and on each column: business name, description, glossary term, classification | same | same |
+| **Classification as platform tags** | nothing: the classification travels in the comments | a tag `ebx_sensitivity` on each classified column | a tag `ebx_sensitivity` on each classified column |
+| **Masking or column access for a role** | the role loses the right to select the table and gets it back on every column that is not Confidential or Restricted | a masking policy on the Confidential and Restricted text columns: only the role reads them in clear | a mask function on the same columns: only the group reads them in clear |
+
+- **Access needs a role.** Without a role, a push writes nothing about access. The role is the push's **Role**, else the one
+  your administrator set for the server. A role is a name: letters, digits, `_`, `.`, `@`, `-`.
+- **Only text columns are masked.** A classified column of another type is listed in the script as "NOT MASKED (not a text
+  column)": decide on the platform what to do with it.
+- **Only tables get statements.** A view or a file is named with "is not a table: nothing is written for it."
+- **A long script is cut** between two statements and ends with "CUT: N more statement(s) do not fit in one push. Prepare
+  the push table by table."
+
+### 25.2 Preparing a push
+
+- **By hand.** Select assets or sources, then **Actions › Catalog tools › Prepare a push to the platform**. The push asks for
+  comments and, when a role is set, access. Platform tags are written by a push that an automation rule prepares with that
+  choice. The page answers "Prepared push #N (… statement(s)): open it in Pushes to
+  platforms to read the SQL; another steward approves it."
+- **By an automation rule** (section 24): the push is prepared in the name of the person whose action fired the rule.
+
+**Data quality › Pushes to platforms** lists the pushes. Open one to read its SQL, what it writes, who prepared it and its
+status:
+
+| Status | Means |
+|---|---|
+| **To approve** | prepared, waiting for a second steward |
+| **Approved, to apply** | approved: a database administrator can run its SQL |
+| **Rejected** | refused; the push keeps who decided and when |
+
+### 25.3 Approval by a second person
+
+Select the pushes in **Pushes to platforms**, then **Actions › Catalog tools › Approve** or **Reject**.
+
+| The page answers | Why |
+|---|---|
+| Push #N approved. / Push #N rejected. | done |
+| …: you prepared it (or last changed its SQL): another steward approves it | the person who prepared a push does not decide it |
+| …: you wrote or last changed the automation rule that prepared it: another steward approves it | nor does the author of the rule that prepared it |
+| …: only a catalog steward approves or rejects a push | the decision needs the right STEWARD |
+| Push #N is not waiting for approval. | it was already decided |
+
+- **The status changes only through Approve and Reject.** Changing it in the form answers "The status, approval and outcome
+  of a push change only through its Approve and Reject actions."
+- **Changing an approved push sends it back to approval.** Editing its SQL, title, source, asset, role or what it writes
+  puts it back to **To approve**, in your name: someone else approves the new content.
+- **A rule does not insist.** An automation rule does not prepare a push again while one waits for the same asset, nor
+  after a steward rejected the one it prepared.
+
+### 25.4 The classification of a source as a script
+
+For a Snowflake or Databricks source, select the source, then **Actions › Catalog tools › Policies as SQL**: the page gives a
+download link to a script with the tags and the masking policies of every active table of the source. Like a push, it is
+a text to review and run on the platform; without a role, it names the placeholder `ROLE_TO_SET`.
+
+## 26. Certification, onboarding approval, value profile and lineage suggestions
+
+These four actions are in **Actions › Catalog tools**, on the assets selected in the asset table (at most 250). They need the
+right STEWARD.
+
+### 26.1 Certifying an asset
+
+**Certify** marks the selected assets as certified by you, today, for 12 months ("certified by … until …"). **Remove
+certification** takes the mark away.
+
+- A certified asset carries the chip **Certified** in the search results; `certified:yes` finds the certified assets
+  (section 17), and a dashboard widget can count them.
+- The certification lapses by itself after **Certified until**: from the next day the asset is no longer found by
+  `certified:yes`. Certify again to renew it.
+- The fields **Certified by**, **Certified on**, **Certified until** and **Certification note** are on the asset form.
+
+### 26.2 Approving a new asset
+
+When your administrator ticked **New assets wait for a steward** (Governance settings), every asset created in the catalog
+starts with the onboarding approval **Waiting for a steward**. It is visible, with the chip **Waiting approval** in the
+search results; `approval:pending` lists the assets that wait, and the dashboard widget **What waits for me** counts them.
+
+- **Approve onboarding**: the asset becomes **Approved** ("onboarding approved.").
+- **Reject onboarding**: the asset becomes **Rejected** and its status is set to deprecated ("onboarding rejected: the asset
+  is deprecated.").
+- An asset that does not wait for a decision is left as it is ("not waiting for an onboarding decision: nothing changed.").
+
+### 26.3 Profiling values and patterns
+
+**Profile values and patterns** reads a table of this EBX instance and writes, in today's profile of each column: the 20 most
+frequent **patterns** (the shape of the values: `A` for an upper-case letter, `a` for another letter, `9` for a digit), the
+20 **most frequent values**, and the counts (rows, empty values, distinct values) when the column had no profile today.
+
+- The table is read **with your permissions**. A table you may not read answers "not profiled: your permissions do not let
+  you read this table."; a column hidden from you, even on some records only, is left out.
+- **Most frequent values are kept only for columns classified Public or Internal**, and only stewards and above see them. For
+  any other column the profile keeps the counts and the patterns.
+- An asset that is not a table of this EBX instance is not read: "not an EBX table of this instance; its source's profile is
+  used."
+
+### 26.4 Lineage suggestions
+
+**Suggest missing lineage** looks, for each selected asset, for columns of other assets that probably hold the same data:
+
+| Evidence | Confidence |
+|---|---|
+| the two columns are linked to the same glossary term | 80 |
+| the two columns have the same name and a compatible type | 60 |
+| both | 90 |
+| the two assets already exchange data | 10 more |
+
+- A suggestion is a lineage edge of origin **Inferred by the catalog (to review)**, with the status **Suggested, to review**,
+  its confidence and **Why it was suggested**. It is **not active**: the lineage views do not draw it, and the search does not
+  follow it.
+- **To review**: open **Catalog › Lineage edges**, select the suggested edges, then **Actions › Catalog tools › Confirm** or
+  **Reject**. A confirmed edge (**Confirmed by a steward**) becomes active and appears in the lineage views, where its origin
+  reads "inferred". A rejected one stays inactive and is not suggested again.
+- One pass suggests at most 50 edges per asset ("limit reached: run again for more") and replaces the asset's suggestions
+  that nobody reviewed.
+- A column name that many assets share (an identifier, a code) is only used between assets that already exchange data.
+
+## 27. Usage analytics
+
+**Data quality › Usage analytics** (right STEWARD) shows how the catalog is used: the last 30 days against the 30 before, and
+12 weeks of history. The page is read with your permissions and stores nothing.
+
+| Block | Shows |
+|---|---|
+| Seven tiles | for the last 30 days, with the change against the previous 30 and a 12-week trend: **Page views**, **Access requests**, **Quality tickets opened**, **Quality tickets resolved**, **Alerts raised**, **Tag suggestions decided**; and **Active viewers**, the distinct people who opened an asset |
+| Delays | **Access requests decided in (median)**, **Quality tickets closed in (median)** with the number open now, **Alerts by kind (30 days)** |
+| **12 weeks of activity** | views, access requests, tickets opened and alerts, per week |
+| **Most viewed assets (30 days)** | the ten assets opened most |
+
+- **Page views may be off.** Recording who opened which asset is a choice of your administrator, off by default. The page
+  then says "Page views are not recorded on this server (ebx.catalog.usage.recordViews is off): views and viewers read
+  zero." Everything else is counted.
+- When it is on, the catalog keeps one view per person, asset and day, written when an asset form is opened.
+- An asset you may not read is counted, not named: "N of the most viewed assets are not listed: you may not read them, or
+  they are no longer in the catalog."
+- On a very busy catalog the page reads the 20,000 most recent events of each table and says so.

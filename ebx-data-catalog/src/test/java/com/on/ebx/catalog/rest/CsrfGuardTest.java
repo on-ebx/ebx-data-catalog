@@ -1,7 +1,7 @@
 package com.on.ebx.catalog.rest;
 
 /**
- * Audit D-12: the decision of {@link CsrfGuard}, with the requests the module really receives — its own screens,
+ * The decision of {@link CsrfGuard}, with the requests the module really receives — its own screens,
  * the approval page, ebx-connectors, ebx-mdm-factory, an MCP client — and the forged ones. Pure: no container.
  */
 public final class CsrfGuardTest
@@ -46,7 +46,7 @@ public final class CsrfGuardTest
 		// ------------------------------------------------------------------ programs
 		check("ebx-connectors, dbt, curl: Authorization and no origin", refusal("POST", "v1/openlineage", "Basic YTpi", null, null, null, null, "localhost:8080") == null);
 		check("an MCP client ends its session with DELETE and Authorization", refusal("DELETE", "mcp", "Basic YTpi", null, null, null, null, "localhost:8080") == null);
-		// audit D2-15: a cookie alone is not proof that the request was not forged; programs say so with X-Requested-With or Authorization
+		// a cookie alone is not proof that the request was not forged; programs say so with X-Requested-With or Authorization
 		check("a program sending X-Requested-With: ebx-catalog-client is accepted with the cookie alone",
 			refusal("POST", "/v1/openlineage", null, "ebx-catalog-client", null, null, null, "localhost:8080") == null);
 		check("cookie only, no header at all: refused once the tolerance is over",
@@ -60,7 +60,7 @@ public final class CsrfGuardTest
 		check("X-Requested-With and Authorization are not legacy uses",
 			!CsrfGuard.legacyUse("POST", "v1/openlineage", null, "x", null, null, null) && !CsrfGuard.legacyUse("POST", "v1/openlineage", "Basic YTpi", null, null, null, null));
 		final long now = java.time.LocalDate.parse("2026-11-15").atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
-		// audit D3-12: closed by default, whatever the date; open only when the property names a date that is not past
+		// closed by default, whatever the date; open only when the property names a date that is not past
 		check("no property: closed on a fresh installation", !CsrfGuard.legacyAllowed(null, now));
 		check("blank property: closed", !CsrfGuard.legacyAllowed("  ", now));
 		check("an explicit date opens it", CsrfGuard.legacyAllowed("2026-12-31", now));

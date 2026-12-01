@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const source=fs.readFileSync(process.argv[2],'utf8');
-const script=source.match(/w\.addJS\("(.*)"\);/)[1].replaceAll('"+element+"','catalogPreview87').replaceAll('"+id+"','k87').replaceAll('"+query+"','SRC%3ASALES.ORDERS').replaceAll('"+com.on.ebx.catalog.core.ContextPaths.connectors()+"','/ebx-connectors/').replaceAll('"+messages+"',JSON.stringify(require('./bundle.cjs').dictionary('en','preview.js.')));
+const script=source.match(/w\.addJS\("(.*)"\);/)[1].replaceAll('"+previewBase+query+"','/ebx-connectors/rest/v1/catalog/preview?asset="+query+"').replaceAll('"+element+"','catalogPreview87').replaceAll('"+id+"','k87').replaceAll('"+query+"','SRC%3ASALES.ORDERS').replaceAll('"+com.on.ebx.catalog.core.ContextPaths.connectors()+"','/ebx-connectors/').replaceAll('"+messages+"',JSON.stringify(require('./bundle.cjs').dictionary('en','preview.js.')));
 class Element {
  constructor(){this.children=[];this.style={};this.value='';}
  appendChild(child){this.children.push(child);return child;}

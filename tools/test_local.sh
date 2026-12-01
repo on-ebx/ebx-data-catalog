@@ -81,5 +81,6 @@ connectors_xsd="${EBX_CONNECTORS_XSD:-$repo_dir/../ebx-connectors/ebx-connectors
   "NaturalKeysTest=$src_java" "SchemaTriggerBindingTest=$schema" "AccessRequestsTest=$schema" "CatalogTableRightsTest=$schema" \
   "ConnectorsContractTest=$src_java" "ConnectorsContractTest=$connectors_xsd" \
   "PinnedJarsTest=$tools_dir/embedded-jars.sha256" "JsonReadBoundsTest=$src_java" \
-  "FieldAccessTest=$src_java" "RawValuesFormTest=$ui_src/CatalogForm.java" "TrustScoreStoreTest=$src_java" "AlertRenderReadersTest=$src_java" "AlertDispatchTextTest=$src_java" "LogCategoryTest=$src_java"
+  "FieldAccessTest=$src_java" "RawValuesFormTest=$ui_src/CatalogForm.java" "TrustScoreStoreTest=$src_java" "AlertRenderReadersTest=$src_java" "AlertDispatchTextTest=$src_java" "LogCategoryTest=$src_java" \
+  "PerspectiveDefinitionTest=$repo_dir/tools/perspective/DataMarketplace.json" "PerspectiveDefinitionTest=$repo_dir/ebx-data-catalog/src/main/resources/com/on/ebx/catalog/ebx/perspective/DataMarketplace.json"
 printf 'PASS: Catalog schema generation, compilation and local regression tests (not live EBX migration).\n'

@@ -52,7 +52,6 @@ public final class CatalogPaths
 	public static final Path LINEAGE_EDGE = Path.parse("/root/LineageEdge");
 	public static final Path PROFILE_SNAPSHOT = Path.parse("/root/ProfileSnapshot");
 	public static final Path TAG_SUGGESTION = Path.parse("/root/TagSuggestion");
-	public static final Path TERM_SUGGESTION = Path.parse("/root/TermSuggestion");
 	public static final Path DATA_PRODUCT = Path.parse("/root/DataProduct");
 	public static final Path ACCESS_REQUEST = Path.parse("/root/AccessRequest");
 	public static final Path ALERT = Path.parse("/root/Alert");
@@ -62,6 +61,26 @@ public final class CatalogPaths
 	public static final Path GOVERNANCE_SETTINGS = Path.parse("/root/GovernanceSettings");
 	public static final Path PROCESS_WORKFLOW = Path.parse("/root/ProcessWorkflow");
 	public static final Path FAVORITE = Path.parse("/root/Favorite");
+	public static final Path TRUST_SETTINGS = Path.parse("/root/TrustSettings");
+	public static final Path ASSET_VIEW      = Path.parse("/root/AssetView");
+	public static final Path ASSET_AUDIT_LOG = Path.parse("/root/AssetAuditLog");
+	public static final Path DQ_RULE_RUN = Path.parse("/root/DQRuleRun");
+	/** Data quality (2026-11-25): dimensions, rule templates and rule occurrences. */
+	public static final Path DQ_DIMENSION = Path.parse("/root/DQDimension");
+	public static final Path DQ_RULE_TEMPLATE = Path.parse("/root/DQRuleTemplate");
+	public static final Path DQ_RULE_OCCURRENCE = Path.parse("/root/DQRuleOccurrence");
+	public static final Path DQ_SCORE_SNAPSHOT = Path.parse("/root/DQScoreSnapshot");
+	public static final Path DQ_ISSUE = Path.parse("/root/DQIssue");
+	public static final Path DQ_SCORECARD = Path.parse("/root/DQScorecard");
+	public static final Path ASSET_VOLUME_SNAPSHOT = Path.parse("/root/AssetVolumeSnapshot");
+	// active metadata (2026-11-27)
+	public static final Path PIPELINE_GATE_CHECK = Path.parse("/root/PipelineGateCheck");
+	public static final Path METADATA_PUSH = Path.parse("/root/MetadataPush");
+	public static final Path AUTOMATION_RULE = Path.parse("/root/AutomationRule");
+	public static final Path AUTOMATION_RUN = Path.parse("/root/AutomationRun");
+	public static final Path TERM_SUGGESTION = Path.parse("/root/TermSuggestion");
+	public static final Path SAVED_SEARCH = Path.parse("/root/SavedSearch");
+	public static final Path DASHBOARD_WIDGET = Path.parse("/root/DashboardWidget");
 
 	/** Per-user shortcuts to a source or an asset (see {@code Favorites}). */
 	public static final class Favorite
@@ -100,6 +119,30 @@ public final class CatalogPaths
 		public static final Path COMMENT = Path.parse("./comment");
 	}
 
+	public static final class TrustSettings
+	{
+		public static final Path DQ_AUTO_TICKETS = Path.parse("./dqAutoTickets");
+		public static final Path DQ_ALERTS = Path.parse("./dqAlerts");
+		public static final Path DQ_TICKET_DUE_DAYS = Path.parse("./dqTicketDueDays");
+		public static final Path DQ_NOTIFY_CHANGE = Path.parse("./dqNotifyChange");
+		public static final Path DQ_EXCEPTION_FOLDER = Path.parse("./dqExceptionFolder");
+		public static final Path OBS_ENABLED = Path.parse("./obsEnabled");
+		public static final Path OBS_MIN_HISTORY = Path.parse("./obsMinHistory");
+		public static final Path OBS_SENSITIVITY = Path.parse("./obsSensitivity");
+		public static final String DEFAULT_CODE = "DEFAULT";
+		public static final Path CODE = Path.parse("./code");
+		public static final Path DOCUMENTATION_WEIGHT = Path.parse("./documentationWeight");
+		public static final Path FRESHNESS_WEIGHT = Path.parse("./freshnessWeight");
+		public static final Path QUALITY_WEIGHT = Path.parse("./qualityWeight");
+		public static final Path GOVERNANCE_WEIGHT = Path.parse("./governanceWeight");
+		public static final Path PROFILE_RECENCY_DAYS = Path.parse("./profileRecencyDays");
+		public static final Path FRESHNESS_SLA_DAYS = Path.parse("./freshnessSlaDays");
+		public static final Path NULL_RATE_DELTA_THRESHOLD = Path.parse("./nullRateDeltaThreshold");
+		public static final Path ROW_DROP_RATIO_THRESHOLD = Path.parse("./rowDropRatioThreshold");
+		public static final Path HIGH_TRUST_THRESHOLD = Path.parse("./highTrustThreshold");
+		public static final Path MODERATE_TRUST_THRESHOLD = Path.parse("./moderateTrustThreshold");
+	}
+
 	/** Lot 25: publishing a data product as a whole. */
 	public static final Path OUTPUT_PORT = Path.parse("/root/OutputPort");
 	public static final Path PRODUCT_FIELD = Path.parse("/root/ProductField");
@@ -119,6 +162,8 @@ public final class CatalogPaths
 
 	public static final class GovernanceSettings
 	{
+		public static final Path ASSET_APPROVAL = Path.parse("./assetApproval");
+
 		/** The one record the workflows read. */
 		public static final String DEFAULT_CODE = "DEFAULT";
 		public static final Path CODE = Path.parse("./code");
@@ -158,6 +203,16 @@ public final class CatalogPaths
 
 	public static final class GlossaryTerm
 	{
+		public static final Path TERM_TYPE = Path.parse("./termType");
+		public static final Path CRITICAL_DATA_ELEMENT = Path.parse("./criticalDataElement");
+		public static final Path FORMULA = Path.parse("./formula");
+		public static final Path UNIT = Path.parse("./unit");
+
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
 		public static final Path CODE = Path.parse("./code");
 		public static final Path LABEL = Path.parse("./label");
 		public static final Path DEFINITION = Path.parse("./definition");
@@ -190,6 +245,8 @@ public final class CatalogPaths
 	{
 		/** Primary key (audit D-07): kind|subject|occurrence, built by {@link CatalogKeys#alertKey}. */
 		public static final Path ALERT_KEY = Path.parse("./alertKey");
+		public static final Path FEEDBACK = Path.parse("./feedback");
+		public static final Path DQ_ISSUE = Path.parse("./dqIssue");
 		public static final Path KIND = Path.parse("./kind");
 		public static final Path SEVERITY = Path.parse("./severity");
 		public static final Path ASSET = Path.parse("./asset");
@@ -212,6 +269,13 @@ public final class CatalogPaths
 
 	public static final class Domain
 	{
+		public static final Path PARENT = Path.parse("./parent");
+
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
 		public static final Path CODE = Path.parse("./code");
 		public static final Path LABEL = Path.parse("./label");
 		public static final Path DESCRIPTION = Path.parse("./description");
@@ -258,6 +322,30 @@ public final class CatalogPaths
 	/** Primary key (audit D-07): {@link Asset#ASSET_KEY}. */
 	public static final class Asset
 	{
+		public static final Path CERTIFIED = Path.parse("./certified");
+		public static final Path CERTIFIED_BY = Path.parse("./certifiedBy");
+		public static final Path CERTIFIED_AT = Path.parse("./certifiedAt");
+		public static final Path CERTIFIED_UNTIL = Path.parse("./certifiedUntil");
+		public static final Path CERTIFICATION_NOTE = Path.parse("./certificationNote");
+		public static final Path APPROVAL_STATUS = Path.parse("./approvalStatus");
+		public static final Path APPROVAL_DECIDED_BY = Path.parse("./approvalDecidedBy");
+
+		public static final Path OBS_STATUS = Path.parse("./obsStatus");
+		public static final Path OBS_EXPECTED_MIN = Path.parse("./obsExpectedMin");
+		public static final Path OBS_EXPECTED_MAX = Path.parse("./obsExpectedMax");
+		public static final Path OBS_SENSITIVITY = Path.parse("./obsSensitivity");
+		public static final Path OBS_EXPECTED_REFRESH_HOURS = Path.parse("./obsExpectedRefreshHours");
+		public static final Path OBS_LAST_CHECK_AT = Path.parse("./obsLastCheckAt");
+		public static final Path OBS_MESSAGE = Path.parse("./obsMessage");
+		public static final Path GATE_MODE = Path.parse("./gateMode");
+		public static final Path GATE_MIN_SCORE = Path.parse("./gateMinScore");
+		public static final Path GATE_VERDICT = Path.parse("./gateVerdict");
+		public static final Path GATE_CHECKED_AT = Path.parse("./gateCheckedAt");
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
 		public static final Path SOURCE = Path.parse("./source");
 		/** 2026-11-03: IRI of the ontology class whose instances the asset holds. */
 		public static final Path CONCEPT = Path.parse("./concept");
@@ -288,6 +376,7 @@ public final class CatalogPaths
 		public static final Path COLUMNS_COMPLETE = Path.parse("./columnsComplete");
 		/** (2026-10-17) the time of the scan that wrote the asset's columns. */
 		public static final Path COLUMNS_SCANNED_AT = Path.parse("./columnsScannedAt");
+		public static final Path WATCHERS = Path.parse("./watchers");
 		public static final Path FIRST_SEEN = Path.parse("./firstSeen");
 		public static final Path LAST_SEEN = Path.parse("./lastSeen");
 	}
@@ -295,6 +384,11 @@ public final class CatalogPaths
 	/** Primary key (audit D-07): {@link Column#COLUMN_KEY}. */
 	public static final class Column
 	{
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
 		public static final Path ASSET = Path.parse("./asset");
 		public static final Path NAME = Path.parse("./name");
 		public static final Path COLUMN_KEY = Path.parse("./columnKey");
@@ -351,6 +445,10 @@ public final class CatalogPaths
 	/** Primary key (audit D-07): {@link LineageEdge#EDGE_KEY}. */
 	public static final class LineageEdge
 	{
+		public static final Path REVIEW_STATUS = Path.parse("./reviewStatus");
+		public static final Path INFERRED_FROM = Path.parse("./inferredFrom");
+		public static final Path CONFIDENCE = Path.parse("./confidence");
+		public static final Path ACTIVE = Path.parse("./active");
 		public static final Path EDGE_KEY = Path.parse("./edgeKey");
 		public static final Path FROM_ASSET = Path.parse("./fromAsset");
 		public static final Path FROM_COLUMN = Path.parse("./fromColumn");
@@ -361,8 +459,6 @@ public final class CatalogPaths
 		public static final Path TRANSFORMATION_TYPE = Path.parse("./transformationType");
 		public static final Path TRANSFORMATION = Path.parse("./transformation");
 		public static final Path ORIGIN = Path.parse("./origin");
-		public static final Path CONFIDENCE = Path.parse("./confidence");
-		public static final Path ACTIVE = Path.parse("./active");
 		public static final Path FIRST_SEEN = Path.parse("./firstSeen");
 		public static final Path LAST_SEEN = Path.parse("./lastSeen");
 	}
@@ -370,6 +466,9 @@ public final class CatalogPaths
 	/** Primary key (audit D-07): {@link ProfileSnapshot#COLUMN}, {@link ProfileSnapshot#PROFILE_DATE}. */
 	public static final class ProfileSnapshot
 	{
+		public static final Path TOP_VALUES = Path.parse("./topValues");
+		public static final Path PATTERNS = Path.parse("./patterns");
+
 		public static final Path COLUMN = Path.parse("./column");
 		public static final Path ASSET = Path.parse("./asset");
 		public static final Path COLUMN_KEY = Path.parse("./columnKey");
@@ -413,6 +512,11 @@ public final class CatalogPaths
 
 	public static final class DataProduct
 	{
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
 		public static final Path CODE = Path.parse("./code");
 		public static final Path NAME = Path.parse("./name");
 		public static final Path DESCRIPTION = Path.parse("./description");
@@ -468,6 +572,9 @@ public final class CatalogPaths
 		public static final Path REQUESTED_BY = Path.parse("./requestedBy");
 	}
 
+
+
+
 	/** Lot 23: the workflow publication a process runs, for a scope. */
 	public static final class ProcessWorkflow
 	{
@@ -480,6 +587,129 @@ public final class CatalogPaths
 		public static final Path SHIPPED = Path.parse("./shipped");
 		public static final Path CONTRACT_CHECK = Path.parse("./contractCheck");
 		public static final Path NOTES = Path.parse("./notes");
+	}
+	/** Page-view audit log — one row per (session, asset) (Lot 2026-09-19). */
+	public static final class AssetView
+	{
+		public static final Path ID          = Path.parse("./id");
+		public static final Path ASSET       = Path.parse("./asset");
+		public static final Path VIEWED_BY   = Path.parse("./viewedBy");
+		public static final Path VIEWED_AT   = Path.parse("./viewedAt");
+		public static final Path SESSION_REF = Path.parse("./sessionRef");
+	}
+
+	/** Field-change audit log for Asset records (Lot 2026-09-19). */
+	public static final class AssetAuditLog
+	{
+		public static final Path ID             = Path.parse("./id");
+		public static final Path ASSET          = Path.parse("./asset");
+		public static final Path CHANGED_BY     = Path.parse("./changedBy");
+		public static final Path CHANGED_AT     = Path.parse("./changedAt");
+		public static final Path FIELD_PATH     = Path.parse("./fieldPath");
+		public static final Path FIELD_LABEL    = Path.parse("./fieldLabel");
+		public static final Path PREVIOUS_VALUE = Path.parse("./previousValue");
+		public static final Path NEW_VALUE      = Path.parse("./newValue");
+		public static final Path CHANGE_TYPE    = Path.parse("./changeType");
+		/** Change type values. */
+		public static final String TYPE_UPDATE = "UPDATE";
+		public static final String TYPE_CREATE = "CREATE";
+		public static final String TYPE_DELETE = "DELETE";
+	}
+
+
+	public static final class DQRuleRun
+	{
+		public static final Path EXCEPTION_FILE = Path.parse("./exceptionFile");
+		public static final Path ID = Path.parse("./id");
+		public static final Path RULE_LABEL = Path.parse("./ruleLabel");
+		public static final Path RULE_TYPE = Path.parse("./ruleType");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path COLUMN = Path.parse("./column");
+		public static final Path EXECUTED_AT = Path.parse("./executedAt");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path RECORDS_EVALUATED = Path.parse("./recordsEvaluated");
+		public static final Path RECORDS_FAILED = Path.parse("./recordsFailed");
+		public static final Path PASS_RATE = Path.parse("./passRate");
+		public static final Path FAILURE_SAMPLES = Path.parse("./failureSamples");
+		public static final Path EXECUTION_MESSAGE = Path.parse("./executionMessage");
+		public static final Path TRIGGERED_ALERT = Path.parse("./triggeredAlert");
+		public static final Path OCCURRENCE = Path.parse("./occurrence");
+		public static final Path DIMENSION = Path.parse("./dimension");
+		public static final Path METHOD = Path.parse("./method");
+		public static final Path SCORE = Path.parse("./score");
+		public static final Path SCORE_STATUS = Path.parse("./scoreStatus");
+		public static final Path FAILED_KEYS = Path.parse("./failedKeys");
+	}
+
+	/** Data quality: an axis of quality (completeness, validity...). */
+	public static final class DQDimension
+	{
+		public static final Path CODE = Path.parse("./code");
+		public static final Path LABEL = Path.parse("./label");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path POSITION = Path.parse("./position");
+	}
+
+	/** Data quality: a reusable business rule, applied to the columns of its glossary terms. */
+	public static final class DQRuleTemplate
+	{
+		public static final Path SECONDARY_TERM = Path.parse("./secondaryTerm");
+		public static final Path TAGS = Path.parse("./tags");
+		public static final Path FOLLOWERS = Path.parse("./followers");
+		public static final Path PARSED_FROM = Path.parse("./parsedFrom");
+		public static final Path CODE = Path.parse("./code");
+		public static final Path NAME = Path.parse("./name");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path DIMENSION = Path.parse("./dimension");
+		public static final Path RULE_TYPE = Path.parse("./ruleType");
+		public static final Path EXPRESSION = Path.parse("./expression");
+		public static final Path MIN_VALUE = Path.parse("./minValue");
+		public static final Path MAX_VALUE = Path.parse("./maxValue");
+		public static final Path GLOSSARY_TERMS = Path.parse("./glossaryTerms");
+		public static final Path AUTOMATION = Path.parse("./automation");
+		public static final Path POLICY = Path.parse("./policy");
+		public static final Path CRITICALITY = Path.parse("./criticality");
+		public static final Path TARGET = Path.parse("./target");
+		public static final Path ACCEPTABLE = Path.parse("./acceptable");
+		public static final Path FREQUENCY = Path.parse("./frequency");
+		public static final Path METHOD = Path.parse("./method");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path OWNER = Path.parse("./owner");
+	}
+
+	/** Data quality: a rule on one column with its latest score (a rule occurrence). */
+	public static final class DQRuleOccurrence
+	{
+		public static final Path FOLLOWERS = Path.parse("./followers");
+		public static final Path EXCEPTION_FILE = Path.parse("./exceptionFile");
+		public static final Path ID = Path.parse("./id");
+		public static final Path NAME = Path.parse("./name");
+		public static final Path COLUMN = Path.parse("./column");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path SECONDARY_COLUMN = Path.parse("./secondaryColumn");
+		public static final Path TEMPLATE = Path.parse("./template");
+		public static final Path DIMENSION = Path.parse("./dimension");
+		public static final Path RULE_TYPE = Path.parse("./ruleType");
+		public static final Path EXPRESSION = Path.parse("./expression");
+		public static final Path MIN_VALUE = Path.parse("./minValue");
+		public static final Path MAX_VALUE = Path.parse("./maxValue");
+		public static final Path CRITICALITY = Path.parse("./criticality");
+		public static final Path TARGET = Path.parse("./target");
+		public static final Path ACCEPTABLE = Path.parse("./acceptable");
+		public static final Path FREQUENCY = Path.parse("./frequency");
+		public static final Path METHOD = Path.parse("./method");
+		public static final Path ENABLED = Path.parse("./enabled");
+		public static final Path ORIGIN = Path.parse("./origin");
+		public static final Path EXTERNAL_PROVIDER = Path.parse("./externalProvider");
+		public static final Path TECHNICAL_REFERENCE = Path.parse("./technicalReference");
+		public static final Path SCORE = Path.parse("./score");
+		public static final Path PREVIOUS_SCORE = Path.parse("./previousScore");
+		public static final Path TOTAL_ROWS = Path.parse("./totalRows");
+		public static final Path FAILED_ROWS = Path.parse("./failedRows");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path LAST_RUN_AT = Path.parse("./lastRunAt");
+		public static final Path LAST_METHOD = Path.parse("./lastMethod");
+		public static final Path MESSAGE = Path.parse("./message");
 	}
 
 	/** Lot 25: a channel publishing a whole data product against a versioned contract. */
@@ -542,4 +772,201 @@ public final class CatalogPaths
 		public static final Path DESCRIPTION = Path.parse("./description");
 		public static final Path POSITION = Path.parse("./position");
 	}
+
+	/** Data quality round 2 (2026-11-26). */
+	public static final class DQScoreSnapshot
+	{
+		public static final Path SCOPE = Path.parse("./scope");
+		public static final Path SCOPE_KEY = Path.parse("./scopeKey");
+		public static final Path DAY = Path.parse("./day");
+		public static final Path SCORE = Path.parse("./score");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path RULE_COUNT = Path.parse("./ruleCount");
+		public static final Path DIMENSIONS = Path.parse("./dimensions");
+
+		private DQScoreSnapshot()
+		{
+		}
+	}
+
+	/** Data quality round 2 (2026-11-26). */
+	public static final class DQIssue
+	{
+		public static final Path ID = Path.parse("./id");
+		public static final Path TITLE = Path.parse("./title");
+		public static final Path OCCURRENCE = Path.parse("./occurrence");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path COLUMN = Path.parse("./column");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path PRIORITY = Path.parse("./priority");
+		public static final Path ASSIGNEE = Path.parse("./assignee");
+		public static final Path ORIGIN = Path.parse("./origin");
+		public static final Path OPENED_BY = Path.parse("./openedBy");
+		public static final Path OPENED_AT = Path.parse("./openedAt");
+		public static final Path DUE_DATE = Path.parse("./dueDate");
+		public static final Path SCORE_AT_OPEN = Path.parse("./scoreAtOpen");
+		public static final Path FAILED_AT_OPEN = Path.parse("./failedAtOpen");
+		public static final Path LATEST_SCORE = Path.parse("./latestScore");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path RESOLUTION = Path.parse("./resolution");
+		public static final Path RESOLVED_AT = Path.parse("./resolvedAt");
+
+		private DQIssue()
+		{
+		}
+	}
+
+	/** Data quality round 2 (2026-11-26). */
+	public static final class DQScorecard
+	{
+		public static final Path CODE = Path.parse("./code");
+		public static final Path NAME = Path.parse("./name");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path OWNER = Path.parse("./owner");
+		public static final Path ASSETS = Path.parse("./assets");
+		public static final Path GLOSSARY_TERMS = Path.parse("./glossaryTerms");
+		public static final Path RULES = Path.parse("./rules");
+		public static final Path DQ_SCORE = Path.parse("./dqScore");
+		public static final Path DQ_STATUS = Path.parse("./dqStatus");
+		public static final Path DQ_RULE_COUNT = Path.parse("./dqRuleCount");
+		public static final Path DQ_DIMENSIONS = Path.parse("./dqDimensions");
+		public static final Path DQ_UPDATED_AT = Path.parse("./dqUpdatedAt");
+
+		private DQScorecard()
+		{
+		}
+	}
+
+	/** Data quality round 2 (2026-11-26). */
+	public static final class AssetVolumeSnapshot
+	{
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path DAY = Path.parse("./day");
+		public static final Path ROW_COUNT = Path.parse("./rowCount");
+		public static final Path LAST_UPDATED_AT = Path.parse("./lastUpdatedAt");
+		public static final Path ORIGIN = Path.parse("./origin");
+		public static final Path ANOMALY = Path.parse("./anomaly");
+		public static final Path BASELINE = Path.parse("./baseline");
+
+		private AssetVolumeSnapshot()
+		{
+		}
+	}
+
+	public static final class PipelineGateCheck
+	{
+		private PipelineGateCheck()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path JOB = Path.parse("./job");
+		public static final Path CHECKED_AT = Path.parse("./checkedAt");
+		public static final Path VERDICT = Path.parse("./verdict");
+		public static final Path MODE = Path.parse("./mode");
+		public static final Path SCORE = Path.parse("./score");
+		public static final Path REASONS = Path.parse("./reasons");
+		public static final Path CALLER = Path.parse("./caller");
+	}
+
+	public static final class MetadataPush
+	{
+		private MetadataPush()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path TITLE = Path.parse("./title");
+		public static final Path SOURCE = Path.parse("./source");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path KINDS = Path.parse("./kinds");
+		public static final Path ROLE = Path.parse("./role");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path ORIGIN = Path.parse("./origin");
+		public static final Path AUTOMATION_RULE = Path.parse("./automationRule");
+		public static final Path STATEMENTS = Path.parse("./statements");
+		public static final Path SQL_TEXT = Path.parse("./sqlText");
+		public static final Path PREPARED_BY = Path.parse("./preparedBy");
+		public static final Path PREPARED_AT = Path.parse("./preparedAt");
+		public static final Path APPROVED_BY = Path.parse("./approvedBy");
+		public static final Path APPROVED_AT = Path.parse("./approvedAt");
+		public static final Path APPLIED_AT = Path.parse("./appliedAt");
+		public static final Path RESULT = Path.parse("./result");
+	}
+
+	public static final class AutomationRule
+	{
+		private AutomationRule()
+		{
+		}
+
+		public static final Path CODE = Path.parse("./code");
+		public static final Path NAME = Path.parse("./name");
+		public static final Path ACTIVE = Path.parse("./active");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path EVENT = Path.parse("./event");
+		public static final Path IF_SENSITIVITY = Path.parse("./ifSensitivity");
+		public static final Path IF_GLOSSARY_TERMS = Path.parse("./ifGlossaryTerms");
+		public static final Path IF_DOMAIN = Path.parse("./ifDomain");
+		public static final Path IF_MIN_CRITICALITY = Path.parse("./ifMinCriticality");
+		public static final Path NOTIFY = Path.parse("./notify");
+		public static final Path NOTIFY_OWNERS = Path.parse("./notifyOwners");
+		public static final Path OPEN_TICKET = Path.parse("./openTicket");
+		public static final Path SET_GATE = Path.parse("./setGate");
+		public static final Path PREPARE_PUSH = Path.parse("./preparePush");
+		public static final Path PUSH_ROLE = Path.parse("./pushRole");
+		public static final Path FIRE_COUNT = Path.parse("./fireCount");
+		public static final Path EDITED_BY = Path.parse("./editedBy");
+		public static final Path LAST_FIRED_AT = Path.parse("./lastFiredAt");
+		public static final Path OWNER = Path.parse("./owner");
+	}
+
+	public static final class AutomationRun
+	{
+		private AutomationRun()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path RULE = Path.parse("./rule");
+		public static final Path EVENT = Path.parse("./event");
+		public static final Path FIRED_AT = Path.parse("./firedAt");
+		public static final Path ASSET = Path.parse("./asset");
+		public static final Path COLUMN = Path.parse("./column");
+		public static final Path SUBJECT = Path.parse("./subject");
+		public static final Path ACTIONS = Path.parse("./actions");
+		public static final Path OUTCOME = Path.parse("./outcome");
+	}
+
+	public static final class SavedSearch
+	{
+		private SavedSearch()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path NAME = Path.parse("./name");
+		public static final Path QUERY = Path.parse("./query");
+		public static final Path OWNER = Path.parse("./owner");
+		public static final Path SHARED = Path.parse("./shared");
+		public static final Path CREATED_AT = Path.parse("./createdAt");
+	}
+
+	public static final class DashboardWidget
+	{
+		private DashboardWidget()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path OWNER = Path.parse("./owner");
+		public static final Path TITLE = Path.parse("./title");
+		public static final Path KIND = Path.parse("./kind");
+		public static final Path SEARCH = Path.parse("./search");
+		public static final Path BREAKDOWN_BY = Path.parse("./breakdownBy");
+		public static final Path POSITION = Path.parse("./position");
+		public static final Path WIDTH = Path.parse("./width");
+	}
+
 }

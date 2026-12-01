@@ -343,7 +343,7 @@ public final class ApprovalResource
 	static Response html(final int pStatus, final String pBody, final String pTheme)
 	{
 		final String page = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-			+ "<meta name=\"robots\" content=\"noindex\"><title>ON EBX Data catalog</title><style>"
+			+ "<meta name=\"robots\" content=\"noindex\"><title>EBX Data catalog</title><style>"
 			+ "body{margin:0;font:15px/1.5 -apple-system,'Segoe UI',Roboto,sans-serif;background:#f4f6f8;color:#1d2733}"
 			+ "main{max-width:620px;margin:40px auto;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.12);padding:28px 32px}"
 			+ "h1{font-size:20px;margin:0 0 6px}.brand{color:var(--ebx-main-ink,#0e6f8f);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}"
@@ -351,7 +351,7 @@ public final class ApprovalResource
 			+ "textarea{width:100%;box-sizing:border-box;min-height:80px;font:inherit;padding:8px;border:1px solid #c7d0d9;border-radius:6px}"
 			+ ".actions{display:flex;gap:10px;margin-top:14px}button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:10px 18px;cursor:pointer}"
 			+ ".ok{background:var(--ebx-button,#0e6f8f);color:var(--ebx-button-text,#fff)}.no{background:#e9edf1;color:#9b1c1c}.note{color:#5b6875;font-size:13px;margin-top:18px}"
-			+ "</style>" + (pTheme == null ? "" : pTheme) + "</head><body><main><div class=\"brand\">ON EBX Data catalog</div>" + pBody + "</main></body></html>";
+			+ "</style>" + (pTheme == null ? "" : pTheme) + "</head><body><main><div class=\"brand\">EBX Data catalog</div>" + pBody + "</main></body></html>";
 		return Response.status(pStatus).type(ApprovalResource.HTML).entity(page)
 			.header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").header("X-Frame-Options", "DENY")
 			.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'").build();

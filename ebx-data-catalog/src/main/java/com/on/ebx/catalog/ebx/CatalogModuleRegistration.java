@@ -38,12 +38,14 @@ public final class CatalogModuleRegistration extends ModuleRegistrationListener
 		super.handleRepositoryStartup(pContext);
 		// Every start-up line goes to the kernel log, like the rest of the module. The category the startup context hands a module
 		// (log.wbp.<module>.main) is set to FATAL by the standard ebx.properties: its lines, the warnings of a failed start-up pass
-		// included, were written nowhere (found 2026-11-19 on a standard instance and on a FastTrack one).
+		// included, were written nowhere.
 		final com.orchestranetworks.service.LoggingCategory log = com.orchestranetworks.service.LoggingCategory.getKernel();
-		// the anonymous approval page and the waiting step of the access requests act with this session (lot 17)
+		// the anonymous approval page and the waiting step of the access requests act with this session
 		Stewardship.install(pContext.createSystemUserSession("data-catalog-approvals"));
 		CatalogInstaller.install(pContext.getRepository(), pContext.createSystemUserSession("data-catalog"), pContext.getModuleName(),
 			log);
+		// the DataMarketplace perspective, from the definition packaged with the module, when no perspective of that key exists
+		PerspectiveInstaller.install(pContext.getRepository(), pContext.createSystemUserSession("data-catalog-perspective"), log);
 		// audit D-18: say once whether the installed ebx-connectors has every table and field the catalog uses
 		ConnectorsContract.check(pContext.getRepository(), log);
 		// audit D-18 (wave 11): say whether ebx-connectors offers a compatible contract (said again when that changes: it may start later)
