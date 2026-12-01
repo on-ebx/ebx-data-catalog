@@ -3,4 +3,4 @@
 # An acceptance holds for that exact jar version only. A line whose advisory no longer shows is reported STALE: remove it.
 # A package (tools/package.sh) is refused while an advisory is neither fixed nor accepted here.
 #
-# None at 1.4.1 (2026-11-12): OSV knows no advisory for jackson-core / jackson-databind / jackson-annotations / jackson-dataformat-yaml 2.18.12 or snakeyaml 2.3.
+# None at 1.4.1: OSV knows no advisory for jackson-core / jackson-databind / jackson-annotations / jackson-dataformat-yaml 2.18.12 or snakeyaml 2.3.

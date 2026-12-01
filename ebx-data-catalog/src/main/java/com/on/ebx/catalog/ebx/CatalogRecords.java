@@ -8,6 +8,7 @@ import com.onwbp.adaptation.Adaptation;
 import com.onwbp.adaptation.AdaptationTable;
 import com.onwbp.adaptation.PrimaryKey;
 import com.orchestranetworks.schema.Path;
+import com.orchestranetworks.schema.SchemaNode;
 
 /**
  * Lookups by primary key of the catalog tables with a natural key (audit D-07). Only the primary key is indexed on EBX
@@ -20,7 +21,12 @@ public final class CatalogRecords
 	{
 	}
 
-	/** The row of a single-field key, or null (blank key, unknown table, no row). */
+	/**
+	 * The row of a single-field key, or null (blank key, unknown table, no row, a text that is not a key of the table). The key is given
+	 * as a text. 2026-12-01 (seen on a running instance before the merge of #18): the tables added since have an automatic integer key
+	 * (rule occurrences, saved searches...) and {@link AdaptationTable#computePrimaryKey} refuses a text for such a field ("not of the
+	 * expected Java type: java.lang.Integer"), so no rule could be run. The text is now converted to the type of the key field first.
+	 */
 	public static Adaptation byKey(final Adaptation pDataset, final Path pTable, final String pKey)
 	{
 		if (pDataset == null || pKey == null || pKey.isEmpty())
@@ -28,7 +34,25 @@ public final class CatalogRecords
 			return null;
 		}
 		final AdaptationTable table = pDataset.getTable(pTable);
-		return table == null ? null : table.lookupAdaptationByPrimaryKey(table.computePrimaryKey(new Object[] { pKey }));
+		if (table == null)
+		{
+			return null;
+		}
+		Object value = pKey;
+		final SchemaNode[] key = table.getTableNode().getTablePrimaryKeyNodes();
+		final SchemaNode node = key == null || key.length != 1 ? null : key[0];
+		if (node != null && !String.class.equals(node.getOccurrencesJavaClass()))
+		{
+			try
+			{
+				value = node.parseXsString(pKey.trim());
+			}
+			catch (final RuntimeException notAKey)
+			{
+				return null;
+			}
+		}
+		return table.lookupAdaptationByPrimaryKey(table.computePrimaryKey(new Object[] { value }));
 	}
 
 	public static Adaptation asset(final Adaptation pDataset, final String pAssetKey)

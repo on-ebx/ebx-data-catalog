@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Asks OSV (https://osv.dev, the public vulnerability database) for the advisories published against each jar the war embeds (audit X3-08) and fails on
+# Asks OSV (https://osv.dev, the public vulnerability database) for the advisories published against each jar the war embeds and fails on
 # any that tools/DEPS-KNOWN.txt does not accept. Only the Maven coordinates and versions of the jars are sent, nothing else.
 #
 # Usage: tools/deps_check.sh [--pins FILE] [--known FILE] [--report-file FILE] [--osv-response FILE [--details-dir DIR]]

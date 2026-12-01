@@ -420,7 +420,7 @@ final class FormHtml
 	static String serviceReturnJs(final String pUser)
 	{
 		return "(function(){var S=" + BrowserStorage.store(pUser) + ";document.querySelectorAll('a[target=_top][href*=\"service=\"]').forEach(function(a){if(a.dataset.ftdcReturn)return;a.dataset.ftdcReturn='1';"
-			+ "a.addEventListener('click',function(){S.set('session','" + FormHtml.SERVICE_RETURN_KEY + "','',{url:window.top.location.href});});});})();";
+			+ "a.addEventListener('click',function(){S.set('session','" + FormHtml.SERVICE_RETURN_KEY + "','',{url:window.top.location.href,link:a.getAttribute('href')});});});})();";
 	}
 
 	/**
@@ -431,6 +431,34 @@ final class FormHtml
 	static String perspectiveLinks(final String pUser)
 	{
 		return FormHtml.serviceReturnJs(pUser) + FormHtml.PERSPECTIVE_REWRITE_JS;
+	}
+
+	/**
+	 * {@link #perspectiveLinks(String)} for a screen that does not open the user's browser store itself (the review pages):
+	 * the store first, since the service-return part calls it. Without it, a link of the page written as
+	 * /ebx-ui/ui/advanced/data/... ("Back to the asset", a column, a term) left the perspective for the advanced UI.
+	 */
+	static String perspectiveLinks(final Session pSession)
+	{
+		return BrowserStorage.open(pSession) + "\n" + FormHtml.perspectiveLinks(BrowserStorage.userId(pSession));
+	}
+
+	/**
+	 * For a service opened by a {@code target=_top} link of a catalog form (Classify columns… on the asset form): such a link
+	 * is a ui-node URL, so the service runs outside the perspective, and its own links (Back to the asset, a column) would land
+	 * in the advanced UI. When the stored return ({@link #serviceReturnJs}) was written by a click on THIS service's link
+	 * ({@code pOwnUri}), the links marked {@code data-ftdc-back} go back to the exact page the user came from, and the
+	 * /ui/advanced/data/ links of the page go to that page's perspective. Needs {@link BrowserStorage#open(Session)} first.
+	 */
+	static String serviceBackJs(final String pUser, final String pOwnUri)
+	{
+		return "(function(){var S=" + BrowserStorage.store(pUser) + ",st=S.get('session','" + FormHtml.SERVICE_RETURN_KEY + "'),top=window.top;"
+			+ "if(!st||!st.url||!st.link)return;var me,l,t;try{me=new URL('" + MarketplaceUserService.js(pOwnUri) + "',top.location.origin);"
+			+ "l=new URL(st.link,top.location.origin);t=new URL(st.url,top.location.origin);}catch(e){return;}"
+			+ "if(l.pathname+l.search!==me.pathname+me.search||t.origin!==top.location.origin||t.pathname.indexOf('" + MarketplaceUserService.js(ContextPaths.ui()) + "')!==0)return;"
+			+ "document.querySelectorAll('a[data-ftdc-back]').forEach(function(a){a.setAttribute('href',t.href);});"
+			+ "var m=/\\/ui\\/custom\\/([^\\/]+)\\//.exec(t.pathname);if(!m)return;var o='/ui/advanced/data/',n='/ui/custom/'+m[1]+'/data/';"
+			+ "document.querySelectorAll('a[href*=\"'+o+'\"]').forEach(function(a){if(a.hasAttribute('data-ftdc-back'))return;a.setAttribute('href',a.getAttribute('href').split(o).join(n));});})();";
 	}
 
 	private static final String PERSPECTIVE_REWRITE_JS = "(function(){var m=/\\/ui\\/custom\\/([^\\/]+)\\//.exec(window.top.location.pathname);if(!m)return;"

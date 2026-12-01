@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Audit D2-16: install.sh carries no workstation path and deploys from one checkout only (refusals happen before anything is copied).
-# Audit D3-05: install.sh is executable, its Tomcat guard looks at the Tomcat of the TARGET workspace only, and it delivers all the module serves
-# (classes, resources, schema, pages, help) into a fictitious workspace. Audit D3-02: a package/release version is refused from a modified tree.
+# install.sh carries no workstation path and deploys from one checkout only (refusals happen before anything is copied).
+# install.sh is executable, its Tomcat guard looks at the Tomcat of the TARGET workspace only, and it delivers all the module serves
+# (classes, resources, schema, pages, help) into a fictitious workspace. A package/release version is refused from a modified tree.
 # Nothing here touches a real workspace: every path is under a temporary folder.
 set -uo pipefail
 tools_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +45,7 @@ mkdir -p "$ws/ebx-data-catalog/src/main/webapp/WEB-INF/ebx/schemas" "$ws/ebx-dat
 printf 'OLD SCHEMA\n' > "$ws/ebx-data-catalog/src/main/webapp/WEB-INF/ebx/schemas/DataCatalog.xsd"
 printf 'old\n' > "$ws/ebx-data-catalog/target/classes/Old.class"
 
-# audit X3-08: the jars the install delivers. Fake jars with the NAMES of the real pin file and a pin file computed from them (the continuous integration has no real jar).
+# The jars the install delivers. Fake jars with the NAMES of the real pin file and a pin file computed from them (the continuous integration has no real jar).
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; else sha256sum "$1" | cut -d' ' -f1; fi; }
 mkdir -p "$work/jars"
 : > "$work/pins.sha256"
@@ -208,7 +208,7 @@ out="$(env -u EBX_SKIP_JAVA ALLOW_DIRTY=1 bash "$scratch/tools/package.sh" 2>&1)
 out="$(env -u ALLOW_DIRTY EBX_SKIP_JAVA=1 bash "$scratch/tools/package.sh" 2>&1)"; code=$?
 [[ $code -eq 1 && "$out" == *CAT-PACKAGE-2* ]] || fail "a partial gate (EBX_SKIP_JAVA=1) must refuse a package, got $code: $out"
 
-# audit X3-08: the package needs the folder of the pinned jars (checked before the long gate)
+# The package needs the folder of the pinned jars (checked before the long gate)
 out="$(env -u EBX_SKIP_JAVA -u ALLOW_DIRTY -u EBX_JAR_SOURCE_DIR bash "$scratch/tools/package.sh" 2>&1)"; code=$?
 [[ $code -eq 1 && "$out" == *CAT-PACKAGE-7* ]] || fail "package.sh without EBX_JAR_SOURCE_DIR must refuse with CAT-PACKAGE-7, got $code: $out"
 

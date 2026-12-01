@@ -417,7 +417,7 @@ final class FacetedPage
 			+ "v.forEach(function(c){grid.appendChild(c);});var lim=limits[g.dataset.group]||lim0;v.forEach(function(c,i){c.classList.toggle('ftcx-cut',i>=lim);});"
 			+ "var n=g.querySelector('[data-groupcount]'),gt=srv&&srv.groups&&srv.groups[g.dataset.group]!=null?srv.groups[g.dataset.group]:v.length;if(n)n.textContent=gt;g.hidden=!v.length;g.dataset.n=gt;"
 			+ "var b=g.querySelector('.ftcx-showmore'),rest=v.length-lim;b.hidden=rest<=0;if(rest>0)b.textContent=b.dataset.tpl.replace('{0}',Math.min(3*lim0,rest)).replace('{1}',rest);});"
-			+ "groups.slice().sort(function(a,b){return ((+b.dataset.pin)-(+a.dataset.pin))||((+b.dataset.n)-(+a.dataset.n))||((+a.dataset.order)-(+b.dataset.order));}).forEach(function(g){main.appendChild(g);});"
+			+ "groups.slice().sort(function(a,b){return ((+b.dataset.pin)-(+a.dataset.pin))||((+b.dataset.pin)?((+a.dataset.order)-(+b.dataset.order)):0)||((+b.dataset.n)-(+a.dataset.n))||((+a.dataset.order)-(+b.dataset.order));}).forEach(function(g){main.appendChild(g);});"
 			+ "var html='',nf=0;filters.forEach(function(f){var k=f.dataset.filter;state[k].forEach(function(v){var o=opts(f).filter(function(x){return x.dataset.value===v;})[0];nf++;"
 			+ "html+='<span class=\"ftcx-chip\">'+esc(f.dataset.label)+' : '+esc(o?o.dataset.label:v)+'<button type=\"button\" data-remove=\"'+esc(k)+'\" data-remove-value=\"'+esc(v)+'\" aria-label=\"" + MarketplaceUserService.js(FacetedPage.esc(this.message("explorer.removeFilter"))) + "\">&#215;</button></span>';});});"
 			+ "document.getElementById('ftcxChips').innerHTML=html;document.getElementById('ftcxClear').hidden=!(nf||q.value.trim());"

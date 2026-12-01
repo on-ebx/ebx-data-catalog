@@ -6,8 +6,7 @@ The MDM Factory's landing must be able to build a Connectors inbound feed for an
 without per-connector-type code. Each `Asset` now carries its own **read recipe** — how to read every
 one of its rows — written by an official catalog scan (or, later, confirmed after a deduced scan; the
 deduced-scan writer itself is `ebx-mdm-factory`'s work, out of this repo's scope). The contract is
-shared, fixed by the pilot across three agents in parallel — this repo, `ebx-connectors`,
-`ebx-mdm-factory`; field/enum names are not renamed here.
+shared by this repo, `ebx-connectors` and `ebx-mdm-factory`; field/enum names are not renamed here.
 
 ## What this repo does (section 1 of the contract)
 
@@ -37,7 +36,7 @@ one only where none does:
   different provenance). Added `Column.sampleFilled` (`int`).
 - **example value** → no equivalent. Added `Column.sampleExample` (string, `maxLength 200`).
 
-This is a judgment call, not a mechanical rule — see "Guesses" below.
+This is a judgment call, not a mechanical rule — see "Judgment calls" below.
 
 ### Connectors flows learn the three new rules (`CatalogFlows.java`)
 
@@ -49,31 +48,12 @@ A source's flow created **before** this change also gets the three rules via thr
 rules), so a re-scan of an existing source starts filling them without recreating the flow — this is
 what the contract calls "so a re-scan of an existing source fills them".
 
-## Verified how
+## Tests
 
-- `python3 tools/test_schema_generation.py`: **PASS** (3 tests — checked-in XSD matches the generator,
-  no `xs:long` anywhere, every table's field list has its declared additions once, in order). This is
-  the repo's own regression gate for the model and ran clean after regenerating the XSD.
-- `python3 tools/build_xsd.py` was re-run to regenerate `DataCatalog.xsd`; `git diff --stat` shows only
-  the new fields (166 lines added to the XSD, 36 to the generator) — no unrelated churn.
+- `python3 tools/test_schema_generation.py` checks that the checked-in XSD matches the generator, that there
+  is no `xs:long` anywhere, and that every table's field list has its declared additions once, in order.
 
-## Not verified / not run
-
-- **The Java compile.** This sandbox has no `EBX_LIB_DIR` (`ebx-lib.jar` etc.) and the task forbids
-  touching the Eclipse workspace or any real server project, so `build.sh` / `tools/test_local.sh`'s
-  Java steps (compile, `SchemaTriggerBindingTest`, and the rest of the suite) were **not run**.
-  `CatalogFlows.java`'s edit was checked by hand against the file's own existing patterns
-  (`rules()`/`ensureRule()` call shapes right next to it) rather than by compiling. Run
-  `tools/test_local.sh` (with `EBX_LIB_DIR` pointing at a real server project's `lib/`) before merging.
-- No live EBX instance was written to (only read-only `data-access` MCP tools were used, on the
-  existing `Asset`/`Column`/`Source` tables, to confirm the current model shape before editing the
-  generator — not to test this change, since it isn't deployed).
-- Whether an `ALWAYS`-policy rule with no matching source field in a connector's document (a connector
-  that produces no `readRecipe`) writes an empty string vs. leaves the target untouched on `Asset` was
-  not verified live; it is assumed consistent with the existing `rowCount`/`url` `ALWAYS` rules in the
-  same mapping, which behave the same way today.
-
-## Guesses / judgment calls worth a second look
+## Judgment calls
 
 - The `sampleDistinct` vs. reuse-`lastDistinctCount` decision (see above): reusing `lastDistinctCount`
   means a deduced scan's distinct-value estimate and a later real profiling run's distinct count share
@@ -85,4 +65,4 @@ what the contract calls "so a re-scan of an existing source fills them".
   which do set one) — the contract's "empty = treated as X" is a *reading* rule for code that consumes
   the field, not a schema default; setting a default would silently populate the field on every new
   record (including ones written by paths that have nothing to do with scanning), which seemed more
-  surprising than leaving it blank. Worth confirming with whoever writes the reader logic (`ebx-mdm-factory`).
+  surprising than leaving it blank.

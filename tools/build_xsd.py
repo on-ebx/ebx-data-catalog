@@ -81,6 +81,42 @@ def encrypted(f):
     return f
 
 
+DQ_RUN_STATUS = [('PASSED', 'Passed', 'Succès'),
+                 ('FAILED', 'Failed', 'Échec'),
+                 ('ERROR', 'Error', 'Erreur'),
+                 ('SKIPPED', 'Skipped', 'Ignoré')]
+DQ_RULE_TYPES = [('NOT_NULL', 'Mandatory (not null)', 'Obligatoire (non nul)'),
+                 ('UNIQUE', 'Unique key candidate', 'Candidat clé unique'),
+                 ('RANGE_CHECK', 'Numeric range', 'Plage numérique'),
+                 ('FORMAT_REGEX', 'Format / regex', 'Format / expression régulière'),
+                 ('ENUM_WHITELIST', 'Enumeration whitelist', 'Liste blanche d\'énumération'),
+                 ('STRING_MAX_LENGTH', 'Maximum string length', 'Longueur maximale de chaîne'),
+                 # data quality (2026-11-25)
+                 ('STRING_MIN_LENGTH', 'Minimum string length', 'Longueur minimale de chaîne'),
+                 ('REFERENCE_CHECK', 'Value exists in a reference column', 'Valeur présente dans une colonne de référence'),
+                 ('CROSS_FIELD', 'Comparison with another column', 'Comparaison avec une autre colonne'),
+                 ('FRESHNESS', 'Date not older than', 'Date pas plus ancienne que'),
+                 ('XPATH_PREDICATE', 'EBX XPath condition', 'Condition XPath EBX'),
+                 ('EXTERNAL', 'Measured by an external tool', 'Mesurée par un outil externe')]
+
+# data quality (2026-11-25): vocabularies of rule templates and rule occurrences
+DQ_CRITICALITY = [('LOW', 'Low', 'Faible'), ('MEDIUM', 'Medium', 'Moyenne'), ('HIGH', 'High', 'Haute'), ('CRITICAL', 'Critical', 'Critique')]
+DQ_FREQUENCY = [('ON_SCAN', 'After every scan', 'Après chaque scan'), ('DAILY', 'Daily', 'Quotidienne'), ('WEEKLY', 'Weekly', 'Hebdomadaire'),
+                ('MONTHLY', 'Monthly', 'Mensuelle'), ('MANUAL', 'On demand', 'À la demande')]
+DQ_METHOD = [('EBX_EXACT', 'Exact, every record in EBX', 'Exacte, chaque enregistrement dans EBX'),
+             ('PROFILE_ESTIMATE', 'Estimated from the profile and samples', 'Estimée à partir du profil et des échantillons'),
+             ('EXTERNAL', 'Measured by an external tool', 'Mesurée par un outil externe'),
+             ('MANUAL', 'Entered by hand', 'Saisie manuelle')]
+# 2026-11-30: what a run actually did; a run stopped at the record cap is partial, not exact
+DQ_MEASURED = DQ_METHOD + [('EBX_PARTIAL', 'Partial: the first records in EBX only', 'Partielle : les premiers enregistrements dans EBX seulement')]
+DQ_ORIGIN = [('MANUAL', 'Created by hand', 'Créée à la main'), ('TEMPLATE', 'From a template linked to a glossary term', "D'un modèle lié à un terme du glossaire"),
+             ('SUGGESTION', 'From an accepted suggestion', "D'une suggestion acceptée"), ('EBX_MODEL', 'Enforced by the EBX data model', 'Imposée par le modèle de données EBX'),
+             ('IMPORT', 'Imported from another tool', "Importée d'un autre outil")]
+DQ_SCORE_STATUS = [('GOOD', 'Good (meets target)', 'Bon (cible atteinte)'), ('ACCEPTABLE', 'Acceptable (below target)', 'Acceptable (sous la cible)'),
+                   ('BAD', 'Bad (below acceptable)', 'Mauvais (sous le seuil acceptable)'), ('NOT_RUN', 'Not run yet', 'Pas encore exécutée'),
+                   ('ERROR', 'Could not run', "N'a pas pu s'exécuter")]
+
+
 # --------------------------------------------------------------------------- tables
 TABLES = [
     # ---- reference / governed
@@ -209,6 +245,33 @@ TABLES = [
     ], label='${./code}', desc_en='Who stands in for the people without EBX access, and how they are reached. One record, DEFAULT.',
        desc_fr="Qui remplace les personnes sans accès EBX, et comment on les joint. Un enregistrement, DEFAULT."),
 
+    T('TrustSettings', 'Trust settings', 'Paramètres de confiance', ['code'], [
+        F('code', en='Code', fr='Code', maxLen=40, min=1, default='DEFAULT',
+          desc_en='The record DEFAULT holds the settings. The trust weights and thresholds below are not read yet: the trust score uses its built-in weights.',
+          desc_fr="L'enregistrement DEFAULT porte les paramètres. Les poids et seuils de confiance ci-dessous ne sont pas encore lus : le score de confiance utilise ses poids intégrés."),
+        F('documentationWeight', 'int', en='Documentation weight (pts)', fr='Poids documentation (pts)', default='30',
+          desc_en='Points allocated to documentation (description, owner, column descriptions).', desc_fr='Points alloués à la documentation.'),
+        F('freshnessWeight', 'int', en='Freshness weight (pts)', fr='Poids fraîcheur (pts)', default='25',
+          desc_en='Points allocated to scan and refresh cadence adherence.', desc_fr='Points alloués à la fraîcheur et au respect de la cadence.'),
+        F('qualityWeight', 'int', en='Quality weight (pts)', fr='Poids qualité (pts)', default='30',
+          desc_en='Points allocated to recent profiling and zero schema/data drift.', desc_fr="Points alloués au profilage récent et à l'absence de dérive."),
+        F('governanceWeight', 'int', en='Governance weight (pts)', fr='Poids gouvernance (pts)', default='15',
+          desc_en='Points allocated to domain, steward and sensitivity tagging.', desc_fr='Points alloués au domaine, steward et étiquetage.'),
+        F('profileRecencyDays', 'int', en='Profile recency (days)', fr='Ancienneté max du profil (jours)', default='7',
+          desc_en='Maximum days since last column profiling before quality penalty.', desc_fr='Nombre max de jours depuis le dernier profilage.'),
+        F('freshnessSlaDays', 'int', en='Freshness SLA (days)', fr='SLA de fraîcheur (jours)', default='2',
+          desc_en='Maximum days without scan/refresh before freshness penalty.', desc_fr='Nombre max de jours sans scan/rafraîchissement.'),
+        F('nullRateDeltaThreshold', 'decimal', en='Null rate drift delta', fr='Seuil de dérive du taux de nuls', default='0.05',
+          desc_en='Absolute change in null rate to flag statistical drift (0-1, default 0.05 / 5%).', desc_fr='Écart absolu du taux de nuls pour signaler une dérive.'),
+        F('rowDropRatioThreshold', 'decimal', en='Row count drop ratio', fr='Seuil de baisse du nombre de lignes', default='0.5',
+          desc_en='Allowed row drop ratio before alerting (default 0.5 / 50%).', desc_fr='Ratio de baisse du nombre de lignes avant alerte.'),
+        F('highTrustThreshold', 'int', en='High trust threshold (pts)', fr='Seuil confiance élevée (pts)', default='75',
+          desc_en='Minimum score for High Trust certification badge.', desc_fr='Score minimum pour le badge de confiance élevée.'),
+        F('moderateTrustThreshold', 'int', en='Moderate trust threshold (pts)', fr='Seuil confiance modérée (pts)', default='50',
+          desc_en='Minimum score for Moderate Trust tier.', desc_fr='Score minimum pour le statut de confiance modérée.'),
+    ], label='${./code}', desc_en='Scoring weights, DQ profiling thresholds and SLA tolerances. One record, DEFAULT.',
+       desc_fr="Poids des scores, seuils de profilage DQ et tolérances SLA. Un enregistrement, DEFAULT."),
+
     # Favorites (2026-09-19): a per-user shortcut to a source or an asset. Written only by the explorers' star
     # (FavoriteAccessRule: read-only for everybody, others' rows hidden), never a foreign key so one table serves every target type.
     T('Favorite', 'Favorites', 'Favoris', ['userLogin', 'targetType', 'targetKey'], [
@@ -290,8 +353,9 @@ TABLES = [
             ('SNOWFLAKE', 'Snowflake', 'Snowflake'), ('DATABRICKS', 'Databricks', 'Databricks'), ('BIGQUERY', 'Google BigQuery', 'Google BigQuery'),
             ('POSTGRESQL', 'PostgreSQL', 'PostgreSQL'), ('ORACLE', 'Oracle', 'Oracle'), ('SQLSERVER', 'SQL Server', 'SQL Server'),
             ('MYSQL', 'MySQL', 'MySQL'), ('H2', 'H2', 'H2'), ('SAP', 'SAP', 'SAP'), ('SALESFORCE', 'Salesforce', 'Salesforce'),
-            ('EBX', 'ON EBX', 'ON EBX'), ('KAFKA', 'Kafka', 'Kafka'), ('FILES', 'Files (S3, SFTP, blob)', 'Fichiers (S3, SFTP, blob)'),
-            ('BI', 'BI tool (Power BI, Tableau)', 'Outil BI (Power BI, Tableau)'), ('OTHER', 'Other', 'Autre')]),
+            ('EBX', 'EBX', 'EBX'), ('KAFKA', 'Kafka', 'Kafka'), ('FILES', 'Files (S3, SFTP, blob)', 'Fichiers (S3, SFTP, blob)'),
+            ('BI', 'BI tool (Power BI, Tableau)', 'Outil BI (Power BI, Tableau)'), ('PURVIEW', 'Microsoft Purview', 'Microsoft Purview'),
+            ('OTHER', 'Other', 'Autre')]),
         F('environment', en='Environment', fr='Environnement', default='PROD', enum=[
             ('PROD', 'Production', 'Production'), ('PREPROD', 'Pre-production', 'Pré-production'), ('TEST', 'Test', 'Test'), ('DEV', 'Development', 'Développement')]),
         F('connector', en='Connector', fr='Connecteur', maxLen=40,
@@ -313,13 +377,15 @@ TABLES = [
         F('lastScanStatus', en='Last scan status', fr='Statut du dernier scan', default='NEVER', enum=[
             ('NEVER', 'Never scanned', 'Jamais scannée'), ('OK', 'OK', 'OK'), ('PARTIAL', 'Partial', 'Partiel'), ('ERROR', 'Error', 'Erreur')]),
         F('lastScanMessage', en='Last scan message', fr='Message du dernier scan', maxLen=1000),
+        F('dbtManifestUrl', 'string', en='dbt manifest URL (optional)', fr='URL du manifest dbt (optionnel)', maxLen=2000),
+        F('dbtManifestFetchedAt', 'dateTime', en='dbt manifest last fetched', fr='Manifest dbt récupéré le'),
         F('active', 'boolean', en='Active?', fr='Active ?', default='true'),
         F('assets', en='Assets', fr='Actifs', max=0, assoc='/root/Asset/source', columns=['/kind', '/schemaName', '/physicalName', '/status', '/lastSeen']),
     ], label='${./label} (${./id})', desc_en='A system the catalog inventories: a warehouse, a database, an application, a BI tool. Creating one creates its ebx-connectors scan and profile flows.',
        desc_fr='Un système inventorié par le catalogue : entrepôt, base de données, application, outil BI. Sa création crée ses flux ebx-connectors de scan et de profilage.',
        trigger='com.on.ebx.catalog.ebx.trigger.SourceTrigger'),
 
-    # Audit D-07 (2026-10-06): natural primary keys on the six tables scans and lineage write. Only the primary key is
+    # 2026-10-06: natural primary keys on the six tables scans and lineage write. Only the primary key is
     # indexed on EBX 6.3, and every writer already knew the business key: the auto-increment /id is gone. A primary-key
     # change empties the table (and the tables whose foreign keys point to it) at the next start: see docs/UPGRADE.md.
     T('Asset', 'Assets', 'Actifs', ['assetKey'], [
@@ -373,6 +439,9 @@ TABLES = [
           desc_en='Key of the CatalogTagReview workflow instance reviewing the pending tag suggestions of this asset; emptied when the review ends.',
           desc_fr="Clé de l'instance du workflow CatalogTagReview qui revoit les suggestions d'étiquettes en attente de cet actif ; vidée à la fin de la revue."),
         F('tagReviewOpenedAt', 'dateTime', en='Tag review opened at', fr="Revue d'étiquettes ouverte le"),
+        F('watchers', en='Watchers', fr='Abonnés', max=0, fk='/root/Person',
+          desc_en='Users who have subscribed to this asset and receive notifications when key fields change.',
+          desc_fr="Utilisateurs abonnés à cet actif et notifiés lors des changements des champs clés."),
         # Read recipe + deduced scan (lot 27, 2026-09-24): how the MDM Factory's landing reads every row of this
         # asset, and whether the asset itself was found by an official catalog scan or deduced by the LLM.
         F('readRecipe', 'text', en='Read recipe', fr='Recette de lecture', maxLen=8000,
@@ -415,7 +484,7 @@ TABLES = [
         F('lineageOut', en='Downstream (feeds)', fr='Aval (alimente)', max=0, assoc='/root/LineageEdge/fromAsset', columns=['/toAsset', '/fromColumn', '/toColumn', '/job', '/lastSeen']),
         F('accessRequests', en='Access requests', fr="Demandes d'accès", max=0, assoc='/root/AccessRequest/asset', columns=['/requester', '/status', '/requestedAt', '/revokeAt']),
     ], label='${./qualifiedName}', desc_en='Everything the catalog can describe: tables, views, topics, files, dashboards, reports.',
-       desc_fr='Tout ce que le catalogue décrit : tables, vues, topics, fichiers, tableaux de bord, rapports.', trigger='com.on.ebx.catalog.ebx.trigger.CustomAttributeValueTrigger',
+       desc_fr='Tout ce que le catalogue décrit : tables, vues, topics, fichiers, tableaux de bord, rapports.', trigger='com.on.ebx.catalog.ebx.trigger.AssetAuditTrigger',
        ),
 
     T('Column', 'Columns', 'Colonnes', ['columnKey'], [
@@ -455,6 +524,8 @@ TABLES = [
         F('driftFlag', 'boolean', en='Drift?', fr='Dérive ?', default='false', desc_en='Set by the drift trigger on the latest snapshot; cleared by the next normal one.',
           desc_fr='Posé par le trigger de dérive sur le dernier instantané ; retiré par le suivant s\'il est normal.'),
         F('driftReason', en='Drift reason', fr='Motif de dérive', maxLen=500),
+        F('lastTagSyncAt', 'dateTime', en='Last tag sync', fr='Dernière synchronisation des tags'),
+        F('tagSyncStatus', 'string', en='Tag sync status', fr='Statut de la synchronisation des tags', maxLen=100),
         F('status', en='Status', fr='Statut', default='ACTIVE', enum=LIFECYCLE),
         F('goneSince', 'dateTime', en='Gone since', fr='Disparue depuis',
           desc_en='Set (to the time of the scan) when a complete scan of the asset no longer returned this column; cleared when a scan returns it again. The row, its glossary term, tags and lineage are kept. Empty: the column is present.',
@@ -475,7 +546,7 @@ TABLES = [
         F('name', en='Name', fr='Nom', maxLen=255, min=1),
         F('orchestrator', en='Orchestrator', fr='Orchestrateur', default='OTHER', enum=[
             ('DBT', 'dbt', 'dbt'), ('AIRFLOW', 'Airflow', 'Airflow'), ('TALEND', 'Talend', 'Talend'), ('SPARK', 'Spark', 'Spark'),
-            ('SQL', 'SQL script / stored procedure', 'Script SQL / procédure stockée'), ('EBX', 'ON EBX', 'ON EBX'), ('POWERBI', 'Power BI refresh', 'Rafraîchissement Power BI'), ('OTHER', 'Other', 'Autre')]),
+            ('SQL', 'SQL script / stored procedure', 'Script SQL / procédure stockée'), ('EBX', 'EBX', 'EBX'), ('POWERBI', 'Power BI refresh', 'Rafraîchissement Power BI'), ('OTHER', 'Other', 'Autre')]),
         F('description', 'text', en='Description', fr='Description', maxLen=2000),
         F('sourceCodeLocation', en='Source code', fr='Code source', maxLen=1000, desc_en='URL of the repository or file.', desc_fr='URL du dépôt ou du fichier.'),
         F('asset', en='Refreshed asset', fr='Actif rafraîchi', fk='/root/Asset',
@@ -525,9 +596,16 @@ TABLES = [
         F('origin', en='Origin', fr='Origine', default='OPENLINEAGE', enum=[
             ('OPENLINEAGE', 'OpenLineage event', 'Événement OpenLineage'), ('PLATFORM', 'Platform lineage views', 'Vues de lineage de la plateforme'),
             ('DBT', 'dbt manifest', 'Manifeste dbt'), ('MANUAL', 'Manual', 'Manuel'),
-            ('DECLARED', 'Declared by a data flow definition (before or between runs)', "Déclaré par la définition d'un flux (avant ou entre les exécutions)")]),
+            ('DECLARED', 'Declared by a data flow definition (before or between runs)', "Déclaré par la définition d'un flux (avant ou entre les exécutions)"),
+            # 2026-11-26: suggested by the catalog from glossary terms and names, inactive until a steward confirms it
+            ('INFERRED', 'Inferred by the catalog (to review)', 'Déduit par le catalogue (à revoir)')]),
         F('confidence', 'int', en='Confidence (0-100)', fr='Confiance (0-100)', default='100'),
         F('active', 'boolean', en='Active?', fr='Actif ?', default='true', desc_en='false once a scan no longer reports the edge.', desc_fr="false dès qu'un scan ne rapporte plus le lien."),
+        F('reviewStatus', en='Review', fr='Revue', enum=[('SUGGESTED', 'Suggested, to review', 'Suggéré, à revoir'), ('CONFIRMED', 'Confirmed by a steward', 'Confirmé par un steward'),
+                                                         ('REJECTED', 'Rejected by a steward', 'Rejeté par un steward')],
+          desc_en='For an inferred edge: confirming it makes it active lineage; rejecting it keeps it out of future suggestions.',
+          desc_fr="Pour un lien déduit : le confirmer en fait du lineage actif ; le rejeter l'écarte des suggestions suivantes."),
+        F('inferredFrom', 'text', en='Why it was suggested', fr='Pourquoi il a été suggéré', maxLen=1000),
     ] + seen(), label='${./fromAsset}.${./fromColumn} → ${./toAsset}.${./toColumn}',
        desc_en='A directed dependency between two assets or two columns; the transformation when it is known.',
        desc_fr='Une dépendance orientée entre deux actifs ou deux colonnes ; la transformation quand elle est connue.', trigger='com.on.ebx.catalog.ebx.trigger.CustomAttributeValueTrigger'),
@@ -553,9 +631,9 @@ TABLES = [
         F('avgLength', 'decimal', en='Average length', fr='Longueur moyenne'),
         F('method', en='Method', fr='Méthode', enum=[
             ('FULL_SCAN', 'Full scan (computed by the source)', 'Table entière (calculé par la source)'),
-            ('SAMPLE', 'Sample (computed by ON EBX)', 'Échantillon (calculé par ON EBX)')],
-          desc_en='How the figures were obtained. SAMPLE: the source has no query engine the catalog can use (an EBX instance, a Kafka topic), so ON EBX computed them on the records it read; null rate, distinct values, minimum and maximum are estimates. Empty on snapshots taken before the method was recorded.',
-          desc_fr="Comment les chiffres ont été obtenus. SAMPLE : la source n'a pas de moteur de requête utilisable par le catalogue (une instance EBX, un topic Kafka), ON EBX les a donc calculés sur les enregistrements lus ; taux de nuls, valeurs distinctes, minimum et maximum sont des estimations. Vide sur les instantanés pris avant que la méthode soit enregistrée."),
+            ('SAMPLE', 'Sample (computed by EBX)', 'Échantillon (calculé par EBX)')],
+          desc_en='How the figures were obtained. SAMPLE: the source has no query engine the catalog can use (an EBX instance, a Kafka topic), so EBX computed them on the records it read; null rate, distinct values, minimum and maximum are estimates. Empty on snapshots taken before the method was recorded.',
+          desc_fr="Comment les chiffres ont été obtenus. SAMPLE : la source n'a pas de moteur de requête utilisable par le catalogue (une instance EBX, un topic Kafka), EBX les a donc calculés sur les enregistrements lus ; taux de nuls, valeurs distinctes, minimum et maximum sont des estimations. Vide sur les instantanés pris avant que la méthode soit enregistrée."),
         F('sampleSize', 'long', en='Records read', fr='Enregistrements lus', desc_en='Records the statistics were computed on, when the method is SAMPLE.', desc_fr='Enregistrements sur lesquels les statistiques ont été calculées, quand la méthode est SAMPLE.'),
         F('driftFlag', 'boolean', en='Drift?', fr='Dérive ?', default='false'),
         F('driftScore', 'decimal', en='Drift score', fr='Score de dérive', desc_en='Largest relative change vs the previous snapshots, 0 = none.', desc_fr='Plus grand écart relatif vs les instantanés précédents, 0 = aucun.'),
@@ -573,7 +651,9 @@ TABLES = [
             ('TYPE_CHANGE', 'Data type changed', 'Type de donnée modifié'), ('DRIFT', 'Data drift', 'Dérive des données'),
             ('SCHEMA_CHANGE', 'Schema changed', 'Schéma modifié'), ('ACCESS', 'Access request', "Demande d'accès"),
             # Lot 26: raised by PortSlaTask when an output port breaches its maxLagMinutes.
-            ('SLA', 'SLA breached', 'SLA non tenu'), ('OTHER', 'Other', 'Autre')]),
+            ('SLA', 'SLA breached', 'SLA non tenu'),
+            # data quality: a rule fell below its acceptable threshold
+            ('DATA_QUALITY', 'Data quality below threshold', 'Qualité sous le seuil'), ('OTHER', 'Other', 'Autre')]),
         F('severity', en='Severity', fr='Gravité', min=1, default='WARNING', enum=[('INFO', 'Information', 'Information'), ('WARNING', 'Warning', 'Avertissement'), ('CRITICAL', 'Critical', 'Critique')]),
         F('asset', en='Asset', fr='Actif', fk='/root/Asset'),
         F('column', en='Column', fr='Colonne', fk='/root/Column'),
@@ -702,11 +782,11 @@ TABLES = [
     T('AccessRequest', 'Access requests', "Demandes d'accès", ['id'], [
         F('id', 'id', en='Id', fr='Id', min=1),
         F('requester', en='Requester', fr='Demandeur', maxLen=120, min=1),
-        # Audit D-04: who really filed the request, when it is not the requester (an administrator, a script).
+        # Who really filed the request, when it is not the requester (an administrator, a script).
         F('requestedBy', en='Filed by', fr='Saisie par', maxLen=120,
           desc_en='The EBX user who filed the request on behalf of the requester; empty when the requester filed it. Only an administrator files a request for someone else.',
           desc_fr="L'utilisateur EBX qui a saisi la demande pour le compte du demandeur ; vide quand le demandeur l'a saisie lui-même. Seul un administrateur saisit une demande pour quelqu'un d'autre."),
-        # Audit D-04: the account is written as is into the grant statement of the source, so it is an identifier and nothing else
+        # The account is written as is into the grant statement of the source, so it is an identifier and nothing else
         # (same expression as AccessRequests.DB_USER_PATTERN, which the trigger enforces on every write).
         F('dbUser', en='Account to grant', fr='Compte à autoriser', maxLen=120, pattern=r'[A-Za-z0-9_$]+',
           desc_en='The database or platform account that receives the access: letters, digits, _ and $ only, because it is written as is into the grant statement (defaults to the requester name, upper-cased).',
@@ -725,7 +805,7 @@ TABLES = [
         F('requestedAt', 'dateTime', en='Requested at', fr='Demandée le'),
         F('status', en='Status', fr='Statut', default='PENDING', enum=[
             ('PENDING', 'Pending approval', "En attente d'approbation"),
-            # Audit D-15: the approval workflow could not be launched (publication missing): nobody was asked, and it shows.
+            # The approval workflow could not be launched (publication missing): nobody was asked, and it shows.
             ('NOT_ROUTED', 'Not routed (no approval workflow)', "Non acheminée (pas de workflow d'approbation)"),
             ('APPROVED', 'Approved', 'Approuvée'), ('REJECTED', 'Rejected', 'Rejetée'),
             ('GRANTED', 'Granted (access open)', 'Accordée (accès ouvert)'), ('REVOKED', 'Revoked', 'Révoquée'), ('EXPIRED', 'Expired', 'Expirée'), ('FAILED', 'Grant failed', "Échec de l'ouverture")]),
@@ -750,7 +830,7 @@ TABLES = [
           desc_fr="Technique : l'étape de workflow qui attend la réponse par le lien d'approbation ; vidée une fois la réponse reçue."),
         F('grantedAt', 'dateTime', en='Granted at', fr='Accès ouvert le'),
         F('revokeAt', 'dateTime', en='Revoke at', fr='À révoquer le', desc_en='requestedAt + duration; the revocation task reads it.', desc_fr='requestedAt + durée ; la tâche de révocation le lit.'),
-        # Audit D-14: stamped by the expiry task before it launches the revocation workflow, so that a request still GRANTED
+        # Stamped by the expiry task before it launches the revocation workflow, so that a request still GRANTED
         # (workflow running, or failed) is not launched again at every run.
         F('revocationLaunchedAt', 'dateTime', en='Revocation launched at', fr='Révocation lancée le',
           desc_en='Technical: when the expiry task launched the revocation workflow of this request. While the request stays granted, the task launches it again only after its retry delay.',
@@ -761,6 +841,36 @@ TABLES = [
     ], label='${./requester} → ${./asset}${./dataProduct} (${./status})', desc_en='The "Request access" button: who asked, for what, for how long, and what happened. Creating a request launches the approval workflow; approval runs the grant statement of the source through ebx-connectors.',
        desc_fr="Le bouton « Demander l'accès » : qui a demandé, pour quoi, pour combien de temps, et ce qui s'est passé. Créer une demande lance le workflow d'approbation ; l'approbation exécute l'ordre d'ouverture de la source via ebx-connectors.",
        trigger='com.on.ebx.catalog.ebx.trigger.AccessRequestTrigger'),
+
+    # Page-view audit log — every visit to an Asset record form is persisted
+    T('AssetView', 'Page views', 'Vues de page', ['id'], [
+        F('id', 'id', en='ID', fr='ID', min=1),
+        F('asset', en='Asset', fr='Actif', min=1, fk='/root/Asset'),
+        F('viewedBy', en='Viewed by', fr='Vu par', fk='/root/Person'),
+        F('viewedAt', 'dateTime', en='Viewed at', fr='Vu le'),
+        F('sessionRef', en='Session reference', fr='Référence de session', maxLen=200,
+          desc_en='EBX session identifier for deduplication (one view logged per session per asset).',
+          desc_fr="Identifiant de session EBX pour dédupliquer (une vue journalisée par session et par actif)."),
+    ], label='${./asset} @ ${./viewedAt}',
+       desc_en='Append-only log of every time a user opens an Asset record form. Drives the "Page visits" counter in the At a Glance panel. One row per (session, asset) pair — duplicate opens within the same session are ignored.',
+       desc_fr="Journal append-only de chaque ouverture du formulaire d'un actif. Alimente le compteur « Vues de page » du panneau À la une. Un enregistrement par paire (session, actif) — les ouvertures multiples dans la même session sont ignorées."),
+
+    # Field-change audit log — persists what changed, by whom, and when
+    T('AssetAuditLog', 'Asset audit log', "Journal d'audit des actifs", ['id'], [
+        F('id', 'id', en='ID', fr='ID', min=1),
+        F('asset', en='Asset', fr='Actif', min=1, fk='/root/Asset'),
+        F('changedBy', en='Changed by', fr='Modifié par', maxLen=200),
+        F('changedAt', 'dateTime', en='Changed at', fr='Modifié le'),
+        F('fieldPath', en='Field path', fr='Chemin du champ', maxLen=200,
+          desc_en='XPath of the modified field, e.g. ./businessName.', desc_fr="XPath du champ modifié, ex. ./businessName."),
+        F('fieldLabel', en='Field label', fr='Libellé du champ', maxLen=200),
+        F('previousValue', 'text', en='Previous value', fr='Valeur précédente', maxLen=4000),
+        F('newValue', 'text', en='New value', fr='Nouvelle valeur', maxLen=4000),
+        F('changeType', en='Change type', fr='Type de modification', default='UPDATE',
+          enum=[('UPDATE', 'Updated', 'Mis à jour'), ('CREATE', 'Created', 'Créé'), ('DELETE', 'Deleted', 'Supprimé')]),
+    ], label='${./asset} / ${./fieldPath} @ ${./changedAt}',
+       desc_en='Append-only field-level change log for Asset records. Written by AfterModifyOccurrenceTrigger. Powers the Activity timeline tab with named, attributed, reversible change events.',
+       desc_fr="Journal de modifications au niveau champ pour les enregistrements Asset, append-only. Écrit par AfterModifyOccurrenceTrigger. Alimente l'onglet Chronologie d'activité avec des événements de modification nommés, attribués et réversibles."),
 ]
 
 
@@ -790,9 +900,24 @@ TABLES.append(T('Policy', 'Policies', 'Politiques', ['id', 'version'], [
     F('authoritativeReference', en='Authoritative reference', fr='Référence officielle', min=1, maxLen=2000),
 ], label='${./id} (${./version})', desc_en='Versioned catalog-only policy registry. No source enforcement. Bind exact active, currently effective versions; overlapping same-type policies require review, not automatic precedence.', trigger='com.on.ebx.catalog.ebx.trigger.PolicyRegistryTrigger'))
 
+TABLES.append(T('DQRuleRun', 'DQ Rule Runs', "Exécutions de règles qualité", ['id'], [
+    F('id', 'id', en='ID', fr='ID', min=1),
+    F('ruleLabel', en='Rule label', fr='Libellé de la règle', min=1, maxLen=255),
+    F('ruleType', en='Rule type', fr='Type de règle', min=1, default='NOT_NULL', enum=DQ_RULE_TYPES, maxLen=40),
+    F('asset', en='Asset', fr='Actif', min=1, fk='/root/Asset'),
+    F('column', en='Column', fr='Colonne', fk='/root/Column'),
+    F('executedAt', 'dateTime', en='Executed at', fr='Exécuté le', min=1),
+    F('status', en='Execution status', fr='Statut d’exécution', min=1, default='PASSED', enum=DQ_RUN_STATUS, maxLen=40),
+    F('recordsEvaluated', 'decimal', en='Records evaluated', fr='Enregistrements évalués'),
+    F('recordsFailed', 'decimal', en='Records failed', fr='Enregistrements en échec'),
+    F('passRate', 'decimal', en='Pass rate (%)', fr='Taux de succès (%)'),
+    F('failureSamples', 'text', en='Failure samples (JSON)', fr='Échantillons d’échec (JSON)', maxLen=20000),
+    F('executionMessage', 'text', en='Execution message', fr='Message d’exécution', maxLen=4000),
+    F('triggeredAlert', en='Triggered alert', fr='Alerte déclenchée', fk='/root/Alert'),
+], label='${./ruleLabel} on ${./asset} (${./status})', desc_en='Automated data quality rule execution records, failure logs, and pass rates.'))
 # Lot 25 (2026-09-19): output ports — publishing a whole data product, against a versioned contract,
 # to one channel (v1: Snowflake tables, or a NATIVE EBX read). Kept at the end of TABLES on purpose:
-# another session adds a Favorite table to this same file.
+# a Favorite table is added to this same file.
 TABLES.append(T('OutputPort', 'Output ports', 'Ports de sortie', ['id'], [
     F('id', 'id', en='Id', fr='Id', min=1),
     F('code', en='Code', fr='Code', maxLen=120, min=1, desc_en='e.g. COMPANY_360.SNOWFLAKE.', desc_fr='ex. COMPANY_360.SNOWFLAKE.'),
@@ -817,7 +942,7 @@ TABLES.append(T('OutputPort', 'Output ports', 'Ports de sortie', ['id'], [
     F('format', en='Format', fr='Format', maxLen=60, desc_en='Free text, e.g. "Snowflake tables", "Avro on Kafka".', desc_fr='Texte libre, ex. « Tables Snowflake », « Avro sur Kafka ».'),
     F('schemaUrl', en='Contract schema URL', fr='URL du schéma de contrat', maxLen=500),
     F('maxLagMinutes', 'int', en='Maximum lag (minutes)', fr='Retard maximal (minutes)', desc_en='Empty: freshness is not checked for this port.', desc_fr="Vide : la fraîcheur n'est pas contrôlée pour ce port."),
-    # Audit D-19: the publication used to cut every table at a hard-coded 10,000 rows.
+    # The publication used to cut every table at a hard-coded 10,000 rows.
     F('maxRecords', 'int', en='Rows per table (cap)', fr='Lignes par table (plafond)',
       desc_en='Most rows a publication sends for each table (1 to 200,000; the publisher caps there). Empty: the default of the module, 10,000 or -Debx.catalog.portMaxRecords. A table cut at the cap ends the publication with the status TRUNCATED, never as a plain success.',
       desc_fr="Nombre maximal de lignes envoyées par table à chaque publication (1 à 200 000 ; le publicateur plafonne là). Vide : la valeur par défaut du module, 10 000 ou -Debx.catalog.portMaxRecords. Une table coupée au plafond termine la publication avec le statut TRUNCATED, jamais en simple succès."),
@@ -844,7 +969,7 @@ TABLES.append(T('OutputPort', 'Output ports', 'Ports de sortie', ['id'], [
       desc_en='NATIVE: not applicable. No lastPublishedAt: never run. maxLagMinutes set and exceeded: late. Else on time.',
       desc_fr="NATIVE : non applicable. Sans lastPublishedAt : jamais exécuté. maxLagMinutes renseigné et dépassé : en retard. Sinon à l'heure.",
       function='com.on.ebx.catalog.ebx.OutputPortFreshnessFunction'),
-    # Audit D-20: who launched the last publication and who last changed what the port publishes. Written by code
+    # Who launched the last publication and who last changed what the port publishes. Written by code
     # only (OutputPorts.launchPublication, OutputPortTrigger); a hand edit of the launch stamp is put back.
     F('lastLaunchedBy', en='Last launched by', fr='Dernier lancement par', maxLen=120,
       desc_en='EBX user who launched the last publication or simulation of this port; "system" for the SLA task. Written by the module only.',
@@ -963,7 +1088,7 @@ for _t in TABLES:
     _t.recordForm = RECORD_FORM
 
 
-# Audit D-09 (2026-10-06): who may use the module. Appended after the record-form loop on purpose: the plain EBX form
+# 2026-10-06: who may use the module. Appended after the record-form loop on purpose: the plain EBX form
 # edits it (no catalog form), and only an EBX administrator may write it (CatalogSchemaExtensions).
 TABLES.append(T('AccessRight', 'Access rights', "Droits d'accès", ['profile'], [
     F('profile', en='Role', fr='Rôle', maxLen=120, min=1, enumClass='com.on.ebx.catalog.ebx.CatalogRoleEnumeration',
@@ -991,7 +1116,7 @@ TABLES.append(T('AccessRight', 'Access rights', "Droits d'accès", ['profile'], 
    desc_fr="Qui peut utiliser le catalogue de données : une ligne donne à un rôle de l'annuaire un droit sur les écrans, les outils MCP et les routes REST du module. Personne d'autre que l'administrateur EBX n'a de droit "
            "tant qu'une ligne (ou l'un des rôles par défaut CatalogConsumer, CatalogSteward, CatalogOwner, CatalogAdmin) ne le donne pas. Seul un administrateur EBX modifie cette table ; un changement s'applique en quelques secondes."))
 
-# Wave 10 (D-24 follow-up, 2026-10-07): the background tasks of the module (language-model passes), kept so that a restart
+# 2026-10-07: the background tasks of the module (language-model passes), kept so that a restart
 # does not lose them: a task still waiting or running when the server stopped reads INTERRUPTED at the next start. Written
 # by the module only (CatalogJobs), read only for everyone (each user sees their own, ADMINISTER all: BackgroundTaskAccessRule);
 # finished rows are purged after -Debx.catalog.jobs.retentionDays (30). Appended after the record-form loop: the plain EBX form.
@@ -1023,6 +1148,461 @@ TABLES.append(T('BackgroundTask', 'Background tasks', 'Tâches de fond', ['id'],
            'Written by the module only; each user reads their own tasks, a catalog administrator all of them. Finished tasks are deleted after 30 days (-Debx.catalog.jobs.retentionDays).',
    desc_fr="Les tâches de fond du catalogue (passes de modèle de langage lancées depuis un écran ou avec async=true) : qui a lancé quoi, quand, jusqu'où elle est allée et comment elle a fini. "
            "Écrites par le module seulement ; chaque utilisateur lit ses tâches, un administrateur du catalogue toutes. Les tâches finies sont supprimées après 30 jours (-Debx.catalog.jobs.retentionDays)."))
+
+
+# --------------------------------------------------------------------------- data quality (2026-11-25)
+# Data quality separates rule templates (business rules, linked to glossary terms) from rule occurrences (a rule on one data
+# element, with its latest score). Same split here, plus what only EBX can do: exact checks on every record of an EBX table and
+# the constraints of an EBX data model imported as enforced rules.
+def dq_score_fields(scope_en, scope_fr):
+    return [
+        F('dqScore', 'decimal', en='Data quality score (%)', fr='Score de qualité (%)',
+          desc_en='Weighted average of the latest scores of the quality rules of this %s (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run.' % scope_en,
+          desc_fr='Moyenne pondérée des derniers scores des règles qualité de %s (poids : faible 1, moyenne 2, haute 3, critique 5). Vide : aucune règle exécutée.' % scope_fr),
+        F('dqStatus', en='Data quality status', fr='Statut qualité', enum=DQ_SCORE_STATUS,
+          desc_en='Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold.',
+          desc_fr="Pire statut de ses règles qui comptent : BAD si une règle haute ou critique est sous son seuil acceptable."),
+        F('dqRuleCount', 'int', en='Quality rules', fr='Règles qualité'),
+        F('dqDimensions', 'text', en='Scores by dimension (JSON)', fr='Scores par dimension (JSON)', maxLen=4000,
+          desc_en='{"COMPLETENESS": 98.5, ...}: written with the score.', desc_fr='{"COMPLETENESS": 98.5, ...} : écrit avec le score.'),
+        F('dqUpdatedAt', 'dateTime', en='Quality score updated at', fr='Score qualité mis à jour le'),
+    ]
+
+def _table(name):
+    return next(t for t in TABLES if t.name == name)
+
+_table('Column').fields += dq_score_fields('column', 'la colonne')
+_table('Asset').fields += dq_score_fields('asset (all its columns)', "l'actif (toutes ses colonnes)") + [
+    F('dqOccurrences', en='Quality rules', fr='Règles qualité', max=0, assoc='/root/DQRuleOccurrence/asset',
+      columns=['/name', '/column', '/dimension', '/score', '/status', '/lastRunAt'])]
+_table('GlossaryTerm').fields += dq_score_fields('term (all the columns that carry it)', 'le terme (toutes les colonnes qui le portent)')
+_table('DataProduct').fields += dq_score_fields('product (all its member assets)', 'le produit (tous ses actifs membres)')
+
+_run = _table('DQRuleRun')
+_run.fields += [
+    F('occurrence', en='Rule occurrence', fr='Occurrence de règle', fk='/root/DQRuleOccurrence'),
+    F('dimension', en='Dimension', fr='Dimension', fk='/root/DQDimension'),
+    F('method', en='Measured', fr='Mesure', enum=DQ_MEASURED, default='PROFILE_ESTIMATE'),
+    F('score', 'decimal', en='Score (%)', fr='Score (%)', desc_en='Share of the evaluated records that pass.', desc_fr='Part des enregistrements évalués qui passent.'),
+    F('scoreStatus', en='Against target', fr='Par rapport à la cible', enum=DQ_SCORE_STATUS),
+    F('failedKeys', 'text', en='Failing records (JSON)', fr='Enregistrements en échec (JSON)', maxLen=20000,
+      desc_en='Primary keys of up to 50 failing records, for an EBX table (exact method).',
+      desc_fr="Clés primaires d'au plus 50 enregistrements en échec, pour une table EBX (méthode exacte)."),
+]
+
+TABLES.append(T('DQDimension', 'Data quality dimensions', 'Dimensions de qualité', ['code'], [
+    F('code', en='Code', fr='Code', maxLen=40, min=1, desc_en='COMPLETENESS, VALIDITY, UNIQUENESS, CONFORMITY, CONSISTENCY, ACCURACY, TIMELINESS, or your own.',
+      desc_fr='COMPLETENESS, VALIDITY, UNIQUENESS, CONFORMITY, CONSISTENCY, ACCURACY, TIMELINESS, ou la vôtre.'),
+    F('label', en='Label', fr='Libellé', maxLen=120, min=1),
+    F('description', 'text', en='Description', fr='Description', maxLen=2000),
+    F('position', 'int', en='Position', fr='Position', desc_en='Order on the quality tabs.', desc_fr='Ordre sur les onglets qualité.'),
+    F('templates', en='Rule templates', fr='Modèles de règles', max=0, assoc='/root/DQRuleTemplate/dimension', columns=['/code', '/name', '/ruleType', '/criticality', '/status']),
+], label='${./label}', desc_en='The axes data quality is measured on; every rule belongs to one.',
+   desc_fr="Les axes sur lesquels la qualité est mesurée ; chaque règle appartient à l'un d'eux."))
+
+TABLES.append(T('DQRuleTemplate', 'Data quality rule templates', 'Modèles de règles qualité', ['code'], [
+    F('code', en='Code', fr='Code', maxLen=80, min=1, desc_en='e.g. LEI_FORMAT, COUNTRY_ISO2.', desc_fr='ex. LEI_FORMAT, COUNTRY_ISO2.'),
+    F('name', en='Name', fr='Nom', maxLen=200, min=1, desc_en='The business rule in plain words: "A legal entity identifier has 20 characters".',
+      desc_fr="La règle métier en clair : « un identifiant d'entité juridique a 20 caractères »."),
+    F('description', 'text', en='Description', fr='Description', maxLen=4000),
+    F('dimension', en='Dimension', fr='Dimension', fk='/root/DQDimension', min=1),
+    F('ruleType', en='Rule type', fr='Type de règle', min=1, default='NOT_NULL', enum=DQ_RULE_TYPES),
+    F('expression', 'text', en='Expression', fr='Expression', maxLen=2000,
+      desc_en='Regex for a format, allowed values separated by | for an enumeration, an EBX XPath condition, or a comparison operator (<, <=, =, !=, >=, >) for a comparison.',
+      desc_fr="Regex pour un format, valeurs permises séparées par | pour une énumération, condition XPath EBX, ou opérateur (<, <=, =, !=, >=, >) pour une comparaison."),
+    F('minValue', en='Minimum', fr='Minimum', maxLen=80, desc_en='Lower bound (range), minimum length, or maximum age in days (freshness).',
+      desc_fr='Borne basse (plage), longueur minimale, ou âge maximal en jours (fraîcheur).'),
+    F('maxValue', en='Maximum', fr='Maximum', maxLen=80, desc_en='Upper bound (range) or maximum length.', desc_fr='Borne haute (plage) ou longueur maximale.'),
+    F('glossaryTerms', en='Glossary terms', fr='Termes du glossaire', max=0, fk='/root/GlossaryTerm',
+      desc_en='With automation on, every column that carries one of these terms gets this rule.',
+      desc_fr="Avec l'automatisation, chaque colonne qui porte l'un de ces termes reçoit cette règle."),
+    F('automation', 'boolean', en='Apply automatically', fr='Appliquer automatiquement', default='true',
+      desc_en='Create a rule occurrence on every column linked to one of the glossary terms, now and whenever a column gets the term.',
+      desc_fr='Créer une occurrence sur chaque colonne liée à un des termes, maintenant et chaque fois qu\'une colonne reçoit le terme.'),
+    F('policy', en='Policy', fr='Politique', maxLen=100, desc_en='Policy this rule evidences (Policy id).', desc_fr='Politique dont cette règle apporte la preuve (id de politique).'),
+    F('criticality', en='Criticality', fr='Criticité', min=1, default='MEDIUM', enum=DQ_CRITICALITY),
+    F('target', 'int', en='Target (%)', fr='Cible (%)', default='95', min=1, desc_en='Score at or above which the rule is Good.', desc_fr='Score à partir duquel la règle est bonne.'),
+    F('acceptable', 'int', en='Acceptable from (%)', fr='Acceptable à partir de (%)', default='80', min=1,
+      desc_en='Below this score the rule is Bad and raises an alert.', desc_fr='Sous ce score la règle est mauvaise et lève une alerte.'),
+    F('frequency', en='Run', fr='Exécution', min=1, default='DAILY', enum=DQ_FREQUENCY),
+    F('method', en='Measured', fr='Mesure', min=1, default='EBX_EXACT', enum=DQ_METHOD,
+      desc_en='EBX_EXACT falls back to PROFILE_ESTIMATE for a column outside this EBX instance.',
+      desc_fr='EBX_EXACT se replie sur PROFILE_ESTIMATE pour une colonne hors de cette instance EBX.'),
+    F('status', en='Status', fr='Statut', min=1, default='DRAFT', enum=GOVERNANCE_STATUS,
+      desc_en='Only approved templates are applied and run.', desc_fr='Seuls les modèles approuvés sont appliqués et exécutés.'),
+    person('owner', 'Rule owner', 'Responsable de la règle', 'Who answers for this rule.', 'Qui répond de cette règle.'),
+    F('occurrences', en='Occurrences', fr='Occurrences', max=0, assoc='/root/DQRuleOccurrence/template',
+      columns=['/column', '/score', '/status', '/failedRows', '/lastRunAt']),
+], label='${./name}', desc_en='Reusable business data quality rules: what good data means, for which glossary terms, with target, criticality and schedule.',
+   desc_fr="Règles qualité métier réutilisables : ce qu'est une bonne donnée, pour quels termes, avec cible, criticité et calendrier.",
+   trigger='com.on.ebx.catalog.ebx.trigger.DQRuleTemplateTrigger'))
+
+TABLES.append(T('DQRuleOccurrence', 'Data quality rules', 'Règles qualité', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('name', en='Name', fr='Nom', maxLen=255, min=1),
+    F('column', en='Column', fr='Colonne', fk='/root/Column', min=1, desc_en='The primary data element the rule checks.', desc_fr='Élément de donnée principal que la règle vérifie.'),
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset', desc_en='Set from the column.', desc_fr='Posé depuis la colonne.'),
+    F('secondaryColumn', en='Secondary column', fr='Colonne secondaire', fk='/root/Column',
+      desc_en='Reference column (reference check) or the column compared with (comparison).', desc_fr='Colonne de référence (contrôle de référence) ou colonne comparée (comparaison).'),
+    F('template', en='Rule template', fr='Modèle de règle', fk='/root/DQRuleTemplate'),
+    F('dimension', en='Dimension', fr='Dimension', fk='/root/DQDimension', min=1),
+    F('ruleType', en='Rule type', fr='Type de règle', min=1, default='NOT_NULL', enum=DQ_RULE_TYPES),
+    F('expression', 'text', en='Expression', fr='Expression', maxLen=2000),
+    F('minValue', en='Minimum', fr='Minimum', maxLen=80),
+    F('maxValue', en='Maximum', fr='Maximum', maxLen=80),
+    F('criticality', en='Criticality', fr='Criticité', min=1, default='MEDIUM', enum=DQ_CRITICALITY),
+    F('target', 'int', en='Target (%)', fr='Cible (%)', default='95', min=1),
+    F('acceptable', 'int', en='Acceptable from (%)', fr='Acceptable à partir de (%)', default='80', min=1),
+    F('frequency', en='Run', fr='Exécution', min=1, default='DAILY', enum=DQ_FREQUENCY),
+    F('method', en='Measured', fr='Mesure', min=1, default='EBX_EXACT', enum=DQ_METHOD),
+    F('enabled', 'boolean', en='Enabled', fr='Active', default='true'),
+    F('origin', en='Origin', fr='Origine', min=1, default='MANUAL', enum=DQ_ORIGIN),
+    F('externalProvider', en='External tool', fr='Outil externe', maxLen=80, desc_en='For example DBT or GREAT_EXPECTATIONS: the tool that sent the score.',
+      desc_fr='For example DBT or GREAT_EXPECTATIONS: the tool that sent the score.'),
+    F('technicalReference', en='Technical rule reference', fr='Référence technique de la règle', maxLen=255,
+      desc_en='The rule in the tool that measures it (external method).', desc_fr="La règle dans l'outil qui la mesure (méthode externe)."),
+    F('score', 'decimal', en='Score (%)', fr='Score (%)', desc_en='Latest score. With the manual method, type it here: a run is recorded.',
+      desc_fr='Dernier score. En méthode manuelle, saisissez-le ici : une exécution est enregistrée.'),
+    F('previousScore', 'decimal', en='Previous score (%)', fr='Score précédent (%)'),
+    F('totalRows', 'decimal', en='Rows evaluated', fr='Lignes évaluées'),
+    F('failedRows', 'decimal', en='Rows failed', fr='Lignes en échec'),
+    F('status', en='Against target', fr='Par rapport à la cible', default='NOT_RUN', enum=DQ_SCORE_STATUS),
+    F('lastRunAt', 'dateTime', en='Last run', fr='Dernière exécution'),
+    F('lastMethod', en='Last measured', fr='Dernière mesure', enum=DQ_MEASURED,
+      desc_en='How the last run really measured the rule: an exact rule on a column outside this instance is estimated, and a table above the record cap is partial.',
+      desc_fr="Comment la dernière exécution a réellement mesuré la règle : une règle exacte sur une colonne hors de cette instance est estimée, et une table au-delà du plafond est partielle."),
+    F('message', 'text', en='Last message', fr='Dernier message', maxLen=2000),
+    F('runs', en='Runs', fr='Exécutions', max=0, assoc='/root/DQRuleRun/occurrence', columns=['/executedAt', '/score', '/scoreStatus', '/recordsEvaluated', '/recordsFailed', '/method']),
+], label='${./name}', desc_en='A quality rule on one column, with its latest score: a rule occurrence.',
+   desc_fr="Une règle qualité sur une colonne, avec son dernier score : une occurrence de règle.",
+   trigger='com.on.ebx.catalog.ebx.trigger.DQRuleOccurrenceTrigger'))
+
+# ---------------------------------------------------------------------- data quality, round 2 (2026-11-26)
+# Beyond rules and scores: score trends, remediation tickets, notifications to followers, failed
+# rows written to a file, rules written in plain words, scorecards, rules by classification, domain scores, two-column rule
+# templates, and data observability (volume and freshness anomalies that learn from the steward's answers).
+DQ_SCOPE = [('COLUMN', 'Column', 'Colonne'), ('ASSET', 'Asset', 'Actif'), ('TERM', 'Glossary term', 'Terme du glossaire'),
+            ('PRODUCT', 'Data product', 'Produit de données'), ('DOMAIN', 'Domain', 'Domaine'), ('SCORECARD', 'Scorecard', 'Tableau de bord')]
+DQ_ISSUE_STATUS = [('OPEN', 'Open', 'Ouvert'), ('IN_PROGRESS', 'In progress', 'En cours'), ('RECOVERED', 'Score recovered, to verify', 'Score rétabli, à vérifier'),
+                   ('RESOLVED', 'Resolved', 'Résolu'), ('WONT_FIX', "Won't fix (accepted)", 'Non corrigé (accepté)')]
+DQ_PRIORITY = [('P1', 'P1 - urgent', 'P1 - urgent'), ('P2', 'P2 - high', 'P2 - haute'), ('P3', 'P3 - normal', 'P3 - normale'), ('P4', 'P4 - low', 'P4 - basse')]
+OBS_STATUS = [('LEARNING', 'Learning (not enough history)', 'Apprentissage (historique insuffisant)'), ('NORMAL', 'Normal', 'Normal'),
+              ('ANOMALY', 'Anomaly', 'Anomalie'), ('OFF', 'Not monitored', 'Non surveillé')]
+
+_ts = _table('TrustSettings')
+_ts.fields += [
+    F('dqAutoTickets', 'boolean', en='Open a ticket when a rule turns bad', fr='Ouvrir un ticket quand une règle devient mauvaise', default='false',
+      desc_en='A rule falling below its acceptable threshold opens a remediation ticket for its owner (or the column, asset or domain steward).',
+      desc_fr="Une règle qui passe sous son seuil acceptable ouvre un ticket de correction pour son responsable (ou le steward de la colonne, de l'actif ou du domaine)."),
+    F('dqAlerts', 'boolean', en='Raise data quality alerts', fr='Lever des alertes de qualité des données', default='false',
+      desc_en='A rule falling below acceptable, and a change of score for its followers, raise an alert (sent to the chat channel when one is configured). Off by default.',
+      desc_fr="Une règle qui passe sous le seuil acceptable, et un changement de score pour ses abonnés, lèvent une alerte (envoyée au canal de discussion s'il est configuré). Désactivé par défaut."),
+    F('dqTicketDueDays', 'int', en='Ticket due in (days)', fr='Échéance du ticket (jours)', default='5'),
+    F('dqNotifyChange', 'decimal', en='Notify followers of a change of (points)', fr='Prévenir les abonnés à partir de (points)', default='1',
+      desc_en='Followers of a rule are told when its score moves by at least this many points between two runs.',
+      desc_fr="Les abonnés d'une règle sont prévenus quand son score varie d'au moins ce nombre de points entre deux exécutions."),
+    F('dqExceptionFolder', en='Failed rows folder', fr='Dossier des lignes en échec', maxLen=500,
+      desc_en='Folder, under the root the administrator set with -Debx.catalog.dq.exceptionRoot, where every exact run writes the failing records of each rule (CSV, masked as on the rule page). Empty or outside that root: not written.',
+      desc_fr="Dossier, sous la racine fixée par l'administrateur avec -Debx.catalog.dq.exceptionRoot, où chaque exécution exacte écrit les enregistrements en échec de chaque règle (CSV, masqué comme sur la page de la règle). Vide ou hors de cette racine : non écrit."),
+    F('obsEnabled', 'boolean', en='Watch volume and freshness', fr='Surveiller volume et fraîcheur', default='false',
+      desc_en='The scheduled data quality task also measures the volume and freshness of every asset once a day and raises anomalies. Off by default.',
+      desc_fr="La tâche planifiée de qualité mesure aussi le volume et la fraîcheur de chaque actif une fois par jour et lève des anomalies. Désactivé par défaut."),
+    F('obsMinHistory', 'int', en='History before alerting (points)', fr='Historique avant alerte (points)', default='5',
+      desc_en='Number of row-count readings an asset needs before its volume is judged.', desc_fr="Nombre de relevés de lignes nécessaires avant de juger le volume d'un actif."),
+    F('obsSensitivity', 'decimal', en='Default band width', fr='Largeur de bande par défaut', default='3',
+      desc_en='Expected range = median ± this many median absolute deviations (at least 5% of the median). Answering "expected" on an alert widens the band of that asset.',
+      desc_fr="Plage attendue = médiane ± ce nombre d'écarts absolus médians (au moins 5 % de la médiane). Répondre « attendu » à une alerte élargit la bande de cet actif."),
+]
+
+_table('Domain').fields += dq_score_fields('domain (all its assets)', 'le domaine (tous ses actifs)')
+
+_tpl = _table('DQRuleTemplate')
+_tpl.fields += [
+    F('secondaryTerm', en='Second glossary term', fr='Second terme du glossaire', fk='/root/GlossaryTerm',
+      desc_en='For a two-column rule (comparison, cross-field): the column of the same table carrying this term is the second input.',
+      desc_fr='Pour une règle à deux colonnes (comparaison) : la colonne de la même table qui porte ce terme est la seconde entrée.'),
+    F('tags', en='Classifications', fr='Classifications', max=0, fk='/root/Tag',
+      desc_en='With automation on, every column classified with one of these tags also gets this rule.',
+      desc_fr="Avec l'automatisation, chaque colonne classée avec l'une de ces étiquettes reçoit aussi cette règle."),
+    F('followers', en='Followers', fr='Abonnés', max=0, fk='/root/Person',
+      desc_en='Told when a rule of this template turns bad, changes or recovers.', desc_fr="Prévenus quand une règle de ce modèle devient mauvaise, change ou se rétablit."),
+    F('parsedFrom', 'text', en='Built from the words', fr='Construite à partir du texte', maxLen=2000,
+      desc_en='The plain-words description the rule type and parameters were read from.', desc_fr='La description en clair dont le type et les paramètres ont été lus.'),
+]
+_occ = _table('DQRuleOccurrence')
+_occ.fields += [
+    F('followers', en='Followers', fr='Abonnés', max=0, fk='/root/Person',
+      desc_en='Told when the rule turns bad, changes by the notify threshold, or recovers (with the template followers and the asset watchers).',
+      desc_fr="Prévenus quand la règle devient mauvaise, varie du seuil de notification, ou se rétablit (avec les abonnés du modèle et ceux de l'actif)."),
+    F('exceptionFile', en='Failed rows file', fr='Fichier des lignes en échec', maxLen=500, desc_en='Written by the latest exact run.', desc_fr='Écrit par la dernière exécution exacte.'),
+    F('issues', en='Tickets', fr='Tickets', max=0, assoc='/root/DQIssue/occurrence', columns=['/title', '/status', '/priority', '/assignee', '/dueDate']),
+]
+_run.fields += [F('exceptionFile', en='Failed rows file', fr='Fichier des lignes en échec', maxLen=500)]
+
+TABLES.append(T('DQScoreSnapshot', 'Data quality score history', 'Historique des scores qualité', ['scope', 'scopeKey', 'day'], [
+    F('scope', en='Scope', fr='Portée', min=1, enum=DQ_SCOPE, maxLen=20),
+    F('scopeKey', en='Key', fr='Clé', maxLen=255, min=1),
+    F('day', 'date', en='Day', fr='Jour', min=1),
+    F('score', 'decimal', en='Score (%)', fr='Score (%)'),
+    F('status', en='Status', fr='Statut', enum=DQ_SCORE_STATUS),
+    F('ruleCount', 'int', en='Rules', fr='Règles'),
+    F('dimensions', 'text', en='Scores by dimension (JSON)', fr='Scores par dimension (JSON)', maxLen=4000),
+], label='${./scope} ${./scopeKey} ${./day}', desc_en='One score a day per column, asset, term, product, domain and scorecard: the trend charts.',
+   desc_fr='Un score par jour et par colonne, actif, terme, produit, domaine et tableau de bord : les courbes de tendance.'))
+
+TABLES.append(T('DQIssue', 'Data quality tickets', 'Tickets qualité', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('title', en='Title', fr='Titre', maxLen=255, min=1),
+    F('occurrence', en='Rule', fr='Règle', fk='/root/DQRuleOccurrence', min=1),
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset'),
+    F('column', en='Column', fr='Colonne', fk='/root/Column'),
+    F('status', en='Status', fr='Statut', min=1, default='OPEN', enum=DQ_ISSUE_STATUS),
+    F('priority', en='Priority', fr='Priorité', min=1, default='P3', enum=DQ_PRIORITY),
+    person('assignee', 'Assigned to', 'Assigné à', 'Who fixes the data.', 'Qui corrige les données.'),
+    F('origin', en='Opened', fr='Ouvert', default='MANUAL', enum=[('AUTO', 'Automatically (rule below acceptable)', 'Automatiquement (règle sous le seuil)'),
+                                                                  ('MANUAL', 'By hand', 'À la main')]),
+    F('openedBy', en='Opened by', fr='Ouvert par', maxLen=120),
+    F('openedAt', 'dateTime', en='Opened at', fr='Ouvert le'),
+    F('dueDate', 'date', en='Due', fr='Échéance'),
+    F('scoreAtOpen', 'decimal', en='Score when opened (%)', fr="Score à l'ouverture (%)"),
+    F('failedAtOpen', 'decimal', en='Failing rows when opened', fr="Lignes en échec à l'ouverture"),
+    F('latestScore', 'decimal', en='Latest score (%)', fr='Dernier score (%)'),
+    F('description', 'text', en='Description', fr='Description', maxLen=4000),
+    F('resolution', 'text', en='Resolution', fr='Résolution', maxLen=4000),
+    F('resolvedAt', 'dateTime', en='Resolved at', fr='Résolu le'),
+], label='#${./id} ${./title}', desc_en='Remediation tickets: a failing rule assigned to someone, with a due date, until its data is fixed.',
+   desc_fr="Tickets de correction : une règle en échec confiée à quelqu'un, avec une échéance, jusqu'à ce que ses données soient corrigées.",
+   trigger='com.on.ebx.catalog.ebx.trigger.DQIssueTrigger'))
+
+TABLES.append(T('DQScorecard', 'Data quality scorecards', 'Tableaux de bord qualité', ['code'], [
+    F('code', en='Code', fr='Code', maxLen=80, min=1),
+    F('name', en='Name', fr='Nom', maxLen=200, min=1),
+    F('description', 'text', en='Description', fr='Description', maxLen=4000),
+    person('owner', 'Owner', 'Responsable', 'Who answers for this scorecard.', 'Qui répond de ce tableau de bord.'),
+    F('assets', en='Assets', fr='Actifs', max=0, fk='/root/Asset', desc_en='Every rule of these assets counts.', desc_fr='Chaque règle de ces actifs compte.'),
+    F('glossaryTerms', en='Glossary terms', fr='Termes du glossaire', max=0, fk='/root/GlossaryTerm',
+      desc_en='Every rule on a column carrying one of these terms counts.', desc_fr="Chaque règle d'une colonne portant l'un de ces termes compte."),
+    F('rules', en='Rules', fr='Règles', max=0, fk='/root/DQRuleOccurrence', desc_en='Rules added one by one.', desc_fr='Règles ajoutées une à une.'),
+] + dq_score_fields('scorecard', 'le tableau de bord'),
+   label='${./name}', desc_en='A named set of rules across tables, terms and products, with its score and trend: a report for a regulation, a project or a team.',
+   desc_fr="Un ensemble nommé de règles sur plusieurs tables, termes et produits, avec son score et sa tendance : un rapport pour une réglementation, un projet ou une équipe.",
+   trigger='com.on.ebx.catalog.ebx.trigger.DQScorecardTrigger'))
+
+# data observability
+_table('Asset').fields += [
+    F('obsStatus', en='Observability', fr='Observabilité', enum=OBS_STATUS, default='LEARNING'),
+    F('obsExpectedMin', 'decimal', en='Expected rows from', fr='Lignes attendues de'),
+    F('obsExpectedMax', 'decimal', en='Expected rows to', fr='Lignes attendues à'),
+    F('obsSensitivity', 'decimal', en='Band width', fr='Largeur de bande',
+      desc_en='Empty: the default of the trust settings. Raised by one step each time a steward answers "expected" to a volume alert.',
+      desc_fr="Vide : la valeur par défaut des paramètres de confiance. Augmentée d'un cran chaque fois qu'un steward répond « attendu » à une alerte de volume."),
+    F('obsExpectedRefreshHours', 'decimal', en='Expected refresh every (hours)', fr='Rafraîchissement attendu toutes les (heures)',
+      desc_en='Learned from the history of updates; empty while learning.', desc_fr="Appris de l'historique des mises à jour ; vide pendant l'apprentissage."),
+    F('obsLastCheckAt', 'dateTime', en='Last observed', fr='Dernière observation'),
+    F('obsMessage', 'text', en='Observability message', fr="Message d'observabilité", maxLen=2000),
+]
+TABLES.append(T('AssetVolumeSnapshot', 'Volume and freshness readings', 'Relevés de volume et de fraîcheur', ['asset', 'day'], [
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset', min=1),
+    F('day', 'date', en='Day', fr='Jour', min=1),
+    F('rowCount', 'decimal', en='Rows', fr='Lignes'),
+    F('lastUpdatedAt', 'dateTime', en='Data last updated', fr='Données mises à jour le'),
+    F('origin', en='Read from', fr='Lu depuis', enum=[('EBX_EXACT', 'EBX table (exact)', 'Table EBX (exact)'), ('PROFILE', 'Profile', 'Profil'),
+                                                     ('SCAN', 'Scan', 'Scan')]),
+    F('anomaly', 'boolean', en='Anomaly', fr='Anomalie', default='false'),
+    F('baseline', 'boolean', en='New level confirmed', fr='Nouveau niveau confirmé', default='false',
+      desc_en='A steward answered Expected to the volume alert of that day: the expected range is learned again from this reading.',
+      desc_fr="Un steward a répondu Attendu à l'alerte de volume de ce jour : la plage attendue est réapprise à partir de ce relevé."),
+], label='${./asset} ${./day}', desc_en='Daily row count and last update of each asset: the history data observability learns its expected ranges from.',
+   desc_fr='Nombre de lignes et dernière mise à jour quotidiens de chaque actif : l\'historique dont l\'observabilité apprend ses plages attendues.'))
+
+_alert = _table('Alert')
+_kind = next(f for f in _alert.fields if f.name == 'kind')
+_kind.enum[-1:-1] = [('VOLUME_ANOMALY', 'Volume anomaly', 'Anomalie de volume'), ('FRESHNESS_ANOMALY', 'Freshness anomaly', 'Anomalie de fraîcheur'),
+                     ('DQ_CHANGE', 'Data quality score changed', 'Score qualité modifié')]
+_alert.fields += [
+    F('feedback', en='Your answer', fr='Votre réponse', enum=[('EXPECTED', 'Expected (widen the band)', 'Attendu (élargir la bande)'),
+                                                             ('REAL_ISSUE', 'Real issue (keep the band)', 'Vrai problème (garder la bande)')],
+      desc_en='For a volume or freshness anomaly: what the catalog learns from.', desc_fr="Pour une anomalie de volume ou de fraîcheur : ce dont le catalogue apprend."),
+    F('dqIssue', en='Ticket', fr='Ticket', fk='/root/DQIssue'),
+]
+
+# ---------------------------------------------------------------------- active metadata (2026-11-27)
+# The catalog acts on what it knows: a pipeline asks it before running (pipeline gate, a circuit breaker), classification and
+# descriptions are written back to the platform after a steward approves (metadata push), and stewards set their own
+# "when this happens, if this matches, do that" rules (automation rules), each firing logged.
+GATE_MODE = [('OFF', 'Off (always pass)', 'Désactivée (passe toujours)'), ('WARN', 'Warn (pass, with the reasons)', 'Avertir (passe, avec les raisons)'),
+             ('BLOCK', 'Block (stop the pipeline)', 'Bloquer (arrêter le pipeline)')]
+GATE_VERDICT = [('PASS', 'Pass', 'Passe'), ('WARN', 'Pass with warnings', 'Passe avec avertissements'), ('BLOCK', 'Blocked', 'Bloqué')]
+PUSH_KIND = [('DESCRIPTIONS', 'Descriptions, terms and classification as comments', 'Descriptions, termes et classification en commentaires'),
+             ('TAGS', 'Classification as platform tags', 'Classification en étiquettes de la plateforme'),
+             ('ACCESS', 'Masking or column access for a role', "Masquage ou accès par colonne pour un rôle")]
+PUSH_STATUS = [('DRAFT', 'To approve', 'À approuver'), ('APPROVED', 'Approved, to apply', 'Approuvé, à appliquer'),
+               ('APPLIED', 'Applied on the platform', 'Appliqué sur la plateforme'), ('FAILED', 'Failed on the platform', 'Échec sur la plateforme'),
+               ('REJECTED', 'Rejected', 'Rejeté')]
+AUTO_EVENT = [('COLUMN_CLASSIFIED', 'A column is classified', 'Une colonne est classifiée'),
+              ('COLUMN_TERM_LINKED', 'A column gets a glossary term', 'Une colonne reçoit un terme du glossaire'),
+              ('DQ_RULE_BAD', 'A quality rule falls below acceptable', 'Une règle qualité passe sous le seuil'),
+              ('DQ_RULE_RECOVERED', 'A quality rule recovers', 'Une règle qualité se rétablit'),
+              ('ANOMALY_RAISED', 'A volume or freshness anomaly is raised', 'Une anomalie de volume ou de fraîcheur est levée'),
+              ('GATE_BLOCKED', 'A pipeline gate blocks', 'Une porte de pipeline bloque')]
+
+_table('Asset').fields += [
+    F('gateMode', en='Pipeline gate', fr='Porte de pipeline', default='OFF', enum=GATE_MODE,
+      desc_en='What a pipeline that asks the catalog before running hears when this asset is unhealthy.',
+      desc_fr="Ce qu'entend un pipeline qui interroge le catalogue avant de s'exécuter quand cet actif n'est pas sain."),
+    F('gateMinScore', 'decimal', en='Gate: minimum quality score (%)', fr='Porte : score qualité minimum (%)',
+      desc_en='Empty: only critical or high rules below acceptable, freshness anomalies and urgent tickets count.',
+      desc_fr="Vide : seules comptent les règles critiques ou hautes sous le seuil, les anomalies de fraîcheur et les tickets urgents."),
+    F('gateVerdict', en='Gate: last verdict', fr='Porte : dernier verdict', enum=GATE_VERDICT),
+    F('gateCheckedAt', 'dateTime', en='Gate: last checked', fr='Porte : dernière vérification'),
+]
+TABLES.append(T('PipelineGateCheck', 'Pipeline gate checks', 'Vérifications de porte de pipeline', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset', min=1),
+    F('job', en='Pipeline or job', fr='Pipeline ou job', maxLen=255),
+    F('checkedAt', 'dateTime', en='Checked at', fr='Vérifié le', min=1),
+    F('verdict', en='Verdict', fr='Verdict', min=1, enum=GATE_VERDICT),
+    F('mode', en='Gate mode', fr='Mode de la porte', enum=GATE_MODE),
+    F('score', 'decimal', en='Quality score (%)', fr='Score qualité (%)'),
+    F('reasons', 'text', en='Reasons', fr='Raisons', maxLen=4000),
+    F('caller', en='Asked by', fr='Demandé par', maxLen=120),
+], label='${./asset} ${./checkedAt}', desc_en='Every time a pipeline asked the catalog whether it may run on an asset, and what it was told.',
+   desc_fr="Chaque fois qu'un pipeline a demandé au catalogue s'il pouvait s'exécuter sur un actif, et ce qui lui a été répondu."))
+
+TABLES.append(T('MetadataPush', 'Pushes to platforms', 'Envois vers les plateformes', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('title', en='Title', fr='Titre', maxLen=255, min=1),
+    F('source', en='Platform (source)', fr='Plateforme (source)', fk='/root/Source', min=1),
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset', desc_en='Empty: every asset of the source.', desc_fr='Vide : tous les actifs de la source.'),
+    F('kinds', en='What is written', fr='Ce qui est écrit', max=0, enum=PUSH_KIND),
+    F('role', en='Role', fr='Rôle', maxLen=120, desc_en='The platform role whose access is restricted (ACCESS).', desc_fr='Le rôle de la plateforme dont l\'accès est restreint (ACCESS).'),
+    F('status', en='Status', fr='Statut', min=1, default='DRAFT', enum=PUSH_STATUS),
+    F('origin', en='Prepared', fr='Préparé', default='MANUAL', enum=[('MANUAL', 'By hand', 'À la main'), ('AUTOMATION', 'By an automation rule', "Par une règle d'automatisation")]),
+    F('automationRule', en='Automation rule', fr="Règle d'automatisation", fk='/root/AutomationRule'),
+    F('statements', 'int', en='Statements', fr='Instructions'),
+    F('sqlText', 'text', en='SQL', fr='SQL', maxLen=200000),
+    F('preparedBy', en='Prepared by', fr='Préparé par', maxLen=120),
+    F('preparedAt', 'dateTime', en='Prepared at', fr='Préparé le'),
+    F('approvedBy', en='Decided by', fr='Décidé par', maxLen=120,
+      desc_en='Who approved or rejected the push: never who prepared it.', desc_fr="Qui a approuvé ou rejeté l'envoi : jamais qui l'a préparé."),
+    F('approvedAt', 'dateTime', en='Decided at', fr='Décidé le'),
+    F('appliedAt', 'dateTime', en='Applied at', fr='Appliqué le'),
+    F('result', 'text', en='Result', fr='Résultat', maxLen=8000),
+], label='${./title}', desc_en='Catalog metadata to write back to a platform: prepared by one steward and approved by another, with its SQL. The catalog does not run it; the statuses Applied and Failed and the fields Applied at and Result are not used yet.',
+   desc_fr='Des métadonnées du catalogue à écrire sur une plateforme : préparées par un steward et approuvées par un autre, avec leur SQL. Le catalogue ne l’exécute pas ; les statuts Appliqué et Échec et les champs Appliqué le et Résultat ne sont pas encore utilisés.',
+   trigger='com.on.ebx.catalog.ebx.trigger.MetadataPushTrigger'))
+
+TABLES.append(T('AutomationRule', 'Automation rules', "Règles d'automatisation", ['code'], [
+    F('code', en='Code', fr='Code', maxLen=80, min=1),
+    F('name', en='Name', fr='Nom', maxLen=200, min=1),
+    F('active', 'boolean', en='Active', fr='Active', default='true'),
+    F('description', 'text', en='Description', fr='Description', maxLen=4000),
+    F('event', en='When', fr='Quand', min=1, enum=AUTO_EVENT),
+    F('ifSensitivity', en='If the classification is', fr='Si la classification est', max=0, enum=SENSITIVITY),
+    F('ifGlossaryTerms', en='If the glossary term is', fr='Si le terme du glossaire est', max=0, fk='/root/GlossaryTerm'),
+    F('ifDomain', en='If the domain is', fr='Si le domaine est', fk='/root/Domain'),
+    F('ifMinCriticality', en='If the rule is at least', fr='Si la règle est au moins', enum=DQ_CRITICALITY),
+    F('notify', en='Notify', fr='Prévenir', max=0, fk='/root/Person'),
+    F('notifyOwners', 'boolean', en='Notify the owner and steward of the asset', fr="Prévenir le responsable et le steward de l'actif", default='false'),
+    F('openTicket', 'boolean', en='Open a quality ticket', fr='Ouvrir un ticket qualité', default='false'),
+    F('setGate', en='Set the pipeline gate to', fr='Mettre la porte de pipeline à', enum=GATE_MODE),
+    F('preparePush', en='Prepare a push to the platform', fr='Préparer un envoi vers la plateforme', max=0, enum=PUSH_KIND),
+    F('pushRole', en='Role for the push', fr="Rôle pour l'envoi", maxLen=120),
+    F('fireCount', 'int', en='Fired', fr='Déclenchée', default='0'),
+    F('lastFiredAt', 'dateTime', en='Last fired', fr='Dernier déclenchement'),
+    F('editedBy', en='Last edited by', fr='Dernière modification par', maxLen=120,
+      desc_en='Who last changed this rule by hand (firing it does not count). They may not approve a push the rule prepares.',
+      desc_fr="Qui a modifié cette règle à la main en dernier (son déclenchement ne compte pas). Cette personne ne peut pas approuver un envoi que la règle prépare."),
+    person('owner', 'Owner', 'Responsable', 'Who answers for this rule.', 'Qui répond de cette règle.'),
+], label='${./name}', desc_en='When something happens in the catalog and the conditions match, the catalog acts: notify, open a ticket, set the pipeline gate, prepare a push to the platform.',
+   desc_fr="Quand un événement survient dans le catalogue et que les conditions correspondent, le catalogue agit : prévenir, ouvrir un ticket, régler la porte de pipeline, préparer un envoi vers la plateforme.",
+   trigger='com.on.ebx.catalog.ebx.trigger.AutomationRuleTrigger'))
+
+TABLES.append(T('AutomationRun', 'Automation log', "Journal d'automatisation", ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('rule', en='Rule', fr='Règle', fk='/root/AutomationRule', min=1),
+    F('event', en='Event', fr='Événement', enum=AUTO_EVENT),
+    F('firedAt', 'dateTime', en='Fired at', fr='Déclenchée le', min=1),
+    F('asset', en='Asset', fr='Actif', fk='/root/Asset'),
+    F('column', en='Column', fr='Colonne', fk='/root/Column'),
+    F('subject', en='About', fr='À propos de', maxLen=500),
+    F('actions', 'text', en='What it did', fr="Ce qu'elle a fait", maxLen=4000),
+    F('outcome', en='Outcome', fr='Résultat', enum=[('DONE', 'Done', 'Fait'), ('PARTLY', 'Partly done', 'Fait en partie'), ('FAILED', 'Failed', 'Échec')]),
+], label='${./rule} ${./firedAt}', desc_en='Every time an automation rule fired: on what, and what it did.',
+   desc_fr="Chaque déclenchement d'une règle d'automatisation : sur quoi, et ce qu'elle a fait."))
+
+_kind.enum[-1:-1] = [('GATE_BLOCKED', 'Pipeline blocked by the catalog', 'Pipeline bloqué par le catalogue'),
+                     ('AUTOMATION', 'Automation rule', "Règle d'automatisation"), ('METADATA_PUSH', 'Push to a platform', 'Envoi vers une plateforme')]
+
+# ---- dq9: glossary depth (term suggestions: GlossaryMatching), certification, asset approval, value frequencies,
+# saved searches and dashboards)
+TERM_TYPE = [('BUSINESS_TERM', 'Business term', 'Terme métier'), ('METRIC', 'Metric', 'Indicateur'), ('KPI', 'Key performance indicator', 'Indicateur clé de performance')]
+_table('GlossaryTerm').fields += [
+    F('termType', en='Type', fr='Type', default='BUSINESS_TERM', enum=TERM_TYPE),
+    F('criticalDataElement', 'boolean', en='Critical data element', fr='Élément de données critique', default='false',
+      desc_en='Data the business cannot run without: its columns get stricter quality and review.',
+      desc_fr="Une donnée sans laquelle l'activité ne tourne pas : ses colonnes ont une qualité et une revue plus strictes."),
+    F('formula', 'text', en='Formula (metrics)', fr='Formule (indicateurs)', maxLen=4000),
+    F('unit', en='Unit (metrics)', fr='Unité (indicateurs)', maxLen=80),
+]
+_table('Domain').fields += [
+    F('parent', en='Parent domain', fr='Domaine parent', fk='/root/Domain',
+      desc_en='Empty for a top-level domain; set for a sub-domain.', desc_fr='Vide pour un domaine de premier niveau ; renseigné pour un sous-domaine.'),
+]
+_table('Asset').fields += [
+    F('certified', 'boolean', en='Certified', fr='Certifié', default='false'),
+    F('certifiedBy', en='Certified by', fr='Certifié par', maxLen=120),
+    F('certifiedAt', 'dateTime', en='Certified on', fr='Certifié le'),
+    F('certifiedUntil', 'date', en='Certified until', fr="Certifié jusqu'au",
+      desc_en='Empty: no end date. After this date the certification lapses.', desc_fr='Vide : sans fin. Après cette date la certification expire.'),
+    F('certificationNote', 'text', en='Certification note', fr='Note de certification', maxLen=2000),
+    F('approvalStatus', en='Onboarding approval', fr="Approbation d'intégration", default='APPROVED',
+      enum=[('PENDING', 'Waiting for a steward', 'En attente d’un steward'), ('APPROVED', 'Approved', 'Approuvé'), ('REJECTED', 'Rejected', 'Rejeté')],
+      desc_en='When asset approval is on, an asset a scan brings in waits here until a steward approves it.',
+      desc_fr="Quand l'approbation des actifs est active, un actif apporté par un scan attend ici qu'un steward l'approuve."),
+    F('approvalDecidedBy', en='Approval decided by', fr='Approbation décidée par', maxLen=120),
+]
+_table('ProfileSnapshot').fields += [
+    F('topValues', 'text', en='Most frequent values', fr='Valeurs les plus fréquentes', maxLen=8000,
+      desc_en='One line per value: value, count. The 20 most frequent. Filled only for a column classified Public or Internal.', desc_fr='Une ligne par valeur : valeur, nombre. Les 20 plus fréquentes. Renseigné seulement pour une colonne classée Public ou Interne.'),
+    F('patterns', 'text', en='Patterns', fr='Motifs', maxLen=8000,
+      desc_en='One line per pattern: pattern (A letter, a lower-case letter written a, 9 digit), count.',
+      desc_fr='Une ligne par motif : motif (A lettre, a minuscule, 9 chiffre), nombre.'),
+]
+_table('GovernanceSettings').fields += [
+    F('assetApproval', 'boolean', en='New assets wait for a steward', fr="Les nouveaux actifs attendent un steward", default='false',
+      desc_en='On: an asset found by a scan is marked waiting until a steward approves it.',
+      desc_fr="Activé : un actif trouvé par un scan est marqué en attente jusqu'à ce qu'un steward l'approuve."),
+]
+TABLES.append(T('SavedSearch', 'Saved searches', 'Recherches enregistrées', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('name', en='Name', fr='Nom', maxLen=200, min=1),
+    F('query', 'text', en='Query', fr='Requête', maxLen=4000, min=1),
+    F('owner', en='Owner (login)', fr='Propriétaire (identifiant)', maxLen=120),
+    F('shared', 'boolean', en='Shared with everyone', fr='Partagée avec tous', default='false'),
+    F('createdAt', 'dateTime', en='Created on', fr='Créée le'),
+], label='${./name}', desc_en='A catalog search kept by a user, to run again or to feed a dashboard widget.',
+   desc_fr="Une recherche du catalogue gardée par un utilisateur, pour la relancer ou alimenter un widget de tableau de bord."))
+TABLES.append(T('DashboardWidget', 'Dashboard widgets', 'Widgets de tableau de bord', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('owner', en='Owner (login)', fr='Propriétaire (identifiant)', maxLen=120),
+    F('title', en='Title', fr='Titre', maxLen=200, min=1),
+    F('kind', en='Shows', fr='Affiche', min=1, default='COUNT',
+      enum=[('COUNT', 'A count', 'Un nombre'), ('LIST', 'A list', 'Une liste'), ('BREAKDOWN', 'A breakdown by a field', 'Une répartition par champ'),
+            ('DQ', 'Data quality scores', 'Scores de qualité'), ('PENDING', 'What waits for me', "Ce qui m'attend")]),
+    F('search', en='Saved search', fr='Recherche enregistrée', fk='/root/SavedSearch'),
+    F('breakdownBy', en='Breakdown by', fr='Répartition par',
+      enum=[('kind', 'Kind', 'Type'), ('domain', 'Domain', 'Domaine'), ('sensitivity', 'Classification', 'Classification'),
+            ('source', 'Source', 'Source'), ('dqStatus', 'Quality status', 'Statut qualité'), ('certified', 'Certified', 'Certifié')]),
+    F('position', 'int', en='Position', fr='Position', default='0'),
+    F('width', en='Width', fr='Largeur', default='1', enum=[('1', 'One column', 'Une colonne'), ('2', 'Two columns', 'Deux colonnes'), ('3', 'Full width', 'Pleine largeur')]),
+], label='${./title}', desc_en='A widget on a user\'s catalog dashboard.', desc_fr="Un widget du tableau de bord du catalogue d'un utilisateur."))
+
+# the data quality tables are appended after the record-form loop: give them the catalog form (hero band, sections, tabs)
+for _name in ('DQDimension', 'DQRuleTemplate', 'DQRuleOccurrence', 'DQIssue', 'DQScorecard', 'AssetVolumeSnapshot', 'PipelineGateCheck', 'MetadataPush',
+              'AutomationRule', 'AutomationRun', 'SavedSearch', 'DashboardWidget'):
+    _table(_name).recordForm = RECORD_FORM
+
 
 def render():
     out = [HEADER.rstrip('\n')]

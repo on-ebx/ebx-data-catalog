@@ -2,7 +2,7 @@
 # One-shot installation of the sample data, on an instance where the module runs with its default
 # settings (no -Debx.catalog.seedDemo): H2 warehouse, demo connector and source, scan / sample /
 # profile flows, ownership and glossary, lineage and pipelines, then the ON EBX instance itself (seed_ebx.py) scanned live through the EBX connector, the
-# Company 360 output port to Snowflake (seed_ports.py, lot 25 - needs the Snowflake connector configured and the
+# Company 360 output port to Snowflake (seed_ports.py - needs the Snowflake connector configured and the
 # OutputPort/ProductField tables deployed, skipped otherwise), and the OpenLineage sink + publication flow that
 # make the marketplace follow the data flows (seed_publication.py). Every step is idempotent, so the
 # script can be replayed. Prerequisites: EBX up with ebx-connectors and ebx-data-catalog, the H2 TCP

@@ -144,6 +144,23 @@ public final class CatalogRights
 		// audit D-24: a job's state and its cancel; only its owner (or a catalog administrator) sees it (CatalogJobs.find)
 		routes.put("GET /v1/jobs/{id}", Right.CONSUME);
 		routes.put("POST /v1/jobs/{id}/cancel", Right.CONSUME);
+		// data quality: the failing records of a rule; also the EBX read permission on the rule and on each record listed
+		routes.put("GET /v1/dq/rules/{id}/failing.csv", Right.CONSUME);
+		// data preview of a table of this instance: also the EBX read permission on the asset, the table and each record; sensitive values masked
+		routes.put("POST /v1/preview", Right.CONSUME);
+		// classification of a source as Snowflake or Databricks policy SQL: a steward reviews it before an administrator runs it
+		routes.put("GET /v1/policies/sources/{id}.sql", Right.STEWARD);
+		// active metadata: a pipeline asks before it runs on an asset it may read; the check is logged by the module
+		routes.put("GET /v1/gate", Right.CONSUME);
+		// dq9 (2026-11-29): search with the query language, saved searches and the personal dashboard; each reads with the
+		// caller's permissions, and a user only changes their own saved searches and widgets
+		routes.put("GET /v1/search", Right.CONSUME);
+		routes.put("GET /v1/searches", Right.CONSUME);
+		routes.put("POST /v1/searches", Right.CONSUME);
+		routes.put("DELETE /v1/searches/{id}", Right.CONSUME);
+		routes.put("GET /v1/dashboard", Right.CONSUME);
+		routes.put("POST /v1/dashboard/widgets", Right.CONSUME);
+		routes.put("DELETE /v1/dashboard/widgets/{id}", Right.CONSUME);
 		ROUTES = Collections.unmodifiableMap(routes);
 
 		final Map<String, String> open = new LinkedHashMap<String, String>();
@@ -158,6 +175,8 @@ public final class CatalogRights
 
 		final Map<String, Right> services = new LinkedHashMap<String, Right>();
 		services.put("CatalogHome", Right.CONSUME);
+		services.put("CatalogSearch", Right.CONSUME);
+		services.put("CatalogDashboard", Right.CONSUME);
 		services.put("DataMarketplace", Right.CONSUME);
 		services.put("AssetExplorer", Right.CONSUME);
 		services.put("SourceExplorer", Right.CONSUME);
@@ -170,7 +189,14 @@ public final class CatalogRights
 		services.put("GlossaryReview", Right.STEWARD);
 		services.put("GlossaryEdit", Right.STEWARD);
 		services.put("ProductWizard", Right.OWN);
+		// 2026-12-01: adding a source is an administrator's task (user guide section 11)
+		services.put("SourceWizard", Right.ADMINISTER);
 		services.put("BulkGovernance", Right.ADMINISTER);
+		// data quality: running rules and importing model rules is the steward's work
+		services.put("DataQuality", Right.STEWARD);
+		// suggested lineage and policies as SQL; usage analytics of the catalog
+		services.put("CatalogTools", Right.STEWARD);
+		services.put("CatalogUsage", Right.STEWARD);
 		SERVICES = Collections.unmodifiableMap(services);
 
 		final Map<String, Right> panes = new LinkedHashMap<String, Right>();

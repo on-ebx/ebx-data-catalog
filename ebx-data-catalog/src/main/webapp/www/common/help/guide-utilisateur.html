@@ -13,7 +13,8 @@
 <nav class="help-top" aria-label="help"><span>ON EBX Data Catalog <span id="help-version"></span></span><a href="user-guide.html" hreflang="en">Full guide in English</a></nav>
 <main>
 <h1 id="on-ebx-data-catalog-guide-de-lutilisateur-resume">ON EBX Data Catalog — guide de l’utilisateur (résumé)</h1>
-<p>Mis à jour le 7 octobre 2026. Ce résumé reprend l’essentiel du guide complet, en anglais
+<p>Mis à jour le 7 octobre 2026, complété le 1er décembre 2026 (sections 11 à 17 : recherche, qualité des données, surveillance,
+contrôle des pipelines, automatisation, envois, certification, usage). Ce résumé reprend l’essentiel du guide complet, en anglais
 (<a href="user-guide.html">user-guide.html</a>), qui détaille chaque écran. Ce que vous voyez dépend de la version installée, du
 modèle et de vos droits.</p>
 <h2 id="1-a-quoi-sert-le-catalogue">1. À quoi sert le catalogue</h2>
@@ -52,6 +53,11 @@ le lineage colonne par colonne, détecte les données personnelles, alerte les b
 <td>Jobs, exécutions</td>
 <td>ce qui déplace les données</td>
 </tr>
+<tr>
+<td><strong>Qualité des données</strong></td>
+<td>Règles qualité, tickets, tableaux de bord qualité, modèles de règles, relevés de volume et de fraîcheur, usage du catalogue, règles d’automatisation, envois vers les plateformes</td>
+<td>stewards (sections 12 à 17)</td>
+</tr>
 </tbody>
 </table>
 <p><strong>L’accueil</strong> montre les comptes (actifs, produits, termes, sources), l’état des analyses des sources, les actifs de
@@ -68,6 +74,13 @@ gouvernance.</p>
 <p>Les <strong>explorateurs</strong> (Catalog › Assets, Catalog › Sources, Marketplace › Data products) présentent tout l’inventaire,
 avec des facettes qui comptent ce que garde chaque valeur, un tri, cartes ou liste. L’<strong>étoile</strong> d’une carte l’épingle dans
 <strong>Mes favoris</strong> (200 au plus, personnels ; un favori ne donne aucun accès).</p>
+<p><strong>Ajouter une source</strong> (administrateurs) : <strong>Catalog › New source</strong>, ou <strong>+ Nouvelle source</strong> dans l’explorateur des sources.
+Quatre étapes : la <strong>connexion</strong> (une carte par connexion du module Connectors, celles que le catalogue sait scanner
+d’abord ; une connexion absente se crée dans Connectors, dans un autre onglet, puis <strong>Rafraîchir la liste</strong> garde la saisie),
+la <strong>description</strong> (nom, identifiant et plateforme proposés d’après la connexion ; l’identifiant ne change plus ensuite), le
+<strong>périmètre</strong> (schémas, espaces de travail Power BI ou dataspaces selon la plateforme, espace de noms du lineage, ordres
+d’ouverture et de fermeture des accès) et le <strong>récapitulatif</strong>. La page suivante liste les flux créés et propose <strong>Lancer le
+premier scan</strong>. <strong>Vue tableau</strong> ouvre la table EBX sans quitter la perspective.</p>
 <h2 id="4-comprendre-un-actif">4. Comprendre un actif</h2>
 <p>Le formulaire d’un actif s’organise en onglets : bandeau et compteurs, <strong>Colonnes</strong> (type, terme du glossaire, étiquettes,
 taux de valeurs nulles et son historique, dates de profilage, d’analyse et de rafraîchissement), <strong>Lineage</strong> (amont, aval,
@@ -108,12 +121,12 @@ en arrière-plan.</p>
 <tr>
 <td><strong>CONSUME</strong></td>
 <td>CatalogConsumer</td>
-<td>accueil, marketplace et demandes d’accès, explorateurs, glossaire, favoris, vues de lineage, contrats, outils MCP</td>
+<td>accueil, marketplace et demandes d’accès, explorateurs, glossaire, favoris, vues de lineage, contrats, outils MCP ; recherche avec conditions, recherches enregistrées et tableau de bord ; onglet Qualité des données ; enregistrements en échec d’une règle, dans la limite de vos droits sur la table ; demande au contrôle des pipelines</td>
 </tr>
 <tr>
 <td><strong>STEWARD</strong></td>
 <td>CatalogSteward</td>
-<td>en plus : revues d’étiquettes et de glossaire, demande de modification du glossaire, modèle de langage sur un actif revu, politiques</td>
+<td>en plus : revues d’étiquettes et de glossaire, demande de modification du glossaire, modèle de langage sur un actif revu, politiques ; services Qualité des données et Outils du catalogue, page Usage du catalogue ; règles, modèles, tickets, règles d’automatisation, envois ; réponse aux alertes de volume et de fraîcheur</td>
 </tr>
 <tr>
 <td><strong>OWN</strong></td>
@@ -123,7 +136,7 @@ en arrière-plan.</p>
 <tr>
 <td><strong>ADMINISTER</strong></td>
 <td>CatalogAdmin</td>
-<td>en plus : gouvernance en masse, aperçu des données, réglages, ingestion OpenLineage</td>
+<td>en plus : gouvernance en masse, aperçu des données, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath)</td>
 </tr>
 </tbody>
 </table>
@@ -151,6 +164,475 @@ graphe, les flèches passent d’un actif à l’autre, <strong>Entrée</strong>
 <strong>Début</strong> revient à l’actif. Dans la <strong>vue radiale</strong> : les flèches passent d’une carte à l’autre, <strong>Entrée</strong> ou <strong>Espace</strong>
 ouvre le détail, <strong>Échap</strong> le ferme, <strong>[</strong> et <strong>]</strong> font tourner les anneaux. Chaque carte et chaque lien nomment leur
 origine en toutes lettres et chaque origine a son propre motif de trait.</p>
+<h2 id="11-rechercher-avec-des-conditions-garder-ses-recherches">11. Rechercher avec des conditions, garder ses recherches</h2>
+<p><strong>Où.</strong> <strong>Marketplace › Recherche</strong> (ou <strong>Catalogue › Table des actifs</strong>, puis <strong>Actions › Rechercher dans le catalogue</strong>), droit CONSUME. La page cherche
+parmi les actifs que vous pouvez lire, et seulement eux : « Toutes les conditions doivent être remplies. La recherche ne
+porte que sur les actifs que vous pouvez lire. »</p>
+<p><strong>Écrire une requête.</strong> Exemple proposé par la page : <code>customer kind:table sensitivity:confidential -tag:PII</code>.</p>
+<ul>
+<li>Les conditions sont séparées par des espaces et doivent <strong>toutes</strong> être remplies ; il n’y a pas de OR.</li>
+<li>Un mot trouve les actifs qui le contiennent ; une expression se met entre guillemets (<code>"legal entity"</code>). Majuscules et
+  accents ne comptent pas : <code>qualite</code> trouve « Qualité ». Les actifs trouvés seulement par le nom d’une de leurs colonnes ou
+  par un terme du glossaire viennent après les autres dans la liste.</li>
+<li>Une condition s’écrit <code>champ:valeur</code>, sans espace autour des deux-points. Un signe moins devant l’exclut (<code>-tag:PII</code>).</li>
+<li><code>&gt;</code>, <code>&gt;=</code>, <code>&lt;</code>, <code>&lt;=</code> comparent des nombres et des dates (<code>trust&gt;=70</code>, <code>updated&gt;2026-11-01</code>).</li>
+<li>Ni la casse ni les accents ne comptent. Les codes sont ceux qui sont stockés, en anglais : <code>kind:view</code>, pas <code>kind:vue</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Champ</th>
+<th>Trouve les actifs…</th>
+<th>Exemple</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kind</code> (ou <code>type</code>)</td>
+<td>de cette nature</td>
+<td><code>kind:table</code></td>
+</tr>
+<tr>
+<td><code>domain</code>, <code>source</code> (ou <code>platform</code>), <code>owner</code>, <code>steward</code></td>
+<td>dont le domaine, la source, le responsable ou le steward contient la valeur</td>
+<td><code>domain:Finance</code></td>
+</tr>
+<tr>
+<td><code>sensitivity</code> (ou <code>classification</code>), <code>tag</code>, <code>status</code></td>
+<td>de cette classification, portant cette étiquette, de ce statut</td>
+<td><code>sensitivity:confidential</code></td>
+</tr>
+<tr>
+<td><code>name</code>, <code>description</code></td>
+<td>dont le nom ou la description contient la valeur</td>
+<td><code>name:customer</code></td>
+</tr>
+<tr>
+<td><code>column</code>, <code>term</code>, <code>cde</code></td>
+<td>ayant une colonne de ce nom, liée à ce terme du glossaire, ou liée à un terme marqué donnée critique</td>
+<td><code>term:Company</code>, <code>cde:yes</code></td>
+</tr>
+<tr>
+<td><code>upstream</code>, <code>downstream</code>, <code>lineage</code></td>
+<td>qui alimentent l’actif nommé, qu’il alimente, ou les deux (six liens au plus)</td>
+<td><code>upstream:Companies</code></td>
+</tr>
+<tr>
+<td><code>certified</code>, <code>approval</code></td>
+<td>certifiés ou non ; en attente d’approbation (section 17)</td>
+<td><code>certified:yes</code>, <code>approval:pending</code></td>
+</tr>
+<tr>
+<td><code>dq</code> (ou <code>quality</code>), <code>gate</code></td>
+<td>de ce statut de qualité, ou dont le score de qualité se compare à un nombre ; de ce mode ou verdict de contrôle des pipelines</td>
+<td><code>dq:bad</code>, <code>dq&lt;85</code>, <code>gate:block</code></td>
+</tr>
+<tr>
+<td><code>trust</code>, <code>rows</code>, <code>updated</code>, <code>seen</code></td>
+<td>selon le score de confiance, le nombre de lignes, la date de rafraîchissement ou de dernier scan (<code>aaaa-mm-jj</code>)</td>
+<td><code>rows&gt;1000000</code></td>
+</tr>
+<tr>
+<td><code>attr.&lt;clé&gt;</code></td>
+<td>selon un attribut personnalisé</td>
+<td><code>attr.region=EU</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Ce que la page répond.</strong> « N actif(s) correspondent, sur M que vous pouvez lire. » ; M est le nombre d’actifs examinés pour
+cette requête. Les 500 premiers résultats sont affichés. Un avertissement s’ajoute quand la requête n’a pas été lue comme
+vous l’attendiez :</p>
+<table>
+<thead>
+<tr>
+<th>Avertissement</th>
+<th>Quand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Champ « x » inconnu : cherché comme des mots</td>
+<td>le champ n’existe pas</td>
+</tr>
+<tr>
+<td>… ne compare que des nombres et des dates ; lu comme …</td>
+<td>une comparaison sur un champ sans ordre</td>
+</tr>
+<tr>
+<td>OR ne fait pas partie du langage de recherche : toutes les conditions doivent être remplies ; le mot a été ignoré</td>
+<td>la requête contient <code>OR</code></td>
+</tr>
+<tr>
+<td>Une partie du catalogue ne vous est pas visible : le résultat ne porte que sur ce que vous pouvez lire</td>
+<td>une table ou un champ nécessaire vous est masqué</td>
+</tr>
+</tbody>
+</table>
+<p>Une valeur illisible (<code>trust:abc</code>) ne lève aucun avertissement : la recherche ne trouve rien.</p>
+<p><strong>Recherches enregistrées.</strong> Dans le panneau <strong>Recherches enregistrées</strong> : lancez la requête, saisissez un nom dans <strong>Nommez
+cette recherche</strong>, cochez <strong>Partager avec tout le monde</strong> si besoin, puis <strong>Enregistrer</strong>. Un clic sur une recherche la
+relance ; le lien <strong>retirer</strong> supprime les vôtres. Une recherche garde la requête, pas le résultat : elle répond toujours avec
+vos droits du moment.</p>
+<p><strong>Mon tableau de bord du catalogue</strong> (<strong>Marketplace › Mon tableau de bord</strong>). Il est personnel et recalculé avec vos
+droits à chaque ouverture. Sous <strong>Ajouter un widget</strong> : un <strong>Titre</strong>, un type, une recherche enregistrée, une largeur, puis
+<strong>Ajouter</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Montre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Un nombre</strong>, <strong>Une liste</strong>, <strong>Une répartition</strong></td>
+<td>le nombre d’actifs d’une recherche enregistrée, ses dix premiers actifs, ou leur répartition (nature, domaine, source, classification, statut de qualité, certification)</td>
+</tr>
+<tr>
+<td><strong>Règles de qualité des données par statut</strong></td>
+<td>le nombre de règles de qualité que vous pouvez lire, par statut</td>
+</tr>
+<tr>
+<td><strong>Ce qui m’attend</strong></td>
+<td>pour un steward : suggestions à revoir, actifs en attente d’approbation, envois à approuver, tickets de qualité ouverts</td>
+</tr>
+</tbody>
+</table>
+<h2 id="12-regles-de-qualite-des-donnees">12. Règles de qualité des données</h2>
+<p>Une <strong>règle de qualité</strong> dit ce que les valeurs d’une colonne doivent respecter ; le catalogue mesure la part des
+enregistrements qui la respectent. La section de menu <strong>Qualité des données</strong> contient les tables <strong>Règles qualité</strong>,
+<strong>Modèles de règles qualité</strong>, <strong>Dimensions de qualité</strong> (sept livrées : Complétude, Validité, Unicité, Conformité,
+Cohérence, Exactitude, Actualité), <strong>Tableaux de bord qualité</strong> et <strong>Tickets qualité</strong>. Écrire des règles demande le droit
+STEWARD.</p>
+<p><strong>Types de règle.</strong> Une valeur vide passe tous les types sauf le premier.</p>
+<table>
+<thead>
+<tr>
+<th>Type de règle</th>
+<th>Paramètres</th>
+<th>Un enregistrement passe quand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Obligatoire (non nul)</strong></td>
+<td>aucun</td>
+<td>la valeur n’est pas vide</td>
+</tr>
+<tr>
+<td><strong>Candidat clé unique</strong></td>
+<td>aucun</td>
+<td>aucun autre enregistrement n’a la même valeur</td>
+</tr>
+<tr>
+<td><strong>Plage numérique</strong></td>
+<td>Minimum, Maximum, ou les deux</td>
+<td>la valeur est un nombre dans la plage</td>
+</tr>
+<tr>
+<td><strong>Format / expression régulière</strong></td>
+<td>Expression</td>
+<td>la valeur entière respecte l’expression</td>
+</tr>
+<tr>
+<td><strong>Liste blanche d’énumération</strong></td>
+<td>Expression : les valeurs, séparées par une barre verticale</td>
+<td>la valeur est l’une d’elles</td>
+</tr>
+<tr>
+<td><strong>Longueur maximale de chaîne</strong>, <strong>Longueur minimale de chaîne</strong></td>
+<td>Maximum, Minimum</td>
+<td>la longueur respecte la limite</td>
+</tr>
+<tr>
+<td><strong>Valeur présente dans une colonne de référence</strong></td>
+<td>une seconde colonne</td>
+<td>la valeur existe dans cette colonne</td>
+</tr>
+<tr>
+<td><strong>Comparaison avec une autre colonne</strong></td>
+<td>une seconde colonne de la même table ; Expression : <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>!=</code> ou rien (égalité)</td>
+<td>la comparaison est vraie</td>
+</tr>
+<tr>
+<td><strong>Date pas plus ancienne que</strong></td>
+<td>Minimum : l’âge maximum en jours</td>
+<td>la date n’est pas plus ancienne</td>
+</tr>
+<tr>
+<td><strong>Condition XPath EBX</strong></td>
+<td>Expression : la condition que tout enregistrement valide respecte</td>
+<td>la condition est vraie. Réservée aux administrateurs</td>
+</tr>
+<tr>
+<td><strong>Mesurée par un outil externe</strong></td>
+<td>aucun</td>
+<td>le catalogue ne la vérifie pas : son score est saisi ou rapporté</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Score et statut.</strong> Le score est la part des enregistrements vérifiés qui passent. Chaque règle a une <strong>Cible (%)</strong> (95 par
+défaut) et un seuil <strong>Acceptable à partir de (%)</strong> (80 par défaut).</p>
+<table>
+<thead>
+<tr>
+<th>Statut</th>
+<th>Quand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bon (cible atteinte)</strong></td>
+<td>le score atteint la cible</td>
+</tr>
+<tr>
+<td><strong>Acceptable (sous la cible)</strong></td>
+<td>le score est sous la cible et atteint le seuil acceptable</td>
+</tr>
+<tr>
+<td><strong>Mauvais (sous le seuil acceptable)</strong></td>
+<td>le score est sous le seuil acceptable</td>
+</tr>
+<tr>
+<td><strong>Pas encore exécutée</strong></td>
+<td>la règle n’a pas de score</td>
+</tr>
+<tr>
+<td><strong>N’a pas pu s’exécuter</strong></td>
+<td>la dernière exécution a échoué : la règle garde son dernier score et dit pourquoi</td>
+</tr>
+</tbody>
+</table>
+<p>Le score d’une colonne, d’un actif, d’un terme, d’un produit, d’un domaine ou d’un tableau de bord qualité est la moyenne des
+scores de ses règles, pondérée par leur criticité (Faible 1, Moyenne 2, Haute 3, Critique 5). Son statut est le pire de ses
+règles ; une règle Mauvaise de criticité Faible ou Moyenne n’y compte que comme Acceptable.</p>
+<p><strong>Mesure exacte, partielle ou estimée.</strong> Le champ <strong>Dernière mesure</strong> dit ce que la dernière exécution a fait.</p>
+<ul>
+<li><strong>Exacte, chaque enregistrement dans EBX</strong> : la colonne appartient à une table EBX de cette instance ; la table est lue une
+  fois pour toutes les règles exécutées ensemble.</li>
+<li><strong>Partielle : les premiers enregistrements dans EBX seulement</strong> : la table dépasse le plafond d’enregistrements
+  (2 000 000, sauf réglage de votre administrateur) et le profil ne permet pas de répondre.</li>
+<li><strong>Estimée à partir du profil et des échantillons</strong> : toute autre colonne. Seuls quatre types s’estiment (obligatoire,
+  unique, plage numérique, longueur) ; les autres restent sans score. Sans profil : « Pas encore de profil de cette colonne :
+  profilez l’actif, ou mesurez la règle avec un outil externe. »</li>
+</ul>
+<p><strong>Exécuter.</strong> Sélectionnez des actifs, des colonnes, des règles, des modèles ou des tableaux de bord qualité, puis <strong>Actions ›
+Qualité des données › Exécuter les règles de qualité</strong> (250 enregistrements sélectionnés au plus, 500 règles par clic). Quand
+l’exécution planifiée est en place, chaque règle suit son champ <strong>Exécution</strong> : <strong>Quotidienne</strong>, <strong>Hebdomadaire</strong>,
+<strong>Mensuelle</strong>, <strong>Après chaque scan</strong> ou <strong>À la demande</strong> (jamais planifiée).</p>
+<p><strong>Quand une exécution est refusée.</strong> Une règle sur une table EBX est mesurée <strong>avec les droits de celui qui l’exécute</strong>. Une
+exécution qui n’a pas tout vu est refusée : rien n’est enregistré, la règle garde son dernier score.</p>
+<table>
+<thead>
+<tr>
+<th>Réponse</th>
+<th>Que faire</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Non mesurée : vos permissions ne vous permettent pas de lire le champ … de cette table.</td>
+<td>Demander à un administrateur, ou attendre l’exécution planifiée</td>
+</tr>
+<tr>
+<td>Non mesurée : vos permissions masquent le champ … sur certains enregistrements de cette table.</td>
+<td>Idem</td>
+</tr>
+<tr>
+<td>Non mesurée : vos permissions masquent certains enregistrements de cette table, le score serait celui de ce que vous voyez. Un administrateur ou l’exécution planifiée la mesure.</td>
+<td>Idem</td>
+</tr>
+<tr>
+<td>Une règle à condition (XPath) ne s’exécute que pour un administrateur du catalogue, car sa condition peut lire n’importe quel champ.</td>
+<td>Un administrateur du catalogue l’exécute</td>
+</tr>
+</tbody>
+</table>
+<p>Créer ou modifier une règle à condition répond à tout autre utilisateur : « Seul un administrateur du catalogue (droit
+ADMINISTER) crée ou modifie une règle à condition (XPath) : sa condition peut lire tout champ de la table. »</p>
+<p><strong>Modèles de règles.</strong> Un modèle est une règle écrite une fois, avec des <strong>Termes du glossaire</strong> et des classifications
+(étiquettes). Quand il est <strong>Approuvé</strong> et que <strong>Appliquer automatiquement</strong> est coché, le catalogue pose une règle sur chaque
+colonne liée à l’un de ses termes ou portant l’une de ses étiquettes, dès l’enregistrement du modèle et à chaque changement
+de terme ou d’étiquette d’une colonne. Une colonne qui perd le terme garde sa règle, désactivée (« Désactivée par le
+catalogue : la colonne ne porte plus le terme du glossaire ni l’étiquette du modèle de la règle. ») ; elle est réactivée si
+le terme revient. Modifiez le modèle, pas ses règles : chaque enregistrement du modèle recopie ses paramètres.</p>
+<p><strong>Écrire la règle en clair.</strong> Écrivez la règle comme nom du modèle (« au plus 35 caractères », « est obligatoire », « sans
+doublon », « entre 0 et 100 », « parmi FR, DE, IT », « est une adresse e-mail », « mis à jour depuis moins de 30 jours »),
+puis <strong>Actions › Qualité des données › Construire la règle depuis sa description</strong>. Le catalogue en déduit le type et les
+paramètres, par des formes fixes, sans modèle de langage. Une phrase non comprise ne change rien.</p>
+<p><strong>Règles du modèle de données EBX.</strong> <strong>Actions › Qualité des données › Importer les règles du modèle de données EBX</strong>, sur des
+actifs ou des colonnes d’une table EBX de cette instance : champs obligatoires, longueurs, motifs, bornes numériques et listes
+de valeurs deviennent des règles <strong>Imposée par le modèle de données EBX</strong>. Rien n’est créé pour la clé primaire.</p>
+<h2 id="13-lire-la-qualite-onglet-enregistrements-en-echec-tickets">13. Lire la qualité : onglet, enregistrements en échec, tickets</h2>
+<p><strong>L’onglet Qualité des données</strong> figure sur la fiche d’un actif, d’une colonne, d’un domaine, d’un terme du glossaire, d’un
+produit de données et d’un tableau de bord qualité. Il est lu avec vos droits, et son contenu est calculé à l’ouverture de
+l’onglet, pas à celle de la fiche (« Chargement de la qualité des données de cette fiche… » un instant, <strong>Réessayer</strong> si la demande a échoué). Il montre le score et une phrase (« Atteint ses
+cibles de qualité », « Utilisable, sous certaines cibles », « Sous le seuil acceptable sur une règle importante », « Pas
+encore de règle de qualité »), <strong>Score dans le temps</strong> (90 jours), <strong>Dernier score par dimension</strong>, pour un actif <strong>Volume et
+fraîcheur</strong> et <strong>Contrôle des pipelines</strong>, les <strong>Tickets ouverts</strong>, puis les <strong>Règles</strong>, de la pire à la meilleure (50 au
+plus). L’onglet <strong>Score</strong> d’une règle montre son dernier score, <strong>Score au fil des exécutions</strong> et les <strong>Enregistrements en
+échec de la dernière exécution</strong>.</p>
+<p><strong>Enregistrements en échec.</strong> Pour une règle mesurée exactement, le catalogue garde les clés des 50 premiers enregistrements
+en échec. Ce que vous voyez suit vos droits sur les données :</p>
+<ul>
+<li>un enregistrement que vous ne pouvez pas ouvrir n’est pas nommé, il est compté ;</li>
+<li>la valeur n’est montrée que si vous pouvez lire le champ <strong>et</strong> si la colonne est classée Public ou Interne ; sinon elle
+  s’affiche <code>[MASKED]</code> ;</li>
+<li>sans droit de lecture sur la table : « Enregistrements en échec : vos droits ne vous permettent pas de lire la table où ils
+  se trouvent. »</li>
+</ul>
+<p><strong>Télécharger les N enregistrements en échec (CSV)</strong> (onglet Score, ou <strong>Actions › Qualité des données › Télécharger les
+enregistrements en échec</strong>) mesure la règle à nouveau, avec vos droits, sans rien enregistrer ; le fichier suit les mêmes
+règles de masquage et laisse de côté les enregistrements que vous ne pouvez pas ouvrir.</p>
+<p><strong>Tickets</strong> (<strong>Qualité des données › Tickets qualité</strong>). Un ticket s’ouvre à la main (<strong>Actions › Qualité des données › Ouvrir
+un ticket</strong>, sur des règles), par une règle d’automatisation, ou par le catalogue quand votre administrateur a activé
+<strong>Ouvrir un ticket quand une règle devient mauvaise</strong>. Sa priorité vient de la criticité de la règle (Critique : P1) ; il est
+affecté au responsable du modèle de la règle, sinon au steward puis au responsable de l’actif, sinon à ceux du domaine.</p>
+<table>
+<thead>
+<tr>
+<th>Statut</th>
+<th>Signifie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Ouvert</strong>, <strong>En cours</strong></td>
+<td>à corriger, en cours de correction</td>
+</tr>
+<tr>
+<td><strong>Score rétabli, à vérifier</strong></td>
+<td>une exécution a de nouveau atteint la cible : vérifiez les données, puis passez à Résolu</td>
+</tr>
+<tr>
+<td><strong>Résolu</strong>, <strong>Non corrigé (accepté)</strong></td>
+<td>fermé par un steward</td>
+</tr>
+</tbody>
+</table>
+<p>Rien ne ferme un ticket tout seul. Si la règle redevient mauvaise pendant qu’il attend la vérification, il repasse à
+<strong>Ouvert</strong>.</p>
+<p><strong>Alertes de qualité.</strong> Quand <strong>Lever des alertes de qualité des données</strong> est activé, une règle qui devient mauvaise lève
+l’alerte <strong>Qualité sous le seuil</strong> (une par règle et par jour), et un score qui se rétablit ou bouge lève <strong>Score qualité
+modifié</strong>. Sont prévenus les abonnés de la règle, de son modèle et de l’actif, et la personne à qui le ticket est affecté.</p>
+<h2 id="14-surveillance-du-volume-et-de-la-fraicheur">14. Surveillance du volume et de la fraîcheur</h2>
+<p>La surveillance suit, pour chaque actif, <strong>le nombre de lignes</strong> et <strong>la date de dernière mise à jour</strong>. Elle est éteinte tant
+que votre administrateur n’a pas activé <strong>Surveiller volume et fraîcheur</strong> et planifié l’exécution quotidienne. Un steward
+peut observer des actifs tout de suite : <strong>Actions › Qualité des données › Vérifier volume et fraîcheur</strong>.</p>
+<ul>
+<li><strong>Apprentissage.</strong> Il faut quelques relevés (cinq par défaut) avant qu’une plage attendue existe ; d’ici là l’actif
+  affiche <strong>Apprentissage</strong> et rien n’est alerté.</li>
+<li><strong>Plage attendue.</strong> Elle est centrée sur la médiane des relevés et aussi large que leurs variations habituelles, jamais
+  moins de 5 % de la médiane de chaque côté. Un nombre de lignes hors de la plage lève l’alerte <strong>Anomalie de volume</strong>, une
+  fois par jour.</li>
+<li><strong>Fraîcheur.</strong> L’intervalle habituel entre deux mises à jour est appris de la même façon. Un actif qui n’est pas mis à
+  jour depuis plus de deux fois cet intervalle lève l’alerte <strong>Anomalie de fraîcheur</strong>, une fois par pause.</li>
+<li><strong>Déjà en retard.</strong> Une pause qui existait quand la surveillance a commencé n’est pas alertée : « Déjà en retard quand la
+  surveillance l’a regardé pour la première fois : signalé ici, sans alerte. »</li>
+</ul>
+<p><strong>Répondre à une alerte.</strong> Dans la table des alertes, sélectionnez les alertes de volume ou de fraîcheur, puis <strong>Actions ›
+Qualité des données</strong> :</p>
+<table>
+<thead>
+<tr>
+<th>Réponse</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Attendu (élargir la plage)</strong></td>
+<td>Volume : le relevé du jour devient le <strong>nouveau niveau confirmé</strong>, les relevés précédents ne comptent plus, la bande de l’actif s’élargit de moitié, et la plage est réapprise à partir de ce jour (aucune alerte de volume tant qu’il n’y a pas assez de relevés : quatre jours de plus avec le réglage par défaut). Fraîcheur : la pause est acceptée jusqu’à la prochaine mise à jour</td>
+</tr>
+<tr>
+<td><strong>Vrai problème</strong></td>
+<td>Rien ne change sur l’actif. Volume : une nouvelle alerte chaque jour où le nombre de lignes reste hors de la plage. Fraîcheur : pas de seconde alerte pour la même pause</td>
+</tr>
+</tbody>
+</table>
+<p>Répondez <strong>Attendu</strong> à un changement durable dès que vous le savez : sans réponse, la même anomalie est alertée chaque jour.</p>
+<h2 id="15-controle-des-pipelines">15. Contrôle des pipelines</h2>
+<p>Un pipeline peut demander au catalogue, avant de s’exécuter, si une table est en état d’être utilisée. Sur la fiche de
+l’actif, section <strong>Porte de pipeline</strong>, un steward règle le champ <strong>Porte de pipeline</strong> : <strong>Désactivée (passe toujours)</strong>,
+<strong>Avertir (passe, avec les raisons)</strong> ou <strong>Bloquer (arrêter le pipeline)</strong>, et au besoin <strong>Porte : score qualité minimum
+(%)</strong>.</p>
+<p><strong>Les raisons</strong> : une règle de l’actif Mauvaise et de criticité Haute ou Critique ; un score de qualité sous le minimum ; une
+anomalie de volume ou de fraîcheur ; un ticket P1 ouvert ou en cours. Sans raison la réponse est <strong>Passe</strong>. Avec une raison :
+<strong>Bloqué</strong> en mode Bloquer, <strong>Passe avec avertissements</strong> en mode Avertir, <strong>Passe</strong> en mode Désactivée.</p>
+<p>Le bloc <strong>Contrôle des pipelines</strong> de l’onglet Qualité des données montre ce qu’un pipeline entendrait maintenant, et l’appel
+à copier, après la ligne « Un pipeline demande avant de s’exécuter ; avec strict=true un blocage répond HTTP 409, et l’étape
+échoue : »</p>
+<pre><code>curl -fsS -u $EBX_USER "$EBX/ebx-data-catalog/rest/v1/gate?asset=&lt;asset id&gt;&amp;job=&lt;your-job&gt;&amp;strict=true"
+</code></pre>
+<ul>
+<li>Le compte appelant doit avoir le droit CONSUME et pouvoir lire l’actif.</li>
+<li><code>asset</code> est l’identifiant de l’actif, ou son nom qualifié s’il est porté par une seule source. Sinon la route répond 409 :
+  « Plusieurs sources ont un actif nommé … : désignez-le par son identifiant (<code>&lt;source&gt;:&lt;nom qualifié&gt;</code>) ».</li>
+<li>Une règle ou un ticket que le compte ne peut pas lire compte dans le verdict sans être nommé (<code>reasonsNotVisible</code>).</li>
+<li>Une demande est enregistrée dans <strong>Vérifications de porte de pipeline</strong> quand le verdict change, ou au plus toutes les
+  15 minutes par actif. Un blocage lève l’alerte <strong>Pipeline bloqué par le catalogue</strong>, une fois par jour et par actif.</li>
+<li><strong>Actions › Outils du catalogue › Vérifier le contrôle des pipelines</strong> lit le verdict d’actifs sélectionnés sans rien
+  enregistrer.</li>
+</ul>
+<h2 id="16-regles-dautomatisation-et-envois-vers-les-plateformes">16. Règles d’automatisation et envois vers les plateformes</h2>
+<p><strong>Règles d’automatisation</strong> (<strong>Qualité des données › Règles d’automatisation</strong>, droit STEWARD) : <strong>quand</strong> un événement se
+produit, <strong>si</strong> des conditions sont remplies, le catalogue agit. Le <strong>Journal d’automatisation</strong> garde ce que chaque
+déclenchement a fait.</p>
+<table>
+<thead>
+<tr>
+<th>Quand</th>
+<th>Si</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Une colonne est classifiée · Une colonne reçoit un terme du glossaire · Une règle qualité passe sous le seuil · Une règle qualité se rétablit · Une anomalie de volume ou de fraîcheur est levée · Une porte de pipeline bloque</td>
+<td>Si la classification est · Si le terme du glossaire est · Si le domaine est · Si la règle est au moins</td>
+<td>Mettre la porte de pipeline à · Ouvrir un ticket qualité · Préparer un envoi vers la plateforme · Prévenir · Prévenir le responsable et le steward de l’actif</td>
+</tr>
+</tbody>
+</table>
+<p>Exemple : <strong>Quand</strong> « Une règle qualité passe sous le seuil », <strong>Si la règle est au moins</strong> « Haute », <strong>Mettre la porte de
+pipeline à</strong> « Bloquer (arrêter le pipeline) » et <strong>Prévenir le responsable et le steward de l’actif</strong>. Une règle n’agit que
+si <strong>Active</strong> est coché, et ne se déclenche jamais à cause de l’action d’une autre règle.</p>
+<p><strong>Envois vers les plateformes.</strong> Un envoi porte vers la plateforme d’une table, sous forme de SQL, ce que le catalogue sait
+d’elle : commentaires (descriptions, termes, classification), étiquettes, accès par colonne pour un rôle. <strong>Le catalogue
+n’exécute jamais ce SQL</strong> : il le prépare, une seconde personne l’approuve, un administrateur de base de données l’exécute.
+PostgreSQL, Snowflake et Databricks sont couverts ; seules les tables reçoivent des instructions, et seules les colonnes de
+texte sont masquées (les autres sont listées « NOT MASKED »).</p>
+<ul>
+<li><strong>Préparer</strong> : sélectionnez des actifs ou des sources, puis <strong>Actions › Outils du catalogue › Préparer un envoi vers la
+  plateforme</strong>. L’envoi apparaît dans <strong>Qualité des données › Envois vers les plateformes</strong> au statut <strong>À approuver</strong>.</li>
+<li><strong>Décider</strong> : sélectionnez les envois, puis <strong>Actions › Outils du catalogue › Approuver</strong> ou <strong>Rejeter</strong>. Celui qui a
+  préparé l’envoi ne le décide pas (« vous l’avez préparé (ou avez modifié son SQL en dernier) : un autre steward
+  l’approuve »), ni celui qui a écrit ou modifié en dernier la règle d’automatisation qui l’a préparé.</li>
+<li>Le statut ne change que par ces deux actions ; modifier le SQL, le titre, la source, l’actif, le rôle ou le contenu d’un
+  envoi approuvé le renvoie à l’approbation.</li>
+<li>Sans rôle, un envoi n’écrit rien sur les accès.</li>
+</ul>
+<h2 id="17-certification-integration-profil-des-valeurs-lignage-suggere-usage">17. Certification, intégration, profil des valeurs, lignage suggéré, usage</h2>
+<p>Ces actions sont dans <strong>Actions › Outils du catalogue</strong>, sur les actifs sélectionnés (250 au plus), avec le droit STEWARD.</p>
+<ul>
+<li><strong>Certifier</strong> marque l’actif comme certifié par vous pour 12 mois ; <strong>Retirer la certification</strong> l’annule. La
+  certification expire d’elle-même à sa date de fin. Un actif certifié porte la pastille <strong>Certifié</strong> dans les résultats de
+  recherche.</li>
+<li><strong>Approuver l’intégration</strong>, <strong>Rejeter l’intégration</strong> : quand <strong>Les nouveaux actifs attendent un steward</strong> est coché dans
+  les paramètres de gouvernance, tout nouvel actif est <strong>En attente d’un steward</strong>. Un actif rejeté est déprécié.</li>
+<li><strong>Profiler valeurs et motifs</strong> lit une table EBX de cette instance, avec vos droits, et ajoute au profil du jour de chaque
+  colonne ses motifs et ses valeurs les plus fréquentes. Les valeurs les plus fréquentes ne sont gardées que pour les colonnes
+  classées Public ou Interne, et seuls les stewards les voient.</li>
+<li><strong>Suggérer le lignage manquant</strong> propose des liens entre colonnes qui portent le même terme du glossaire, ou le même nom
+  et un type compatible. Un lien suggéré est inactif : il n’est pas dessiné. Dans <strong>Catalogue › Liens de lineage</strong>,
+  sélectionnez-les puis <strong>Actions › Outils du catalogue › Confirmer</strong> ou <strong>Rejeter</strong>.</li>
+</ul>
+<p><strong>Usage du catalogue</strong> (<strong>Qualité des données › Usage du catalogue</strong>, droit STEWARD) compare les 30 derniers jours aux
+30 précédents et montre 12 semaines d’activité : pages consultées, demandes d’accès, tickets de qualité, alertes,
+suggestions d’étiquettes décidées, actifs les plus consultés. L’enregistrement des pages consultées est un choix de votre
+administrateur, désactivé par défaut ; la page le dit alors : « Les pages consultées ne sont pas enregistrées sur ce serveur
+(ebx.catalog.usage.recordViews désactivé) : vues et lecteurs sont à zéro. » Un actif que vous ne pouvez pas lire est compté,
+pas nommé.</p>
 </main>
 </body>
 </html>

@@ -20,11 +20,14 @@ public final class CatalogSchemaExtensions implements SchemaExtensions
 	public void defineExtensions(final SchemaExtensionsContext pContext)
 	{
 		pContext.registerUserService(new MarketplaceServiceDeclaration());
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.CatalogFindServiceDeclaration(false));
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.CatalogFindServiceDeclaration(true));
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.CatalogHomeServiceDeclaration());
 		pContext.registerUserService(new AssetExplorerServiceDeclaration());
 		pContext.registerUserService(new SourceExplorerServiceDeclaration());
 		pContext.registerUserService(new ProductExplorerServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.ProductWizardServiceDeclaration());
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.SourceWizardServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.GlossaryServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.GlossaryEditServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.TagReviewServiceDeclaration());
@@ -32,6 +35,9 @@ public final class CatalogSchemaExtensions implements SchemaExtensions
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.BulkGovernanceServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.FavoritesServiceDeclaration());
 		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.AboutServiceDeclaration());
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.DataQualityServiceDeclaration());
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.CatalogToolsServiceDeclaration());
+		pContext.registerUserService(new com.on.ebx.catalog.ebx.ui.UsageAnalyticsServiceDeclaration());
 		// audit D-09 (tables): every table of the dataset follows the rights of the catalog (CatalogTableRights): hidden without a
 		// right, read only below the right the table asks, creation closed field by field, the scan fields of Asset, Column and
 		// Alert written by ADMINISTER only. The rules the module already had on a table apply on top (EBX keeps one rule per table):
@@ -44,6 +50,8 @@ public final class CatalogSchemaExtensions implements SchemaExtensions
 		extras.put(com.on.ebx.catalog.core.CatalogPaths.ALERT, new AlertAccessRule());
 		// wave 10: a background task is its launcher's; nobody edits one by hand
 		extras.put(com.on.ebx.catalog.core.CatalogPaths.BACKGROUND_TASK, new BackgroundTaskAccessRule());
+		// 2026-12-01: saved searches, dashboard widgets and page views are their owner's (OwnRowsAccessRule): declared by the policy of
+		// each table (CatalogTableRights.Policy.rows) and registered with it, so no entry here
 		// audit D-09: who may use the catalog is decided by the EBX administrator alone, the settings by ADMINISTER: both are policies
 		// of CatalogTableRights (AccessRight: EBX administrator only; TaggingSettings, GovernanceSettings, Policy,
 		// CustomAttributeDefinition: ADMINISTER). The rules only restrict: EBX permissions still apply on top.

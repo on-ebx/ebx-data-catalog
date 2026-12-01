@@ -61,3 +61,18 @@
 .ftrv-spin{width:14px;height:14px;border:2px solid var(--ebx-selection,#cfe3ea);border-top-color:var(--ebx-main-ink,#0e6f8f);border-radius:50%;animation:ftrvspin .8s linear infinite}
 @keyframes ftrvspin{to{transform:rotate(360deg)}}
 @media (max-width:900px){.ftrv-llm-foot{grid-template-columns:1fr}}
+/* Semantic classification & glossary block (writeSemantic): the table is an ftas-table like the tag proposals; cells top-aligned,
+   secondary text smaller and grey, the decision button on its own line under the outcome. */
+.ftrv-sem{margin-top:14px}
+.ftrv-sem-meta{margin-top:8px}
+.ftrv-sem-all{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:4px 0 10px}
+.ftrv-sem-all .ftrv-llm-note{margin:0}
+.ftrv-sem-table td{vertical-align:top}
+.ftrv-sem-field{white-space:nowrap}
+.ftrv-sem-meaning{min-width:220px}
+.ftrv-sem-meaning b{font-weight:600;color:#172033}
+.ftrv-sem-sub{font-size:11.5px;color:#667085;margin-top:3px;line-height:1.4}
+.ftrv-sem-term{white-space:nowrap}
+.ftrv-sem-score{min-width:200px;max-width:360px}
+.ftrv-sem-outcome{min-width:180px;font-size:11.5px;color:#475467}
+.ftrv-llm .ftrv-sem-outcome button{display:block;margin-top:6px;font-size:12px;padding:5px 10px}

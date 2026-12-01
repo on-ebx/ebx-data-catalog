@@ -1307,28 +1307,28 @@
     {
       "code": "CUSTOMER",
       "label": "Customer",
-      "description": "Everything describing who buys from us. In ON EBX: the B2C customers (households, people, addresses, cross-references to the source systems) and the customer accounts; in the warehouse: SALES.CUSTOMER and its lifetime value. Business domain 'Sales' of the BusinessMetadata dataset.",
+      "description": "Everything describing who buys from us. In EBX: the B2C customers (households, people, addresses, cross-references to the source systems) and the customer accounts; in the warehouse: SALES.CUSTOMER and its lifetime value. Business domain 'Sales' of the BusinessMetadata dataset.",
       "owner": "crm-team@corp.example",
       "displayOrder": 10
     },
     {
       "code": "SALES",
       "label": "Sales",
-      "description": "Orders, order lines and their lifecycle from basket to shipment (warehouse). The sales network itself - stores, channels, sales organisations - is governed in ON EBX under the Locations domain. BusinessMetadata domain 'Sales'.",
+      "description": "Orders, order lines and their lifecycle from basket to shipment (warehouse). The sales network itself - stores, channels, sales organisations - is governed in EBX under the Locations domain. BusinessMetadata domain 'Sales'.",
       "owner": "sales-ops@corp.example",
       "displayOrder": 20
     },
     {
       "code": "FINANCE",
       "label": "Finance",
-      "description": "Revenue, invoicing, payments and the figures reported to the board (warehouse); the chart of accounts and the ISO currencies are governed in ON EBX. BusinessMetadata domain 'Finance'.",
+      "description": "Revenue, invoicing, payments and the figures reported to the board (warehouse); the chart of accounts and the ISO currencies are governed in EBX. BusinessMetadata domain 'Finance'.",
       "owner": "finance-bi@corp.example",
       "displayOrder": 30
     },
     {
       "code": "PRODUCT",
       "label": "Product & supply",
-      "description": "What we sell and buy. In ON EBX: the burger products (product lines, ingredients, menus) and the SAP-style material master (MARA and its plant, sales, valuation views, prices, documents, gas and regulatory data); in the warehouse: PRODUCT.PRODUCT, suppliers and stock.",
+      "description": "What we sell and buy. In EBX: the burger products (product lines, ingredients, menus) and the SAP-style material master (MARA and its plant, sales, valuation views, prices, documents, gas and regulatory data); in the warehouse: PRODUCT.PRODUCT, suppliers and stock.",
       "owner": "product-data@corp.example",
       "displayOrder": 40
     },
@@ -1342,7 +1342,7 @@
     {
       "code": "HR",
       "label": "Human resources",
-      "description": "Employees, persons, contracts, assignments and organisation units governed in ON EBX (Employees dataset, current organisation), plus the payroll extract of the warehouse. Restricted by default. BusinessMetadata domain 'Human Resources'.",
+      "description": "Employees, persons, contracts, assignments and organisation units governed in EBX (Employees dataset, current organisation), plus the payroll extract of the warehouse. Restricted by default. BusinessMetadata domain 'Human Resources'.",
       "owner": "hr-data@corp.example",
       "displayOrder": 60
     },
@@ -1363,7 +1363,7 @@
     {
       "code": "REFERENCE",
       "label": "Reference data",
-      "description": "Shared code lists governed in ON EBX and published to every platform: ISO 3166 countries and subdivisions, ISO 4217 currencies, ISO 639 languages and locales, GS1 GPC, MSCI GICS, NAICS and NUCC classifications. The warehouse's REFERENCE schema is a copy. BusinessMetadata domain 'Common'.",
+      "description": "Shared code lists governed in EBX and published to every platform: ISO 3166 countries and subdivisions, ISO 4217 currencies, ISO 639 languages and locales, GS1 GPC, MSCI GICS, NAICS and NUCC classifications. The warehouse's REFERENCE schema is a copy. BusinessMetadata domain 'Common'.",
       "owner": "data-office@corp.example",
       "displayOrder": 90
     },
@@ -1377,7 +1377,7 @@
     {
       "code": "GOVERNANCE",
       "label": "Data governance & privacy",
-      "description": "The metadata ON EBX keeps about itself and about the information system: business glossary, organisations, processes and policies (BusinessMetadata), applications, tables, attributes and flows (TechnicalMetadata), the GDPR register (processing activities, consents, breaches, data-subject requests) and the supervision of workflows and validation. BusinessMetadata domain 'Information Technology'.",
+      "description": "The metadata EBX keeps about itself and about the information system: business glossary, organisations, processes and policies (BusinessMetadata), applications, tables, attributes and flows (TechnicalMetadata), the GDPR register (processing activities, consents, breaches, data-subject requests) and the supervision of workflows and validation. BusinessMetadata domain 'Information Technology'.",
       "owner": "data-office@corp.example",
       "displayOrder": 110
     }

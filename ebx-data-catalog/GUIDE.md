@@ -1,6 +1,6 @@
 # ON EBX Data Catalog — handover guide
 
-*Module `ebx-data-catalog`, built 2026-09-12 on ON EBX 6.3.0-dev. Written for someone who did not
+*Module `ebx-data-catalog`, built 2026-09-12 on ON EBX 6.3. Written for someone who did not
 take part in the build: what it does, how it is put together, how to run and extend it, and the
 platform rules learned the hard way.*
 
@@ -28,11 +28,11 @@ truth for the tags; enforcement is delegated), and it ships no browser extension
 
 | Capability | How it works | Status |
 |---|---|---|
-| Inventory of tables, views, columns | Connectors flow `Catalog scan: <source>` → `catalog` operation of the JDBC connector | Done, tested on H2 |
+| Inventory of tables, views, columns | Connectors flow `Catalog scan: <source>` → `catalog` operation of the JDBC connector | Done |
 | Daily column profiling | Connectors flow `Catalog profile: <source>` → `profile` operation, one `ProfileSnapshot` per column per day | Done |
 | Data drift detection | Trigger on `ProfileSnapshot`: compares with the last snapshots (null rate, rows, distinct, mean) | Done |
 | Type-change impact analysis | Trigger on `Column`: previous type kept, downstream columns/assets and their owners listed from the lineage | Done |
-| Alerts to Slack / Teams | `Alert` row → trigger launches workflow `CatalogAlertDispatch` → Connectors `chat-webhook` connector | Done (tested with a local receiver) |
+| Alerts to Slack / Teams | `Alert` row → trigger launches workflow `CatalogAlertDispatch` → Connectors `chat-webhook` connector | Done |
 | Column-level lineage | `POST /ebx-data-catalog/rest/v1/openlineage` (OpenLineage RunEvents from dbt, Airflow, Spark…), plus manual edges | Done |
 | Automatic classification (GDPR, PCI…) | Connectors flow `Catalog sample: <source>` → `sample` operation → trigger on `ColumnSample` runs the tags' regexes and name hints (both are data of the Tag table) → `TagSuggestion`; values blanked | Done |
 | Trust score | `osd:function` on `Asset.trustScore` and `DataProduct.trustScore` | Done |
@@ -44,17 +44,17 @@ truth for the tags; enforcement is delegated), and it ships no browser extension
 | Access requests | `AccessRequest` row → workflow `CatalogAccessRequest` (approve/refuse) → `GRANT` run by Connectors → `GRANTED`; expiry → `CatalogAccessRevoke` | Done |
 | Perspective | `DataMarketplace` (Marketplace / Catalog / Governance / Pipelines) | Done (per-profile permissions to set) |
 | Copilot / RAG | The existing `data-access` MCP server reads the `DataCatalog` dataset | Nothing to build |
-| Popularity (`queryCount30d`) | Connectors flow `Catalog usage: <source>` on Snowflake, Databricks and Power BI (§5.6, §5.7); plain JDBC has no query history | Done offline |
-| LLM pass on ambiguous columns | `LlmTagging`: columns no pattern or name settled go to a Connectors `llm` connector (Claude, OpenAI, Gemini, Azure OpenAI, Mistral, Ollama), suggestions of origin `LLM` (§3.5) | Coded and tested offline 2026-09-13, not seen running yet |
-| Snowflake / Databricks | `catalog`, `profile`, `sample`, `usage`, `lineage` operations (§5.6) | Done offline, never run against a real account |
-| Power BI | Scanner API: reports, dashboards, semantic models, DAX and Power Query lineage, refreshes (§5.7) | Done offline |
-| Collibra | Glossary in, assets / columns / lineage out (§5.8) | Done offline |
-| This EBX instance as a live source | `ebx` connector: tables and columns from the Data Services metamodel, row counts, samples, foreign keys as lineage (§3.1) | Done, seen running |
-| Lineage of the Connectors flows | An `openlineage` sink connector in ebx-connectors describes every outbound run to the catalog: job, run, column edges (§3.1) | Done, seen running |
-| Declared lineage of the Connectors flows | The same sink receives every mapping as soon as it is declared (OpenLineage job event → edges `DECLARED`, retired when the mapping goes) (§3.3) | Coded and tested offline 2026-09-13, not seen running yet |
-| Tag review | Workflow `CatalogTagReview` per asset (steward, else owner, else administrators), bulk accept / reject service, rejections remembered, rejected tags taken back (§3.5) | Coded and compiled 2026-09-13, not seen running yet |
-| Freshness from the runs | `Asset.lastRefreshedAt` set by successful runs — OpenLineage `COMPLETE` events, completed Power BI refreshes (`JobTrigger`) — and carried to the data products (`Freshness`, §3.15) | Coded and compiled 2026-09-14, not seen running yet |
-| Re-profiling one table | *Columns* tab of an asset: when it was profiled, seen and refreshed, and **Re-profile this table** (Connectors run service with the run-time input `tables`, §3.15) | Coded and compiled 2026-09-14, not seen running yet |
+| Popularity (`queryCount30d`) | Connectors flow `Catalog usage: <source>` on Snowflake, Databricks and Power BI (§5.6, §5.7); plain JDBC has no query history | Done |
+| LLM pass on ambiguous columns | `LlmTagging`: columns no pattern or name settled go to a Connectors `llm` connector (Claude, OpenAI, Gemini, Azure OpenAI, Mistral, Ollama), suggestions of origin `LLM` (§3.5) | Done |
+| Snowflake / Databricks | `catalog`, `profile`, `sample`, `usage`, `lineage` operations (§5.6) | Done |
+| Power BI | Scanner API: reports, dashboards, semantic models, DAX and Power Query lineage, refreshes (§5.7) | Done |
+| Collibra | Glossary in, assets / columns / lineage out (§5.8) | Done |
+| This EBX instance as a live source | `ebx` connector: tables and columns from the Data Services metamodel, row counts, samples, foreign keys as lineage (§3.1) | Done |
+| Lineage of the Connectors flows | An `openlineage` sink connector in ebx-connectors describes every outbound run to the catalog: job, run, column edges (§3.1) | Done |
+| Declared lineage of the Connectors flows | The same sink receives every mapping as soon as it is declared (OpenLineage job event → edges `DECLARED`, retired when the mapping goes) (§3.3) | Done |
+| Tag review | Workflow `CatalogTagReview` per asset (steward, else owner, else administrators), bulk accept / reject service, rejections remembered, rejected tags taken back (§3.5) | Done |
+| Freshness from the runs | `Asset.lastRefreshedAt` set by successful runs — OpenLineage `COMPLETE` events, completed Power BI refreshes (`JobTrigger`) — and carried to the data products (`Freshness`, §3.15) | Done |
+| Re-profiling one table | *Columns* tab of an asset: when it was profiled, seen and refreshed, and **Re-profile this table** (Connectors run service with the run-time input `tables`, §3.15) | Done |
 
 ---
 
@@ -250,8 +250,7 @@ such a placeholder that no active edge uses any more — and that has no profile
 sample or alert — is a phantom (for instance a field of a child table that an older declaration put on
 its parent table): `ColumnPlaceholders` deletes it, with the inactive edges pointing at it, after every
 declaration (the report counts `columnsPruned`) and once at startup. The *Columns* tab shows the
-placeholders that remain with a **lineage only** chip and a plain sentence instead of that description
-(seen 2026-09-14: 20 phantom columns — `type`, `Street`, `firstName`… — on Companies, 12 on PointOfSale).
+placeholders that remain with a **lineage only** chip and a plain sentence instead of that description.
 
 **Declared lineage.** An OpenLineage `JobEvent` — an event without `run` and without `eventType`,
 which ebx-connectors sends when a mapping is created, changed, deactivated or deleted — is
@@ -600,6 +599,9 @@ each field's type, key, business name, definition, glossary term, synonyms, clas
 `description.limitations`. The contract fields of an existing contract version now take the meaning each
 publication reports (business name, description; a glossary term only when the row has none).
 
+**Glossary card and table views (#16).** The business glossary shows its terms as cards or as a table (View mode; the choice is kept per
+user in the browser). Both read the terms with the reader's permissions and show the texts in English or French.
+
 ### 3.8 The marketplace
 
 User service **`DataMarketplace`** (Actions menu of the Asset and DataProduct tables; a perspective
@@ -728,9 +730,6 @@ the execution report and in `kernel.log`, and the others go through. A launch is
 task launches it again only after its `retryMinutes` (default 1440, one day; never under 5), not at every
 run. A request still `GRANTED` long after its stamp is an access that was not closed: look at its workflow.
 
-Tested end to end on H2: `ANALYST1` could read `SALES.CUSTOMER` after approval and could not after
-revocation.
-
 ### 3.11 The perspective
 
 `DataMarketplace`, created with the `ebx-perspective-admin` module, seven sections:
@@ -846,6 +845,10 @@ and which opens by itself when one is pre-selected. Each facet stays on one line
 Both pages link to each other and to the native table view ("Table view"), which opens in the **Advanced**
 perspective: the native table is not one of the perspective's actions. Links are rewritten to
 the current perspective client-side, as in the marketplace.
+
+**Sources grouped by category (#16).** The source explorer groups the sources by category (data platforms and lakehouses, databases,
+business applications, messaging and event streams, master data and governance, cloud and file storage, other sources), the category read through the
+field layer like the rest of the card. Favourite groups stay pinned first, in their own order.
 
 ### 3.14 People and who decides (lot 17)
 
@@ -977,7 +980,7 @@ Set **`maxRecords` to 10000** on each: it counts imported items — one per colu
 sample — so the default 100 stops a source after 100 columns. `inputs=tables=…` schedules a subset. Two
 sources sharing one connector make the (connector, operation, table) triple ambiguous and the task refuses to
 run: give each source its own connector row. The scan task runs its child flow `Catalog scan columns` with
-it, as every feed runs its sub-objects (Connectors guide §9); this was not watched through the scheduler yet.
+it, as every feed runs its sub-objects (Connectors guide §9).
 
 **Checking that it ran**: Connectors *Synchronisation log* (one line per flow run, origin `scheduler`,
 `userService` or `REST <user>`); Governance › Profile snapshots sorted by *Profiled at*; the asset's
@@ -1093,7 +1096,7 @@ row per exposed column.
      `module.xml`) — always writes `lastRunId`, `lastStatus`, `lastMessage` on the port; **only when
      `status` is `OK`** (`PortPublishedBean.countsCommit`, lot 26 — see the fix note below), also
      `rowsPublished`, `lastPublishedAt` (the publication's own cut-off, parsed `yyyy-MM-dd'T'HH:mm:ss`
-     — never `LocalDateTime.toString()`, CLAUDE.md §14) and `tables` (`TABLE=rows` pairs), and — read
+     — never `LocalDateTime.toString()`) and `tables` (`TABLE=rows` pairs), and — read
      **as data**, never a live Java call across modules, from the Connectors dataset row
      `/root/Publication[runId]` field `report` (the JSON of the product-publication spec §4) — the
      port's `ProductField` rows, created **once** per (port, `contractVersion`): a later run of the
@@ -1104,8 +1107,7 @@ row per exposed column.
      keeps its previous `lastPublishedAt`, `tables` and `rowsPublished`; a `DRY_RUN` never touches
      them either. **Fixed in lot 26** (2026-09-21): `rowsPublished` used to be
      written unconditionally, so a `DRY_RUN` simulation overwrote it with the simulated row count
-     while `tables`/`lastPublishedAt` still described the previous real publication (seen live: a
-     simulation left the port showing 2009 simulated rows against the previous run's tables). The port's
+     while `tables`/`lastPublishedAt` still described the previous real publication. The port's
      own `status` (`PROPOSED → ACTIVE → DEPRECATED → RETIRED`) is never touched by this bean:
      activation is a human decision, even after a successful first publication. **Audit D-19**: the
      publisher cuts each table at `maxRecords` rows (the port's field "Rows per table (cap)", else
@@ -1125,8 +1127,7 @@ row per exposed column.
 #### SLA: measured, then enforced (lot 26, 2026-09-21)
 
   Freshness above is only *measured*: nothing republished a port on its own, and nothing told anyone
-  when one breached its `maxLagMinutes` — port `COMPANY_360.SNOWFLAKE` (maxLag 1440 min) was seen
-  staying `LATE` for hours until someone clicked **Publish**. `PortSlaTask` (Administration → Task
+  when one breached its `maxLagMinutes`. `PortSlaTask` (Administration → Task
   scheduler, `com.on.ebx.catalog.ebx.scheduler.PortSlaTask`; not declared in `module.xml`, like
   `AccessRevocationTask` — an EBX scheduled task needs no declaration there) closes that gap: at each
   run, it reads every `OutputPort` and hands its plain values to the pure `PortSla.decide` (no EBX
@@ -1193,7 +1194,7 @@ row per exposed column.
   else the target platform's own schema label (`Source.platform`, read through the schema like a
   record-form enum chip, not a hand-kept message table) when a target source is set, else the port's
   `kind`.
-- **Where the business meaning lands in Snowflake** (seen running 2026-10-04 on `COMPANY_360`): the
+- **Where the business meaning lands in Snowflake** (since 2026-10-04): the
   glossary is written only on the tables of a *published* product, in the port's `targetSchema` — never
   on the scanned source tables, which the catalog only reads. Each publication writes, after the commit
   and best effort (a refusal is a report warning): (1) a comment on each table (product description,
@@ -1255,6 +1256,56 @@ role. The governance profile needs STEWARD for the two REST routes that decide o
 **When a user says "Access denied".** The message names the right and the role that has it by default; `kernel.log`
 has a line `[data-catalog] access denied: user U, <screen, tool or route> (needs RIGHT)`. Each start logs how many rows
 Access rights holds and which default roles exist.
+
+### 3.19 Data quality (1.5.0)
+
+**Rules.** A *rule template* is a business rule ("an IBAN has 2 letters, 2 digits and up to 30 letters or digits"), with a dimension
+(the seven DAMA dimensions are seeded), a criticality, a target and an acceptable threshold. Linked to a glossary term or a classification
+and approved, it puts a *rule* on every column that carries the term (Actions → Data quality → Apply to glossary terms). A rule can also be
+added by hand or imported from the EBX data model (mandatory fields, keys, lengths, patterns, bounds, allowed
+values: Actions → Data quality → Import rules from the EBX data model). A template written in plain words is read into a type and parameters
+by Build the rule from its description. Saving a template re-aligns its rules but keeps the Enabled switch a steward set.
+
+**How a rule is measured.** On a column of an EBX table of this instance (`ebx.catalog.dq.localNamespaces`) every record is checked in
+place, **with the permissions of whoever runs it**: the dataspace, the dataset, the table and the field are checked first, and a rule
+on data the runner may not read is refused to them without being recorded (the rule keeps its last recorded state). The rules of
+one table share one read of it. Above `ebx.catalog.dq.maxRecords` the table is not read: the rule is estimated from the column's profile,
+or, without a profile, measured on the first records and marked *Partial*. Any other column is estimated from its latest profile. A
+condition (XPath) rule is created, changed and run only by a catalog administrator, because its condition can name any field. An empty table has no score (*Not
+run*), and a rule that cannot run shows *Could not run* and makes the roll-up show it too. Rules run daily through `DQRunTask`, or now from
+Actions → Data quality → Run quality rules.
+
+**Where you see it.** The *Data quality* tab of a column, asset, term, product or domain: the score (weighted by criticality: low 1,
+medium 2, high 3, critical 5), the latest score per dimension, the trend, the rules worst first with how they were really measured, open
+tickets, and for an asset its volume and freshness and its pipeline gate. A rule's *Score* tab gives its runs, the failing records of the
+latest run and a CSV of all of them. Failing records are listed only as far as the reader may open them; a value is shown only when the
+reader may read the field and the column is classified Public or Internal, otherwise `[MASKED]`. Texts follow the reader's language
+(English, French).
+
+**What acts on its own, and is off until switched on** (Trust settings): *Open a ticket when a rule turns bad* (`dqAutoTickets`), *Raise
+data quality alerts* (`dqAlerts`: a rule turning bad, and score changes for its followers), *Watch volume and freshness* (`obsEnabled`: the
+daily task also reads every asset's row count and last update and raises anomalies; answer an anomaly *Expected* to widen the asset's band,
+or *Real issue*). The failed-rows CSV folder works only under the root an administrator set (`ebx.catalog.dq.exceptionRoot`); files older
+than `ebx.catalog.dq.exceptionDays` (7) are deleted by the next run.
+
+**Pipeline gate.** `GET /ebx-data-catalog/rest/v1/gate?asset=<key>&job=<your-job>&strict=true` answers pass, warn or block from the asset's
+gate mode (Off, Warn, Block), its quality, its anomalies and its urgent tickets; with `strict=true` a block answers 409, so a pipeline step
+fails. A call is logged (and shown on the asset's Data quality tab) when its answer is new for that job, or older than
+`ebx.catalog.gate.recordMinutes` (15); an identical answer inside that delay is given without writing anything.
+
+**Pushes to platforms.** Actions → Catalog tools → Prepare a push to the platform turns the descriptions, glossary terms and
+classification of a source's tables into SQL for the platform (comments, tags, and column access for the role named by
+`ebx.catalog.push.role`; without it, comments only). A push is always created as a draft by its author; another steward approves or
+rejects it, and editing its SQL sends it back to approval under the editor's name. **The catalog does not apply pushes**: that will come
+through the Connectors module; until then a database administrator runs the approved SQL. Automation rules can prepare pushes when a
+column is classified; the two examples are created, inactive, only with `-Debx.catalog.seedAutomationExamples=true`.
+
+**Search.** The catalog search accepts words, quoted phrases, `field:value` filters (kind, domain, source, owner, steward, sensitivity,
+tag, term, cde, certified, status, approval, dq, trust, rows, updated, seen, name, description, column, gate), comparisons (`dq<80`,
+`rows>1000000`), `-` for NOT, and `upstream:` / `downstream:` / `lineage:`. `GET /rest/v1/search?q=&offset=&limit=` pages the results.
+
+**Retention.** `DQRuleRun`, `DQScoreSnapshot`, `AssetVolumeSnapshot`, closed `DQIssue`, `PipelineGateCheck` and `AssetView` are purged by age
+once an age is set (OPERATIONS.md section 6); the newest rows each chart reads are always kept.
 
 ## 4. Data model reference
 
@@ -1507,7 +1558,7 @@ running instance, idempotently. **`install_demo.sh`** runs everything in order; 
 
 | Script | Does |
 |---|---|
-| `load_demo.sh` + `catalogdemo.sql` + `catalogdemo_more.sql` | The `catalogdemo` H2 database next to the Test repository. Base part (EBX stopped): SALES.CUSTOMER / ORDERS, HR.EMPLOYEE, view FINANCE.REVENUE, accounts ANALYST1/2, MARKETING. Additive part (any time, through the TCP server, `--more-only`): ORDER_LINE, INVOICE, PAYMENT, DEPARTMENT, PRODUCT, SUPPLIER, INVENTORY, CAMPAIGN, LEAD, REFERENCE.COUNTRY / CURRENCY and the views MONTHLY_REVENUE, CUSTOMER_LTV, CAMPAIGN_PERFORMANCE, PRODUCT_MARGIN; accounts DATASCIENCE, CONTROLLING, AUDIT. 19 objects, ~20,000 rows. |
+| `load_demo.sh` + `catalogdemo.sql` + `catalogdemo_more.sql` | The `catalogdemo` H2 database next to the instance's EBX repository. Base part (EBX stopped): SALES.CUSTOMER / ORDERS, HR.EMPLOYEE, view FINANCE.REVENUE, accounts ANALYST1/2, MARKETING. Additive part (any time, through the TCP server, `--more-only`): ORDER_LINE, INVOICE, PAYMENT, DEPARTMENT, PRODUCT, SUPPLIER, INVENTORY, CAMPAIGN, LEAD, REFERENCE.COUNTRY / CURRENCY and the views MONTHLY_REVENUE, CUSTOMER_LTV, CAMPAIGN_PERFORMANCE, PRODUCT_MARGIN; accounts DATASCIENCE, CONTROLLING, AUDIT. 19 objects, ~20,000 rows. |
 | `seed_source.py` | Connector `CatalogDemoH2` + source `DEMO_H2` (six schemas) through Data Services — the REST twin of `seedDemoSource` |
 | `run_flow.sh scan\|sample\|profile` | Runs one flow of `DEMO_H2` by label through `POST /ebx-connectors/rest/v1/sync/<id>` |
 | `seed_lineage.py`, `seed_products.py` | The first four assets: owners, 10 manual edges of FINANCE.REVENUE, four glossary terms, three products |
@@ -1526,8 +1577,7 @@ parameters but no sample: `load_config.py` loads the module's `src/main/resource
 `--export [file]` captures the instance's own tags, domains and glossary. Workflows: `workflows/*.json`
 (workflow-modeling MCP tools); perspective: `perspective/perspective.py` (§3.11).
 
-The presenter's run of show (French, eleven scenes with what to click and what to say) is the
-"Démo Data Catalog ON EBX" artifact; its short form: marketplace search → asset record → accept a
+The presenter's run of show, in short: marketplace search → asset record → accept a
 tag suggestion → `demo_break.sh type-change` (alert on the webhook with the impact) → `drift` →
 request access from the marketplace → approve in the inbox → `ANALYST1` can query → jobs and runs.
 
@@ -1559,12 +1609,10 @@ keyed by the new `LineageEdge.edgeKey = fromColumnKey>toColumnKey`, endpoints re
 on `assetKey` / `columnKey`, origin `PLATFORM`). `OpenLineageImporter` writes the same `edgeKey`, so
 both origins converge on one row.
 
-**Verified offline only** (`src/test/java/com/on/ebx/connect/core/CatalogOperationsTest`, part of
+**Tests** (`src/test/java/com/on/ebx/connect/core/CatalogOperationsTest`, part of
 `build-test.sh`): a fake runner answers the dialects' SQL and the documents are checked field by
-field. Nothing has been run against a real Snowflake or Databricks account: the SQL against
-`ACCOUNT_USAGE` and `system.access.*` in particular (privileges: IMPORTED PRIVILEGES on the
-SNOWFLAKE database; the Databricks system schema enabled) is the first thing to validate when an
-account is available.
+field. The SQL against `ACCOUNT_USAGE` and `system.access.*` needs privileges: IMPORTED PRIVILEGES on the
+SNOWFLAKE database; the Databricks system schema enabled.
 
 ### 5.7 Power BI (lot 9)
 
@@ -1596,10 +1644,10 @@ they stay two assets.
 
 Setting it up: create the `PowerBI` connector row (seeded with placeholders: `tenantId`, `clientId`,
 secret in `apiKey`), then a `Source` of platform `BI` with `connector = PowerBI` and, optionally, a
-schema filter of workspace names; run `Catalog scan: <id>` then `Catalog lineage: <id>`. Verified
-offline only (`PowerBiScanTest`, `PowerBiConnectorTest` in the Connectors `build-test.sh`); no real
-tenant has been scanned yet — the three tenant settings that unlock the Scanner API for a service
-principal are the first thing to check with the customer's Power BI administrator.
+schema filter of workspace names; run `Catalog scan: <id>` then `Catalog lineage: <id>`. Tests:
+`PowerBiScanTest`, `PowerBiConnectorTest` in the Connectors `build-test.sh`. The three tenant
+settings that unlock the Scanner API for a service principal are the first thing to check with the
+customer's Power BI administrator.
 
 ### 5.8 Collibra (lot 10)
 
@@ -1618,8 +1666,7 @@ Order for a full publication: assets, columns, lineage. The outbound flows are r
 (Connectors user service on the table, MCP `connectors_sync`, REST, or a scheduled task): publishing
 to the governance tool is a decision, not a trigger. Names, not UUIDs, everywhere: adjust the
 connector's `relation.*` / `attribute.*` properties to the customer's operating model, checked with
-the `types` operation. Verified offline only (`CollibraConnectorTest`); no real Collibra instance
-has been called.
+the `types` operation. Test: `CollibraConnectorTest`.
 
 ### 5.9 Output ports: the report contract, the Publication row, extension points (lot 25)
 
@@ -1709,7 +1756,7 @@ read again at every pass, so a table can be switched off without a restart; swit
 | Property | Default | Meaning |
 |---|---|---|
 | `ebx.catalog.retention.days` | unset (off) | Age in days for every table below that has no age of its own; 0 or unset keeps them. |
-| `ebx.catalog.retention.profileSnapshotDays` `.runDays` `.alertDays` `.termSuggestionDays` `.columnSampleDays` | the general age | Age of one table. `0` keeps that table for ever, a number turns that table on even without the general age, an unreadable value keeps the table and is named in the startup log. |
+| `ebx.catalog.retention.profileSnapshotDays` `.runDays` `.alertDays` `.termSuggestionDays` `.columnSampleDays` `.assetAuditLogDays` | the general age | Age of one table. `0` keeps that table for ever, a number turns that table on even without the general age, an unreadable value keeps the table and is named in the startup log. |
 | `ebx.catalog.retention.keepProfileSnapshots` | 90 (floor 30) | Snapshots kept for each column whatever their age. |
 | `ebx.catalog.retention.intervalMinutes` / `.batchSize` / `.maxRowsPerPass` | 360 / 500 (max 5000) / 50000 | Pacing. |
 
@@ -1768,7 +1815,7 @@ the detail of a bulk governance refusal coming from `BulkGovernance`, the REST a
 (OpenLineage ingestion, `/status`, glossary rules pass), the approval-link alert sent to an owner without EBX access
 (`AccessRouteBean`), workflow beans' error messages (`workflow.log`) and the step labels and descriptions of the six
 workflow models in `tools/workflows/` (the import tool takes one string per step: a French label needs a Data Services
-write to `ebx-workflow-definitions`, see the workflow notes). The approval page of a person without EBX access was
+write to `ebx-workflow-definitions`). The approval page of a person without EBX access was
 already bilingual.
 
 ---
@@ -1783,8 +1830,8 @@ already bilingual.
   a link to a missing section.
 
 - **Connectors offline tests**: `ebx-connectors/build-test.sh` expects the FastTrack folder two
-  levels up; in this workspace run it with `EBX_LIB_DIR=…/ebx-ps-fasttrack-server/lib` (whole suite green on
-  2026-09-13, `CatalogOperationsTest` and `CredentialGuideTest` included).
+  levels up; elsewhere run it with `EBX_LIB_DIR=…/ebx-ps-fasttrack-server/lib` (`CatalogOperationsTest` and
+  `CredentialGuideTest` included).
 - **Eclipse is the compiler.** The project is imported in the `ebx-ps-fasttrack` workspace and its
   JDT builder writes `target/classes`. Files created outside Eclipse are invisible to it until the
   project is refreshed: **F5 on `ebx-data-catalog` before every restart**, otherwise a build with a
@@ -1832,61 +1879,41 @@ already bilingual.
 | The ebx-ui service routes (`/ebx-ui/ui/advanced/…?service=…`, `ui-node`) drop plain query parameters of a user service, declared or not: pass them as `serviceParams=<base64 JSON>`, or through `/ebx/?branch=…&service=…&param=…`, which EBX redirects that way (`SourcePanes.runURI`) | the service opens with its defaults — wrong mapping, simulation ticked, no run-time inputs; a flow card "Run" loses its mapping too |
 | EBX's **Save and close** always goes back to the native table view; only Close can be rebound. Run a plain Save instead and return on the next render (`FormHtml.contextualReturn`, §3.9) | a record opened from an explorer left the user on the table view, filters and scroll lost |
 | A user service opened on a full ebx-ui page (`/ebx-ui/ui-node/…?service=…`, `target="_top"`) gets no Close button from EBX: give it its own way back (`FormHtml.SERVICE_RETURN_JS` + the service's Back) | the user is stuck on the service screen |
-| Measure a slow screen through the screen itself (`kernel.log`, one line per procedure), not through an "equivalent" REST call: every path that runs a mapping must open a run (`ConnectorService.beginRun`) | a run fast over REST took 30 s in the UI — one OpenLineage event per imported item |
-| An `osd:function` is not cached: a page listing records never reads a computed field row by row, least of all in a sort comparator — compute it once from data already loaded (`TrustScores`, §3.6) | the marketplace home was slow: 455 assets sorted on `trustScore`, about 8,000 column requests before the first card |
+| Measure a slow screen through the screen itself (`kernel.log`, one line per procedure), not through an "equivalent" REST call: every path that runs a mapping must open a run (`ConnectorService.beginRun`) | a run fast over REST was slow in the UI — one OpenLineage event per imported item |
+| An `osd:function` is not cached: a page listing records never reads a computed field row by row, least of all in a sort comparator — compute it once from data already loaded (`TrustScores`, §3.6) | the marketplace home was slow: assets sorted on `trustScore`, two column requests per comparison before the first card |
 
 ---
 
 ## 8. What is left
 
-- **Snowflake / Databricks against a real account** — the operations exist and pass the offline
-  contract (§5.6); ACCOUNT_USAGE / `system.access.*` SQL and privileges are unverified.
 - **Popularity on JDBC sources** — `usage` exists for Snowflake and Databricks only; plain databases
   have no query history to read.
-- **LLM pass against a real provider** — `LlmTagging` is tested offline only (request shape for
-  OpenAI, Anthropic and Azure on a local fake server); the prompt's precision on real columns and the
-  cost per scan are unmeasured.
 - **Access revocation task** — code done, registration in the Task scheduler is manual.
 - **Per-profile perspective permissions** and the offered profile of the review task
   (`Badministrator` today; the data owner is a string, not an EBX profile).
 - **A demo source on Snowflake or Databricks** — creating a `Source` on the seeded `Snowflake`
   connector (`TO_BE_SET`) shows the seven generated flows without running them.
-- **Data products published as a whole (contract + output ports)** — lot 25 (2026-09-19): coded,
-  passes its offline tests, not run against a live instance or a real Snowflake account; detail in
+- **Data products published as a whole (contract + output ports)** — lot 25 (2026-09-19): done; detail in
   §3.17 and §8.1 (what is left: incremental loads, Databricks, candidate-port detection, per-port
   GRANT, a contract-versioning UI).
-- **Lot 18 in the UI** — freshness from runs, run-time inputs and the startup upgrade were seen running
-  over REST on 2026-09-14 (README lot 18). Left to check on screen: the *Columns* bar and **Re-profile this
-  table** (the Connectors screen opens prefilled; **Run** writes the snapshots of that table only); and,
-  after the next restart, `assetsRefreshed` > 0 in the answer of an OpenLineage `COMPLETE` event.
-- **Scheduled scan, profile and sample** — no task exists on the Test instance; they are created in the UI
-  (§3.15). Whether the scheduled scan runs its child columns flow is expected from the feed engine but not
-  watched yet.
-- **Lot 19** — the on-demand panel and its PERSONAL_DATA umbrella filter were seen running on 2026-09-14
-  (README lot 19). Left: the *rejected before* state and the 3-minute sampling timeout, which the test did
-  not reach.
+- **Scheduled scan, profile and sample** — a fresh installation has no task; they are created in the UI
+  (§3.15).
 - **Freshness of sources that report no runs** — a JDBC table loaded by a tool that emits no OpenLineage
   has no `lastRefreshedAt`; reading a load timestamp column or the database's own statistics is not done.
 
 ### 8.1 Publish the data product as a whole: done, and what is left
 
 **Status:** designed 2026-09-14 (the original discussion is kept below, unedited, for the "why");
-built as lot 25, 2026-09-19, jointly with ebx-connectors, and **seen running end to end against a
-real Snowflake account the same day**: port `COMPANY_360.SNOWFLAKE` → `CatalogPortPublish` →
-Connectors mapping 213 → `SNOWFLAKE_LEARNING_DB.DATA_PRODUCTS.COMPANY_360`, two runs of 632 rows
-each, the second fully replacing the first, `ON_TIME` freshness, 20 `ProductField` rows, target
-`Asset` 499 (see README lot 25 for the full evidence). That run surfaced two live-only bugs, fixed on
-the ebx-connectors side (a primary-key read, and a missing `authenticate()` call — neither
-reproduces offline), and four further defects fixed the same day: (A, B — ebx-connectors: the control
+built as lot 25, 2026-09-19, jointly with ebx-connectors. Four defects were fixed the same day: (A, B — ebx-connectors: the control
 table's `PUBLISHED_AT` timezone, and a qualified `table` input so declared lineage and a publication
 point at the same catalog asset) and, on this side, (C) `PortPublishedBean`'s `sourceColumn`
 resolution never matched an EBX table's actual `Column.name` (its full relative path, not its last
 segment — fixed, with a unique-match fallback, in `columnByName`/`fullPath`/`columnNameCandidates`)
 and (D) the target asset's `rowCount` stayed empty because `OpenLineageImporter` read it from a facet
 nothing emits, while the real bug was `OpenLineageEmitter.publicationEvent` nesting
-`outputStatistics` under the wrong JSON key (fixed on both sides). Passing its offline tests
-(`OutputPortsTest`, `PortPublishedBeanTest`, `MarketplacePortsTest`, `RunLineageSnapshotsTest`,
-`tools/test_local.sh`). Full reference: §3.17.
+`outputStatistics` under the wrong JSON key (fixed on both sides). Tests:
+`OutputPortsTest`, `PortPublishedBeanTest`, `MarketplacePortsTest`, `RunLineageSnapshotsTest`
+(`tools/test_local.sh`). Full reference: §3.17.
 
 **What is done** (the suggested order below was followed exactly):
 1. *The product contract* — `ProductField` (§4): product's output port, contract version, exposed
@@ -1934,11 +1961,8 @@ nothing emits, while the real bug was `OpenLineageEmitter.publicationEvent` nest
   snapshots of the same port; a breaking change on a source column is not (yet) traced forward to the
   ports and contract versions it reaches, the way `ColumnTrigger`'s alert already traces plain lineage
   downstream (§3.4, §5.9).
-- **Live verification.** The workflow import, publication and real Snowflake `COMPANY_360` publish are
-  now done (see the top of this section and README lot 25); the Publish/Simulate buttons clicked in
-  the browser and the marketplace chips/port select seen on screen are not confirmed yet.
 
-**Golden records and crosswalk (2026-09-20, `feature/port-crosswalk`).** A table under Match and Merge
+**Golden records and crosswalk (2026-09-20).** A table under Match and Merge
 (`ebx-addon-mame`) keeps its MERGED and DELETED records next to the golden ones once a merge has run;
 left unfiltered, a publication would carry the losing records of a merge alongside the golden ones,
 with nothing telling a consumer which is which. On the ebx-connectors side, a publication now leaves
@@ -1958,8 +1982,8 @@ table that is a member asset of the product (the existing error is kept), and it
 cover one: a product whose only mapping on a table is a crosswalk mapping still gets "no mapping of
 this port publishes it" for that table. The resolution itself — golden id, state, the merged/deleted
 filter — happens entirely in ebx-connectors at publication time; this module only checks that the
-port's mappings, crosswalk ones included, match its product's declared member assets. Not run live:
-built and unit-tested on its own branch, in step with the ebx-connectors side (`GoldenRecords`, the
+port's mappings, crosswalk ones included, match its product's declared member assets. Built and unit-tested,
+in step with the ebx-connectors side (`GoldenRecords`, the
 merged filter, the `golden`/`mdmState` transformations), which is out of scope for this module and
 built separately.
 

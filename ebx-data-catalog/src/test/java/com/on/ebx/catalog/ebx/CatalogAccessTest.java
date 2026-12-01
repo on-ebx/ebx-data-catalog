@@ -9,9 +9,8 @@ import java.util.Collections;
 import com.orchestranetworks.service.Session;
 
 /**
- * Audit D-01 / D-28: who passes the gate of the entry points that act with all privileges. The wording of a
- * refusal and the privileged shortcut are exercised with plain values and a session double; what EBX answers
- * for a real user's table permissions needs a repository and is not covered here.
+ * Who passes the gate of the entry points that act with all privileges. The wording of a
+ * refusal and the privileged shortcut are exercised with plain values and a session double.
  */
 public final class CatalogAccessTest
 {

@@ -30,11 +30,42 @@ public final class RetentionTest
 		junk.setProperty("ebx.catalog.retention.days", "-5");
 		check(!new Retention.Policy(junk).isEnabled(), "a negative general age keeps everything");
 
-		// general age: five tables, TagSuggestion is not one of them
+		// 2026-12-01: the general age is the age of the five tables the purge has always covered, and of nothing else. An instance that
+		// had set it before must not start deleting its closed tickets and its quality history at an upgrade.
+		final Properties before = new Properties();
+		before.setProperty("ebx.catalog.retention.days", "180");
+		final Retention.Policy upgraded = new Retention.Policy(before);
+		check(upgraded.targets.size() == 5, "the general age alone turns on five tables, got " + upgraded.targets.size());
+		for (final Retention.Target t : upgraded.targets)
+		{
+			check(java.util.Arrays.asList("ProfileSnapshot", "Run", "Alert", "TermSuggestion", "ColumnSample").contains(t.name), t.name + " is not purged at the general age");
+		}
+		check(upgraded.kept.containsAll(java.util.Arrays.asList("DQRuleRun", "DQScoreSnapshot", "AssetVolumeSnapshot", "DQIssue", "PipelineGateCheck", "AssetView", "AssetAuditLog",
+			"AutomationRun", "AutomationAlert")) && upgraded.kept.size() == 9, "the quality and activity tables are kept, and named as kept: " + upgraded.kept);
+		check(upgraded.describe().contains("kept for ever") && upgraded.describe().contains("DQIssue"), "the startup line names what is kept: " + upgraded.describe());
+		final Properties nothing = new Properties();
+		check(new Retention.Policy(nothing).kept.size() == 14, "with no age every table is kept, and the startup line can name the fourteen");
+		// the activity age turns the nine on, alone or next to the general one
+		final Properties activity = new Properties();
+		activity.setProperty("ebx.catalog.retention.activityDays", "90");
+		final Retention.Policy nine = new Retention.Policy(activity);
+		check(nine.isEnabled() && nine.targets.size() == 9 && nine.activityDays == 90 && nine.days == 0, "the activity age alone turns on nine tables, got " + nine.targets.size());
+		for (final Retention.Target t : nine.targets)
+		{
+			check(t.days == 90, t.name + " takes the activity age");
+		}
+		activity.setProperty("ebx.catalog.retention.dqIssueDays", "0");
+		activity.setProperty("ebx.catalog.retention.automationRunDays", "30");
+		final Map<String, Retention.Target> a = new HashMap<String, Retention.Target>();
+		for (final Retention.Target t : new Retention.Policy(activity).targets) a.put(t.name, t);
+		check(!a.containsKey("DQIssue") && a.get("AutomationRun").days == 30 && a.get("DQRuleRun").days == 90, "a table of the group keeps its own age, 0 keeps it for ever");
+
+		// both general ages: fourteen targets, TagSuggestion is not one of them
 		final Properties general = new Properties();
 		general.setProperty("ebx.catalog.retention.days", "180");
+		general.setProperty("ebx.catalog.retention.activityDays", "180");
 		final Retention.Policy policy = new Retention.Policy(general);
-		check(policy.isEnabled() && policy.targets.size() == 5, "the general age turns on the five tables, got " + policy.targets.size());
+		check(policy.isEnabled() && policy.targets.size() == 14 && policy.kept.isEmpty(), "the two general ages turn on the fourteen targets, got " + policy.targets.size());
 		final Map<String, Retention.Target> byName = new HashMap<String, Retention.Target>();
 		for (final Retention.Target t : policy.targets)
 		{
@@ -55,7 +86,7 @@ public final class RetentionTest
 		check(m.get("Alert").days == 30, "a table age overrides the general one");
 		check(!m.containsKey("Run"), "0 keeps that table for ever");
 		check(!m.containsKey("ColumnSample") && mixed.unreadable.size() == 1, "an unreadable table age keeps that table and is reported: " + mixed.unreadable);
-		check(m.get("ProfileSnapshot").days == 180 && m.size() == 3, "the others keep the general age");
+		check(m.get("ProfileSnapshot").days == 180 && m.get("DQRuleRun").days == 180 && m.get("AssetAuditLog").days == 180 && m.size() == 12, "the others keep the general age");
 
 		// a table age alone turns that table on
 		final Properties only = new Properties();
@@ -104,6 +135,37 @@ public final class RetentionTest
 		}
 		final Retention.Target sample = byName.get("ColumnSample");
 		check(sample.mayDelete(old, "true", null, now) && !sample.mayDelete(old, "false", null, now) && !sample.mayDelete(old, null, null, now), "only a processed sample goes");
+
+		// review of #18: the data quality history and the page-view log
+		for (final String n : new String[] { "DQRuleRun", "DQScoreSnapshot", "AssetVolumeSnapshot", "DQIssue", "PipelineGateCheck", "AssetView" })
+		{
+			check(byName.containsKey(n), n + " is purged at the activity age");
+		}
+		check(byName.get("DQRuleRun").ranked && byName.get("DQScoreSnapshot").ranked && byName.get("AssetVolumeSnapshot").ranked,
+			"the history tables keep the newest rows of each rule, scope and asset");
+		check(byName.get("DQScoreSnapshot").groupFields.length == 2 && byName.get("DQRuleRun").withDays(5).groupFields.length == 1, "groups survive a per-table age");
+		final Retention.Target issue = byName.get("DQIssue");
+		check(issue.mayDelete(old, "RESOLVED", null, now) && issue.mayDelete(old, "WONT_FIX", null, now), "an old closed ticket goes");
+		for (final String open : new String[] { "OPEN", "IN_PROGRESS", "RECOVERED" })
+		{
+			check(!issue.mayDelete(old, open, null, now), "a ticket " + open + " stays");
+		}
+		check(byName.get("AssetView").mayDelete(old, null, null, now) && !byName.get("AssetView").mayDelete(recent, null, null, now), "page views go by age");
+		// 2026-12-01: a closed ticket an alert still names stays, as a run an edge still names; both survive a per-table age
+		check(com.on.ebx.catalog.core.CatalogPaths.ALERT.equals(issue.refTable) && com.on.ebx.catalog.core.CatalogPaths.Alert.DQ_ISSUE.equals(issue.refField),
+			"a ticket named by an alert is kept");
+		check(com.on.ebx.catalog.core.CatalogPaths.LINEAGE_EDGE.equals(run.refTable) && com.on.ebx.catalog.core.CatalogPaths.LineageEdge.RUN.equals(run.withDays(3).refField),
+			"a run named by an edge is kept, also with its own age");
+		check(byName.get("AssetView").refTable == null, "nothing names a page view");
+		// the automation log by age; the notification of a firing by its creation date, acknowledged or not, and no other kind of alert
+		final Retention.Target log = byName.get("AutomationRun"), fired = byName.get("AutomationAlert");
+		check(log.mayDelete(old, null, null, now) && !log.mayDelete(recent, null, null, now) && log.predicate(now).startsWith("date-less-than(./firedAt,'"), "the automation log goes by age");
+		check(fired.mayDelete(old, "AUTOMATION", null, now) && !fired.mayDelete(recent, "AUTOMATION", null, now), "an old automation alert goes, whatever its status");
+		for (final String other : new String[] { "DRIFT", "SLA", "GATE_BLOCKED", "DQ_CHANGE" })
+		{
+			check(!fired.mayDelete(old, other, null, now), "an alert of kind " + other + " is not one of them");
+		}
+		check(fired.predicate(now).startsWith("date-less-than(./createdAt,'") && fired.predicate(now).contains("(./kind='AUTOMATION')"), "automation alert predicate: " + fired.predicate(now));
 
 		// snapshots: rank and age together
 		check(!Retention.snapshotMayGo(90, old, now, 180, 90), "the 90th of 90 kept stays whatever its age");

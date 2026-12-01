@@ -279,7 +279,7 @@ public final class OutputPorts
 		final Object portCap = pPort.getSchemaNode().getNode(CatalogPaths.OutputPort.MAX_RECORDS) == null ? null : pPort.get(CatalogPaths.OutputPort.MAX_RECORDS);
 		ProcessWorkflows.input(launcher, "maxRecords", String.valueOf(OutputPorts.maxRecords(portCap instanceof Number ? Integer.valueOf(((Number) portCap).intValue()) : null,
 			System.getProperty(OutputPorts.MAX_RECORDS_PROPERTY))));
-		// what the target shows about the product (table comment, tags); a workflow variable holds 180 characters at most (CLAUDE.md §7)
+		// what the target shows about the product (table comment, tags); a workflow variable holds 180 characters at most
 		ProcessWorkflows.input(launcher, "title", OutputPorts.limited(product, CatalogPaths.DataProduct.NAME));
 		ProcessWorkflows.input(launcher, "description", OutputPorts.limited(product, CatalogPaths.DataProduct.DESCRIPTION));
 		ProcessWorkflows.input(launcher, "owner", OutputPorts.limited(product, CatalogPaths.DataProduct.OWNER));
@@ -333,7 +333,7 @@ public final class OutputPorts
 		return OutputPorts.limit(pProduct == null ? null : pProduct.getString(pPath));
 	}
 
-	/** Trimmed, whitespace collapsed, at most 180 characters (what a workflow variable holds, CLAUDE.md §7); empty for null. */
+	/** Trimmed, whitespace collapsed, at most 180 characters (what a workflow variable holds); empty for null. */
 	static String limit(final String pValue)
 	{
 		if (pValue == null)

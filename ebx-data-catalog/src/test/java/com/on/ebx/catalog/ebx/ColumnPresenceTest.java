@@ -5,8 +5,7 @@ import java.util.Date;
 
 /**
  * Gone columns (2026-10-17): a complete scan that no longer returns a column marks it gone, an incomplete one never does,
- * a column that comes back loses the mark, and a lineage event no longer pretends a column was scanned (the live defect:
- * all 14 columns of FIDELITEMEMBRES carried the same lastSeen, the stale merged-separator column included).
+ * a column that comes back loses the mark, and a lineage event no longer pretends a column was scanned.
  */
 public final class ColumnPresenceTest
 {

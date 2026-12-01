@@ -694,24 +694,30 @@ public final class TagReviewUserService implements UserService<RecordEntitySelec
 	}
 	void writeSemantic(final UserServicePaneWriter w, final boolean model)
 	{
-		w.add("<h3>"+this.text("review.semantic.title")+"</h3><p>"+this.text("review.semantic.intro")+"</p>");
-		if(!model)return;
+		// Same look as the tag proposals table below: ftas-table (record-form.css) in an ftrv-scroll box, ftrv-sem-* for the cells.
+		w.add("<div class=\"ftrv-sem\"><h3>"+this.text("review.semantic.title")+"</h3><p class=\"ftrv-llm-help\">"+this.text("review.semantic.intro")+"</p>");
+		if(!model){w.add("</div>");return;}
 		w.add("<button type=\"button\" data-llm=\"LLM_SEMANTIC\">"+this.text("review.semantic.suggest")+"</button>");
-		if(this.semanticReport==null)return;
+		if(this.semanticReport==null){w.add("</div>");return;}
 		w.add("<input type=\"hidden\" name=\"semanticToken\" value=\"").add(FormHtml.esc(this.semanticToken)).add("\"/>");
-		w.add("<p>").add(this.text("review.semantic.model", this.semanticReport.model, String.valueOf(this.semanticReport.rejected))).add("</p>");
+		w.add("<p class=\"ftrv-llm-meta ftrv-sem-meta\">").add(this.text("review.semantic.model", this.semanticReport.model, String.valueOf(this.semanticReport.rejected))).add("</p>");
 		int applicable=0;for(com.on.ebx.catalog.ebx.SemanticClassification.Item i:this.semanticReport.items)if(semanticApplicable(i))applicable++;
-		if(applicable>0)w.add("<button type=\"button\" class=\"ftrv-llm-primary\" data-llm=\"LLM_SEMANTIC_APPLY_ALL\">"+this.text("review.semantic.acceptAll", String.valueOf(applicable))+"</button><p>"+this.text("review.semantic.acceptAllHint")+"</p>");
-		w.add("<table class=\"ftrv-table\"><thead><tr><th>"+this.text("review.semantic.col.field")+"</th><th>"+this.text("review.semantic.col.meaning")+"</th><th>"+this.text("review.semantic.col.glossary")+"</th><th>"+this.text("review.semantic.col.score")+"</th><th>"+this.text("review.semantic.col.outcome")+"</th></tr></thead><tbody>");
+		if(applicable>0)w.add("<div class=\"ftrv-sem-all\"><button type=\"button\" class=\"ftrv-llm-primary\" data-llm=\"LLM_SEMANTIC_APPLY_ALL\">"+this.text("review.semantic.acceptAll", String.valueOf(applicable))+"</button><span class=\"ftrv-llm-note\">"+this.text("review.semantic.acceptAllHint")+"</span></div>");
+		w.add("<div class=\"ftrv-scroll\"><table class=\"ftas-table ftrv-sem-table\"><thead><tr><th>"+this.text("review.semantic.col.field")+"</th><th>"+this.text("review.semantic.col.meaning")+"</th><th>"+this.text("review.semantic.col.glossary")+"</th><th>"+this.text("review.semantic.col.score")+"</th><th>"+this.text("review.semantic.col.outcome")+"</th></tr></thead><tbody>");
 		for(int index=0;index<this.semanticReport.items.size();index++) {
 			com.on.ebx.catalog.ebx.SemanticClassification.Item i=this.semanticReport.items.get(index);
-			w.add("<tr><td>").add(FormHtml.esc(i.name)).add("</td><td>").add(FormHtml.esc(i.meaning)).add("<p>").add(FormHtml.esc(i.definition)).add("</p></td><td>")
-			 .add(i.term==null||i.term.isEmpty()?this.text("review.semantic.draft"):FormHtml.esc(this.semanticReport.terms.get(i.term))).add("</td><td>").add(this.text("review.semantic.score", String.valueOf(i.confidence))).add("<p>").add(FormHtml.esc(i.reason)).add("</p></td><td>").add(FormHtml.esc(i.outcome));
+			final boolean draft=i.term==null||i.term.isEmpty();
+			final int confidence=Math.max(0,Math.min(100,i.confidence));
+			w.add("<tr><td class=\"ftrv-sem-field\"><code>").add(FormHtml.esc(i.name)).add("</code></td>")
+			 .add("<td class=\"ftrv-sem-meaning\"><b>").add(FormHtml.esc(i.meaning)).add("</b><div class=\"ftrv-sem-sub\">").add(FormHtml.esc(i.definition)).add("</div></td>")
+			 .add("<td class=\"ftrv-sem-term\">").add(draft?"<span class=\"ftas-chip ftas-chip-pending\">"+this.text("review.semantic.draft")+"</span>":"<span class=\"ftas-chip ftas-chip-ok\">"+FormHtml.esc(this.semanticReport.terms.get(i.term))+"</span>").add("</td>")
+			 .add("<td class=\"ftrv-sem-score\"><div class=\"ftrv-confidence\"><span class=\"ftrv-bar\"><i style=\"width:").add(String.valueOf(confidence)).add("%\"></i></span>").add(this.text("review.semantic.score", String.valueOf(i.confidence))).add("</div><div class=\"ftrv-sem-sub\">").add(FormHtml.esc(i.reason)).add("</div></td>")
+			 .add("<td class=\"ftrv-sem-outcome\"><div>").add(FormHtml.esc(i.outcome)).add("</div>");
 			if(semanticApplicable(i))
-				w.add("<button type=\"button\" class=\"ftrv-llm-primary\" data-llm=\"LLM_SEMANTIC_APPLY_").add(String.valueOf(index)).add("\">").add(this.text(i.term.isEmpty()?"review.semantic.linkDraft":"review.semantic.linkTerm")).add("</button>");
+				w.add("<button type=\"button\" class=\"ftrv-llm-primary\" data-llm=\"LLM_SEMANTIC_APPLY_").add(String.valueOf(index)).add("\">").add(this.text(draft?"review.semantic.linkDraft":"review.semantic.linkTerm")).add("</button>");
 			w.add("</td></tr>");
 		}
-		w.add("</tbody></table>");
+		w.add("</tbody></table></div></div>");
 	}
 
 	/** A label of the semantic block, escaped for HTML. */
@@ -892,7 +898,7 @@ public final class TagReviewUserService implements UserService<RecordEntitySelec
 		}
 		// in a work item there is nothing to go back to: the asset opens in a new tab and the task stays where it is
 		final boolean inWorkflow = FormHtml.inWorkflow(pSession);
-		pWriter.add("</p></div><a class=\"ftrv-back\" href=\"").add(FormHtml.esc(FormHtml.recordURI(asset))).add(inWorkflow ? "\" target=\"_blank\" rel=\"noopener\">" : "\" target=\"_top\">")
+		pWriter.add("</p></div><a class=\"ftrv-back\" data-ftdc-back=\"1\" href=\"").add(FormHtml.esc(FormHtml.recordURI(asset))).add(inWorkflow ? "\" target=\"_blank\" rel=\"noopener\">" : "\" target=\"_top\">")
 			.add(FormHtml.esc(this.message(inWorkflow ? "review.openAsset" : "review.backToAsset"))).add("</a></header>");
 		if (this.notice != null)
 		{
@@ -936,6 +942,12 @@ public final class TagReviewUserService implements UserService<RecordEntitySelec
 		pWriter.addJS_cr(TagReviewUserService.SELECTION_JS);
 		pWriter.addJS_cr(GlossaryReviewUserService.ONE_TERM_JS);
 		pWriter.addJS_cr(TagReviewUserService.MODEL_JS);
+		// "Back to the asset" and the column links stay in the perspective the review was opened from
+		pWriter.addJS_cr(FormHtml.perspectiveLinks(pSession));
+		if (!inWorkflow)
+		{
+			pWriter.addJS_cr(FormHtml.serviceBackJs(BrowserStorage.userId(pSession), TagReviewUserService.uri(asset)));
+		}
 		if (inWorkflow)
 		{
 			pWriter.addJS_cr(FormHtml.WORKFLOW_LINKS_JS);

@@ -3,57 +3,53 @@
   "labelEn": "Data marketplace",
   "labelFr": "Data marketplace",
   "activated": true,
+  "perspectiveType": "Simplified",
+  "defaultSelection": "Data marketplace",
+  "theme": {
+    "customCSS_atlasIconUrl": "/ebx-data-catalog/www/common/images/catalog/atlas/data-marketplace.svg",
+    "_customCSS_dataMainColor": "#7F17FF",
+    "_customCSS_mainTextIconBrightness": 100,
+    "_customCSS_headerColor": "#FFFFFF",
+    "_customCSS_headerTextIconBrightness": 0,
+    "_customCSS_secondHeaderColor": "#07073C",
+    "_customCSS_secondHeaderTextIconBrightness": 100,
+    "_customCSS_workflowBadgeColor": "#5FFFB7",
+    "_customCSS_workflowBadgeTextBorderColor": "#07073C",
+    "_customCSS_workflowProcessInstanceHistoryStateComplete": "#04BE5B",
+    "_customCSS_workflowProcessInstanceHistoryStateCompleteTextBrightness": 0,
+    "_customCSS_workflowProcessInstanceHistoryStateInProgress": "#FAB632",
+    "_customCSS_workflowProcessInstanceHistoryStateInProgressTextBrightness": 0,
+    "_customCSS_workflowProcessInstanceHistoryStateError": "#E02020",
+    "_customCSS_workflowProcessInstanceHistoryStateErrorTextBrightness": 100,
+    "_customCSS_workflowProcessInstanceHistoryStatePending": "#DEDEDE",
+    "_customCSS_workflowProcessInstanceHistoryStatePendingTextBrightness": 0,
+    "_customCSS_buttonsBorderColor_5.9.0": "#33837A",
+    "_customCSS_buttonsHighlightColor_5.9.0": "#5FFFB7",
+    "_customCSS_buttonsHighlightTextIconBrightness": 0,
+    "_customCSS_buttonsLinkStyleTextColor": "#3931EC",
+    "_customCSS_tableHeaderBackgroundColor_5.9.0": "#07073C",
+    "_customCSS_tableHeaderTextIconBrightness": 100,
+    "_customCSS_tableOddBackgroundColor_5.9.0": "#FFFFFF",
+    "_customCSS_tableOddTextIconBrightness": 0,
+    "_customCSS_tableOddSelectedBackgroundColor_5.9.0": "#E7EAFC",
+    "_customCSS_tableOddSelectedTextIconBrightness": 0,
+    "_customCSS_tableEvenBackgroundColor_5.9.0": "#FFFFFF",
+    "_customCSS_tableEvenTextIconBrightness": 0,
+    "_customCSS_tableEvenSelectedBackgroundColor_5.9.0": "#E7EAFC",
+    "_customCSS_tableEvenSelectedTextIconBrightness": 0,
+    "_customCSS_tableHeaderTopBorderColor_5.9.0": "#DEDEDE",
+    "_customCSS_tableHeaderBottomBorderColor_5.9.0": "#DEDEDE",
+    "_customCSS_tableHeaderSideBordersColor_5.9.0": "#DEDEDE",
+    "_customCSS_tableBodyOuterBorderColor_5.9.0": "#DEDEDE",
+    "_customCSS_tableBodyInnerHorizontalBordersColor_5.9.0": "#91ACF5",
+    "_customCSS_tableScrollBordersColor_5.9.0": "#DEDEDE",
+    "_customCSS_perspectiveNavigationPaneTextSelectionColor_5.9.0": 100,
+    "_customCSS_tableHistoryViewCellBackgroundTechnical": "#F4F4F4",
+    "_customCSS_tableHistoryViewCellBackgroundCreation": "#E1F7EB",
+    "_customCSS_tableHistoryViewCellBackgroundDeletion": "#F9E1E4",
+    "_customCSS_tableHistoryViewCellBackgroundUpdate": "#E0E0FF"
+  },
   "items": [
-    {
-      "type": "action",
-      "labelEn": "Home",
-      "labelFr": "Accueil",
-      "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@CatalogHome",
-      "parameters": [
-        {
-          "name": "service",
-          "value": "CatalogHome"
-        },
-        {
-          "name": "branch",
-          "value": "DataCatalog"
-        },
-        {
-          "name": "instance",
-          "value": "DataCatalog"
-        },
-        {
-          "name": "xpath",
-          "value": "/root/Asset"
-        }
-      ],
-      "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/home.svg"
-    },
-    {
-      "type": "action",
-      "labelEn": "My favorites",
-      "labelFr": "Mes favoris",
-      "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@MyFavorites",
-      "parameters": [
-        {
-          "name": "service",
-          "value": "MyFavorites"
-        },
-        {
-          "name": "branch",
-          "value": "DataCatalog"
-        },
-        {
-          "name": "instance",
-          "value": "DataCatalog"
-        },
-        {
-          "name": "xpath",
-          "value": "/root/Favorite"
-        }
-      ],
-      "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/favorite.svg"
-    },
     {
       "type": "section",
       "labelEn": "Workflow",
@@ -136,6 +132,56 @@
       "children": [
         {
           "type": "action",
+          "labelEn": "Home",
+          "labelFr": "Accueil",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@CatalogHome",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "CatalogHome"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Asset"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/home.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "My favorites",
+          "labelFr": "Mes favoris",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@MyFavorites",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "MyFavorites"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Favorite"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/favorite.svg"
+        },
+        {
+          "type": "action",
           "labelEn": "Data marketplace",
           "labelFr": "Marketplace de données",
           "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@DataMarketplace",
@@ -158,6 +204,56 @@
             }
           ],
           "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/marketplace.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "Search",
+          "labelFr": "Recherche",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@CatalogSearch",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "CatalogSearch"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Asset"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/search.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "My dashboard",
+          "labelFr": "Mon tableau de bord",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@CatalogDashboard",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "CatalogDashboard"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Asset"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dashboard.svg"
         },
         {
           "type": "action",
@@ -271,6 +367,31 @@
             }
           ],
           "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/source.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "New source",
+          "labelFr": "Nouvelle source",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@SourceWizard",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "SourceWizard"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Source"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/source-new.svg"
         },
         {
           "type": "action",
@@ -396,6 +517,115 @@
           "dataset": "DataCatalog",
           "xpath": "/root/ColumnSample",
           "iconUrl": "/ebx-data-catalog/www/common/images/catalog/columnsample.svg"
+        }
+      ]
+    },
+    {
+      "type": "section",
+      "labelEn": "Data quality",
+      "labelFr": "Qualité des données",
+      "children": [
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQRuleOccurrence",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrule.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQIssue",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqticket.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQScorecard",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQRuleTemplate",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqtemplate.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQDimension",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqdimension.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/DQRuleRun",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrun.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/AssetVolumeSnapshot",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqvolume.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "Usage analytics",
+          "labelFr": "Usage du catalogue",
+          "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@CatalogUsage",
+          "parameters": [
+            {
+              "name": "service",
+              "value": "CatalogUsage"
+            },
+            {
+              "name": "branch",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "instance",
+              "value": "DataCatalog"
+            },
+            {
+              "name": "xpath",
+              "value": "/root/Asset"
+            }
+          ],
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/AutomationRule",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrule.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/AutomationRun",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrun.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/MetadataPush",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+        },
+        {
+          "type": "action",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/PipelineGateCheck",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqticket.svg"
         }
       ]
     },
@@ -591,6 +821,15 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/CustomAttributeDefinition",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+        },
+        {
+          "type": "action",
+          "labelEn": "Trust and data quality settings",
+          "labelFr": "Paramètres de confiance et de qualité",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/TrustSettings",
           "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
         },
         {

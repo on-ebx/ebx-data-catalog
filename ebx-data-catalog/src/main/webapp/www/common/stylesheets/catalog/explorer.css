@@ -24,6 +24,16 @@
 .ftcx-numbers{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ftcx-numbers div{min-width:0;padding:6px 4px}
 .ftcx-numbers span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+/* favorites: the star closes the actions row of every card */
+.ftcx-fav{flex:0 0 auto;margin-left:auto;width:34px;border:1px solid #d0d5dd;background:#fff;color:#667085;border-radius:9px;font-size:16px;line-height:1;cursor:pointer;font-family:inherit}
+.ftcx-fav:hover{border-color:#e9ad24;color:#e9ad24}.ftcx-fav.on{border-color:#e9ad24;background:#fff8e1;color:#e9ad24}.ftcx-fav:disabled{opacity:.5;cursor:progress}
+.ftcx-list .ftcx-fav{padding:4px 0}
+/* Source tile icons & category styling */
+.ftcx-source .ftmk-tile-icon{width:56px;height:56px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #e2e8f0;border-radius:12px;margin:8px 0 12px;box-shadow:0 1px 3px rgba(16,24,40,.05);transition:transform .15s ease,box-shadow .15s ease}
+.ftcx-source:hover .ftmk-tile-icon{box-shadow:0 4px 8px rgba(16,24,40,.08);transform:scale(1.03)}
+.ftcx-source .ftmk-tile-icon img{width:40px;height:40px;object-fit:contain}
+.ftcx-list .ftcx-source .ftmk-tile-icon{width:34px;height:34px;margin:0;border-radius:8px;flex:0 0 34px;box-shadow:none}
+.ftcx-list .ftcx-source .ftmk-tile-icon img{width:24px;height:24px}
 
 /* Data product explorer (2026-09-19): key figures that filter, status chips, the channels of a product with in-place
    Simulate / Publish. */
@@ -32,6 +42,7 @@
 .ftpx-kpi:hover{border-color:var(--ebx-main-ink,#684bc0);box-shadow:0 2px 8px color-mix(in srgb,var(--ebx-main,#684bc0) 12%,transparent)}.ftpx-kpi b{font-size:22px;line-height:1.1;color:#172033}.ftpx-kpi span{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#667085;margin-top:2px}
 .ftpx-kpi-warn{border-color:#fedf89;background:#fffaeb}.ftpx-kpi-warn b{color:#b54708}.ftpx-kpi-bad{border-color:#fecaca;background:#fef2f2}.ftpx-kpi-bad b{color:#b42318}
 .ftpx-new{margin-left:auto;align-self:center;white-space:nowrap}
+.ftcx-new{margin-left:auto;align-self:center;white-space:nowrap;flex:0 0 auto}
 .ftpx-status{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}.ftpx-status-published{background:#ecfdf3;color:#087443;border-color:#b7e3ca}.ftpx-status-draft{background:#f2f4f7;color:#475467;border-color:#e4e7ec}.ftpx-status-deprecated{background:#fef2f2;color:#b42318;border-color:#fecaca}
 .ftpx-st-deprecated{opacity:.8;border-style:dashed}.ftpx-st-draft{border-top:3px solid #cbd5e1}.ftpx-st-published{border-top:3px solid #34c38f}
 .ftcx-numbers .ftpx-warn{border-color:#fedf89;background:#fffaeb}.ftcx-numbers .ftpx-warn b{color:#b54708}

@@ -1,20 +1,476 @@
-.ft-glossary{max-width:1280px;margin:auto;padding:28px;color:#26334a;font:15px/1.6 Arial,sans-serif}
-.ft-glossary header{position:relative;padding:28px 32px;border-radius:18px;background:linear-gradient(115deg,var(--ebx-header,#5224a6),var(--ebx-header,#3c4cb1) 55%,var(--ebx-header,#146f80));color:var(--ebx-header-text,white)}
-.ft-glossary header h1{display:block!important;font-size:30px;margin:6px 0;padding:0;color:var(--ebx-header-text,white)}.ft-glossary header p{margin:4px 0}.ft-glossary header>p:first-child{font-size:11px;letter-spacing:2px}.ft-glossary header a{color:var(--ebx-header-text,white)}
-.ftg-tools{display:flex;gap:24px;padding:24px 0;align-items:end}.ftg-tools label:first-child{flex:1}
-.ftg-tools label{display:flex;flex-direction:column;gap:6px;font-weight:bold}
-.ftg-tools input,.ftg-tools select{padding:12px;border:1px solid #ccd2df;border-radius:9px;font:inherit;background:white;color:#26334a}
-.ftg-tools select{height:48px;min-height:48px;box-sizing:border-box;padding:8px 12px}
-.ftg-layout{display:flex;flex-direction:column;gap:16px}
-#ftg-index{display:flex;flex-wrap:wrap;gap:4px}
-#ftg-index button{border:0;border-radius:7px;padding:4px 0;min-width:34px;background:var(--ebx-selection,#f0edf9);color:var(--ebx-main-ink,#513888);font:inherit;cursor:pointer}
-#ftg-index button[aria-pressed=true]{background:var(--ebx-main,#652ab5);color:var(--ebx-main-text,white)}
-.ftg-term{border-bottom:1px solid #e1e5ee;padding:20px 24px;background:white}
-.ftg-term h2{font-size:21px;margin:0 0 8px}.ftg-term a{color:var(--ebx-main-ink,#4b3285);text-decoration:none}.ftg-term a:hover{text-decoration:underline}
-.ftg-synonyms{margin:0 0 10px;font-size:13px;color:#5b6478}.ftg-definition{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
-.ftg-term-footer{display:flex;align-items:center;justify-content:space-between;gap:16px}.ftg-badges{display:flex;gap:8px;flex-wrap:wrap}.ftg-badge{font-size:12px;border-radius:20px;padding:2px 10px;background:#eef0f6}
-.ftg-badge.approved{background:#e5f6ed;color:#256449}.ftg-badge.draft{background:#fff3d6;color:#77521a}
-.ftg-edit{display:inline-block;padding:6px 13px;border:1px solid var(--ebx-main-ink,#6b3bb4);border-radius:7px;color:var(--ebx-main-ink,#4b3285)!important;font-weight:bold;white-space:nowrap}.ftg-edit:hover{background:var(--ebx-selection,#f0eafb);text-decoration:none!important}
-#ftg-more{margin:20px 0;padding:12px 22px;border:0;border-radius:8px;background:var(--ebx-button,#5433a0);color:var(--ebx-button-text,white);cursor:pointer}
-.ft-glossary :focus-visible{outline:3px solid var(--ebx-focus,#9973d8);outline-offset:2px}
-@media(max-width:650px){.ft-glossary{padding:12px}.ftg-tools{flex-wrap:wrap}.ftg-layout{gap:8px}.ftg-term{padding:16px 10px}}
+/* ═══════════════════════════════════════════════════════════════════════
+   Business Glossary — visual identity aligned with Data Product pages
+   Gradient and max-width match record-form.css (.ftas-hero / .ftdc-hero)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Page shell — identical to Data Product detail page wrapper */
+.ft-glossary {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 28px 32px;
+  color: #1d2433;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ── Hero banner — identical gradient to Data Product / Asset banners ── */
+.ft-glossary header {
+  position: relative;
+  padding: 28px 32px 24px;
+  border-radius: 14px;
+  /* Same gradient as .ftas-hero / .ftdc-hero in record-form.css */
+  background: linear-gradient(110deg, var(--ebx-primary, #7614df) 0%, var(--ebx-primary, #5535be) 48%, var(--ebx-secondary, #087f8c) 100%);
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--ebx-primary, #7614df) 12%, transparent);
+  color: #fff;
+  margin-bottom: 20px;
+}
+
+.ft-glossary header .ftg-eyebrow {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, .7);
+  margin-bottom: 6px;
+}
+
+.ft-glossary header h1 {
+  display: block !important;
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 6px;
+  padding: 0;
+  color: #fff;
+  letter-spacing: -.01em;
+}
+
+.ft-glossary header .ftg-subtitle {
+  font-size: 13px;
+  color: rgba(255, 255, 255, .82);
+  margin: 0 0 14px;
+}
+
+/* Header actions row */
+.ftg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* View toggle pills — Card | Table */
+.ftg-view-toggle {
+  display: inline-flex;
+  background: rgba(255, 255, 255, .14);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.ftg-view-toggle button {
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 14px;
+  /* 2026-12-01: "font: 600 11px/1.4 inherit" is not valid CSS (inherit cannot be a part of the shorthand) and was dropped whole */
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: .02em;
+  cursor: pointer;
+  color: rgba(255, 255, 255, .75);
+  background: transparent;
+  transition: background .18s, color .18s;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ftg-view-toggle button.is-active,
+.ftg-view-toggle button:hover {
+  background: rgba(255, 255, 255, .22);
+  color: #fff;
+}
+
+.ftg-view-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* Table-view link (native EBX) */
+.ftg-native-link {
+  font-size: 11px;
+  color: rgba(255, 255, 255, .8);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-left: auto;
+}
+
+.ftg-native-link:hover {
+  color: #fff;
+}
+
+/* ── Filter toolbar ── */
+.ftg-tools {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  background: #f8f9fd;
+  border: 1px solid #eaecf5;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.ftg-tools label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.ftg-tools label:first-child {
+  flex: 1;
+  min-width: 200px;
+}
+
+.ftg-tools input,
+.ftg-tools select {
+  padding: 8px 12px;
+  border: 1px solid #c9cde0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: #1d2433;
+  height: 38px;
+  box-sizing: border-box;
+}
+
+.ftg-tools input:focus,
+.ftg-tools select:focus {
+  outline: 2px solid var(--ebx-primary, #7614df);
+  outline-offset: 1px;
+  border-color: var(--ebx-primary, #7614df);
+}
+
+/* ── Stats bar ── */
+.ftg-stat-bar {
+  font-size: 12px;
+  color: #667085;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ftg-stat-bar strong {
+  color: #1d2433;
+  font-weight: 700;
+}
+
+/* ── Card (alphabetical) view ── */
+.ftg-layout {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 20px;
+}
+
+#ftg-index {
+  position: sticky;
+  top: 10px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  max-height: 75vh;
+  overflow: auto;
+  gap: 2px;
+}
+
+#ftg-index button {
+  border: 0;
+  border-radius: 7px;
+  padding: 4px 2px;
+  background: var(--ebx-background-selected, #f0edf9);
+  color: var(--ebx-primary, #5224a6);
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+  text-align: center;
+}
+
+#ftg-index button[aria-pressed=true] {
+  background: var(--ebx-primary, #7614df);
+  color: #fff;
+}
+
+.ftg-term {
+  border-bottom: 1px solid #eef0f8;
+  padding: 18px 20px;
+  background: #fff;
+  transition: background .12s;
+}
+
+.ftg-term:hover {
+  background: #fafbff;
+}
+
+.ftg-term h2 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0 0 7px;
+  color: #1d2433;
+}
+
+.ftg-term a {
+  color: var(--ebx-primary, #5224a6);
+  text-decoration: none;
+}
+
+.ftg-term a:hover {
+  text-decoration: underline;
+  color: var(--ebx-primary, #7614df);
+}
+
+.ftg-definition {
+  margin: 0 0 11px;
+  font-size: 13px;
+  color: #374151;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ftg-term-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ftg-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.ftg-badge {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 99px;
+  padding: 2px 9px;
+  background: #eff1f8;
+  color: #475467;
+}
+
+.ftg-badge.approved  { background: #e8f5ee; color: #1a6640; }
+.ftg-badge.accepted  { background: #e8f5ee; color: #1a6640; }
+.ftg-badge.draft     { background: #fff8e1; color: #7a5200; }
+.ftg-badge.deprecated { background: #fce8e8; color: #912929; }
+
+.ftg-edit {
+  display: inline-block;
+  padding: 5px 13px;
+  border: 1px solid #b08ee8;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ebx-primary, #5224a6) !important;
+  white-space: nowrap;
+  text-decoration: none !important;
+  background: #fff;
+  transition: background .15s, border-color .15s;
+}
+
+.ftg-edit:hover {
+  background: #f3eeff;
+  border-color: var(--ebx-primary, #7614df);
+  text-decoration: none !important;
+}
+
+#ftg-more {
+  display: block;
+  margin: 18px auto;
+  padding: 10px 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ebx-primary, #7614df);
+  color: #fff;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background .15s;
+}
+
+#ftg-more:hover { background: var(--ebx-primary, #5224a6); }
+
+/* ── Table view — Collibra-style ── */
+.ftg-table-view {
+  background: #fff;
+  border: 1px solid #e4e7ec;
+  border-radius: 12px;
+  /* 2026-12-01: nothing is cut at the edge any more: a table too wide for its place scrolls in its own box */
+  overflow-x: auto;
+}
+
+.ftg-table-view table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+
+.ftg-table-view th {
+  padding: 10px 8px;
+  background: #f8f9fd;
+  border-bottom: 2px solid #e4e7ec;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: #667085;
+  /* a heading longer than its column wraps (SYNONYMES was cut at the edge of the table) */
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Column widths */
+.ftg-table-view .col-name       { width: 17%; }
+.ftg-table-view .col-definition { width: 27%; }
+.ftg-table-view .col-owner      { width: 12%; }
+.ftg-table-view .col-status     { width: 10%; }
+.ftg-table-view .col-domain     { width: 10%; }
+.ftg-table-view .col-synonyms   { width: 13%; }
+.ftg-table-view .col-actions    { width: 11%; }
+.ftg-table-view td.col-synonyms { font-size: 11px; color: #667085; }
+
+.ftg-table-view td {
+  padding: 9px 8px;
+  border-bottom: 1px solid #eef0f8;
+  vertical-align: top;
+  color: #374151;
+  overflow-wrap: anywhere;
+}
+
+.ftg-table-view tbody tr:last-child td { border-bottom: 0; }
+
+.ftg-table-view tbody tr:hover td { background: #fafbff; }
+
+.ftg-table-view .col-name a {
+  font-weight: 700;
+  color: var(--ebx-primary, #5224a6);
+  text-decoration: none;
+}
+
+.ftg-table-view .col-name a:hover { text-decoration: underline; color: var(--ebx-primary, #7614df); }
+
+.ftg-table-view .ftg-def-cell {
+  font-size: 12px;
+  color: #374151;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ftg-table-view .ftg-owner-cell {
+  font-size: 12px;
+  color: #475467;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ftg-table-view .ftg-owner-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--ebx-primary, #7614df), var(--ebx-secondary, #087f8c));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ftg-table-view .ftg-tbl-edit {
+  font-size: 11px;
+  color: var(--ebx-primary, #5224a6);
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #d5c8f5;
+  border-radius: 5px;
+  padding: 2px 8px;
+  display: inline-block;
+  text-decoration: none;
+  background: #faf8ff;
+}
+
+.ftg-table-view .ftg-tbl-edit:hover { background: #f0eaff; }
+
+/* Status chips in table */
+.ftg-table-view .ftg-status {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  border-radius: 99px;
+  padding: 2px 9px;
+}
+
+.ftg-status-approved, .ftg-status-accepted { background: #e8f5ee; color: #1a6640; }
+.ftg-status-draft                          { background: #fff8e1; color: #7a5200; }
+.ftg-status-deprecated                     { background: #fce8e8; color: #912929; }
+
+/* Table message */
+.ftg-tbl-empty {
+  text-align: center;
+  padding: 32px;
+  color: #9ba3b8;
+  font-size: 13px;
+}
+
+/* Load more in table view */
+.ftg-tbl-more-row td {
+  text-align: center;
+  padding: 12px;
+  border-bottom: 0 !important;
+}
+
+/* Focus ring */
+.ft-glossary :focus-visible {
+  outline: 3px solid var(--ebx-primary, #7614df);
+  outline-offset: 2px;
+}
+
+/* Responsive */
+@media (max-width: 780px) {
+  .ft-glossary { padding: 12px 14px 24px; }
+  .ft-glossary header { padding: 20px 18px 16px; }
+  .ft-glossary header h1 { font-size: 22px; }
+  .ftg-tools { padding: 10px 12px; gap: 10px; }
+  .ftg-layout { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+  .ftg-term { padding: 14px 10px; }
+  .ftg-table-view .col-definition { display: none; }
+  .ftg-table-view .col-synonyms   { display: none; }
+  .ftg-table-view .col-name    { width: 30%; }
+  .ftg-table-view .col-owner   { width: 20%; }
+  .ftg-table-view .col-status  { width: 16%; }
+  .ftg-table-view .col-domain  { width: 16%; }
+  .ftg-table-view .col-actions { width: 18%; }
+}
+
+.ftg-synonyms{margin:0 0 10px;font-size:13px;color:#5b6478}

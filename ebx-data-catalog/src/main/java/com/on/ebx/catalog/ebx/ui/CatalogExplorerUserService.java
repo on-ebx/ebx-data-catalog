@@ -363,7 +363,7 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 	void head(final UserServicePaneWriter pWriter)
 	{
 		FacetedPage.stylesheets(pWriter);
-		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/explorer.css")).add("?v=7\"/>");
+		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/explorer.css")).add("?v=8\"/>");
 		pWriter.add("<span id=\"ftcxFavEndpoint\" hidden data-url=\"").add(CatalogExplorerUserService.esc(pWriter.getURLForAjaxRequest(this.favoriteRequest))).add("\"></span>");
 	}
 
@@ -372,6 +372,12 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 	 * the room), then the folded advanced panel ({@link FacetedPage}).
 	 */
 	void openTools(final UserServicePaneWriter pWriter, final String pSearchKey, final String[] pSorts)
+	{
+		this.openTools(pWriter, pSearchKey, pSorts, "");
+	}
+
+	/** The same, with an action at the end of the search row ("New source"). */
+	void openTools(final UserServicePaneWriter pWriter, final String pSearchKey, final String[] pSorts, final String pAction)
 	{
 		pWriter.add("<div class=\"ftmk-tools\"><div class=\"ftmk-search-row\">");
 		this.page.railToggle(pWriter);
@@ -382,7 +388,7 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 		pWriter.add("<span class=\"ftcx-views\"><button type=\"button\" class=\"active\" data-view=\"cards\" title=\"").add(CatalogExplorerUserService.esc(this.message("explorer.view.cards"))).add("\">&#9638;</button><button type=\"button\" data-view=\"list\" title=\"")
 			.add(CatalogExplorerUserService.esc(this.message("explorer.view.list"))).add("\">&#9776;</button></span>");
 		this.page.advancedToggle(pWriter);
-		pWriter.add("</div>");
+		pWriter.add(pAction).add("</div>");
 		this.page.openAdvanced(pWriter);
 	}
 
@@ -390,10 +396,10 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 	String links(final String pTableViewURI, final String pOtherURI, final String pOtherKey)
 	{
 		return "<a class=\"ftcx-link\" target=\"_top\" href=\"" + CatalogExplorerUserService.esc(pOtherURI) + "\">" + CatalogExplorerUserService.esc(this.message(pOtherKey)) + "</a>"
-			// data-ftdc-rewritten: the native table view is NOT rewritten into the custom perspective. A
-			// /ui/custom/<perspective>/data/<table> URL that matches no menu action collapses the perspective's
-			// menu (items drawn on top of each other until the next full reload) -- found live 2026-09-13.
-			+ "<a class=\"ftcx-link\" target=\"_top\" data-ftdc-rewritten=\"1\" title=\"" + CatalogExplorerUserService.esc(this.message("explorer.tableView.title")) + "\" href=\""
+			// 2026-12-01: the native table view stays in the perspective the explorer runs in (the page script rewrites the link
+			// like the record links). A /ui/custom/<perspective>/data/<table>
+			// URL matching no menu action can draw the menu items on top of each other until the next full reload.
+			+ "<a class=\"ftcx-link\" target=\"_top\" title=\"" + CatalogExplorerUserService.esc(this.message("explorer.tableView.title")) + "\" href=\""
 			+ CatalogExplorerUserService.esc(pTableViewURI) + "\">" + CatalogExplorerUserService.esc(this.message("explorer.tableView")) + "</a>";
 	}
 
@@ -474,6 +480,8 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 			+ "root.querySelectorAll('.ftmk-card[data-origin]').forEach(function(card){card.querySelectorAll('a[target=_top]').forEach(function(a){a.addEventListener('click',function(){S.set('session','" + FormHtml.ORIGIN_KEY + "','',{id:card.dataset.origin,url:window.top.location.href});});});});"
 			+ "root.querySelectorAll('[data-browse-source],[data-browse-product]').forEach(function(b){b.addEventListener('click',function(){var f=b.dataset.browseSource?{source:b.dataset.browseSource}:{product:b.dataset.browseProduct};S.set('session','" + CatalogExplorerUserService.FILTER_KEY + "','',f);window.top.location.href=b.dataset.href;});});"
 			+ FavoriteStars.JS
+			+ "root.querySelectorAll('[data-icon-fallback]').forEach(function(i){function fallback(){var f=i.getAttribute('data-icon-fallback');if(i.getAttribute('src')!==f)i.src=f;else i.hidden=true;}i.addEventListener('error',fallback);if(i.complete&&!i.naturalWidth)fallback();});"
+			+ FormHtml.serviceReturnJs(user)
 			+ "root.querySelectorAll('[data-jump-source]').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();F.select('source',b.dataset.jumpSource);F.changed();window.scrollTo(0,0);});});"
 			+ FormHtml.perspectiveLinks(user)
 			+ "});"
@@ -1034,6 +1042,68 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 
 	// ------------------------------------------------------------------ sources
 
+	static enum SourceCategory
+	{
+		DATA_PLATFORMS("DATA_PLATFORMS", 10),
+		DATABASE("DATABASE", 20),
+		BUSINESS_APPS("BUSINESS_APPS", 30),
+		MESSAGING("MESSAGING", 40),
+		GOVERNANCE("GOVERNANCE", 50),
+		CLOUD_STORAGE("CLOUD_STORAGE", 60),
+		OTHER("OTHER", 90);
+
+		final String code;
+		final int order;
+
+		SourceCategory(final String pCode, final int pOrder)
+		{
+			this.code = pCode;
+			this.order = pOrder;
+		}
+	}
+
+	static SourceCategory categorizeSource(final Adaptation s)
+	{
+		final String platform = FormHtml.fallback(FormHtml.text(s, Source.PLATFORM), "OTHER");
+		final String connector = FormHtml.text(s, Source.CONNECTOR).trim();
+		final String id = FormHtml.text(s, Source.ID);
+		final String label = FormHtml.fallback(FormHtml.text(s, Source.LABEL), "");
+		return categorizeSource(platform, connector, id, label);
+	}
+
+	static SourceCategory categorizeSource(final String pPlatform, final String pConnector, final String pId, final String pLabel)
+	{
+		final String platform = (pPlatform == null ? "OTHER" : pPlatform).toUpperCase(Locale.ENGLISH);
+		final String connector = (pConnector == null ? "" : pConnector).trim().toLowerCase(Locale.ENGLISH);
+		final String id = (pId == null ? "" : pId).toLowerCase(Locale.ENGLISH);
+		final String label = (pLabel == null ? "" : pLabel).toLowerCase(Locale.ENGLISH);
+		final String all = (id + " " + label + " " + connector + " " + platform).toLowerCase(Locale.ENGLISH);
+
+		if ("SNOWFLAKE".equals(platform) || "DATABRICKS".equals(platform) || "BIGQUERY".equals(platform) || "REDSHIFT".equals(platform)
+			|| all.contains("snowflake") || all.contains("databricks") || all.contains("bigquery") || all.contains("lakehouse") || all.contains("delta lake"))
+			return SourceCategory.DATA_PLATFORMS;
+
+		if ("POSTGRESQL".equals(platform) || "MYSQL".equals(platform) || "SQLSERVER".equals(platform) || "ORACLE".equals(platform) || "H2".equals(platform)
+			|| all.contains("postgres") || all.contains("mysql") || all.contains("sqlserver") || all.contains("oracle") || all.contains("h2"))
+			return SourceCategory.DATABASE;
+
+		if ("SALESFORCE".equals(platform) || "SAP".equals(platform) || "SERVICENOW".equals(platform) || "WORKDAY".equals(platform)
+			|| all.contains("salesforce") || all.contains("sap") || all.contains("jde") || all.contains("edwards") || all.contains("servicenow") || all.contains("workday"))
+			return SourceCategory.BUSINESS_APPS;
+
+		if ("KAFKA".equals(platform) || "RABBITMQ".equals(platform) || all.contains("kafka") || all.contains("rabbitmq") || all.contains("eventhub"))
+			return SourceCategory.MESSAGING;
+
+		if ("EBX".equals(platform) || "COLLIBRA".equals(platform) || all.contains("ebx") || all.contains("fasttrack") || all.contains("collibra") || all.contains("purview") || all.contains("alation"))
+			return SourceCategory.GOVERNANCE;
+
+		if ("S3".equals(platform) || "GCS".equals(platform) || "AZURE_BLOB".equals(platform) || "SHAREPOINT".equals(platform) || "ONEDRIVE".equals(platform) || "GOOGLE_DRIVE".equals(platform)
+			|| all.contains("s3") || all.contains("gcs") || all.contains("blob") || all.contains("sharepoint") || all.contains("onedrive"))
+			return SourceCategory.CLOUD_STORAGE;
+
+		return SourceCategory.OTHER;
+	}
+
 	/** The predicate of the product window: the server search words in its name, code or description. Null: every product. */
 	String productFilter(final List<String> pWords)
 	{
@@ -1153,20 +1223,20 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 		return cards;
 	}
 
-	/** One group per platform (the page orders them by size). */
+	/** Business source categories over the permission-filtered source window. */
 	void writeSourceGroups(final UIBodyWriter pWriter, final List<Adaptation> pSources, final SourceCards pCards)
 	{
-		final Map<String, String> platformValues = new TreeMap<String, String>();
-		for (final Adaptation s : pSources) platformValues.put(FormHtml.fallback(FormHtml.text(s, Source.PLATFORM), "OTHER"), this.enumLabel(s, Source.PLATFORM));
-		int groupOrder = 0;
-		for (final Map.Entry<String, String> group : platformValues.entrySet())
+		for (final SourceCategory group : SourceCategory.values())
 		{
-			this.page.openGroup(pWriter, group.getKey(), groupOrder++, false);
-			pWriter.add(CatalogExplorerUserService.esc(group.getValue()));
+			boolean present = false;
+			for (final Adaptation s : pSources) if (categorizeSource(s) == group) { present = true; break; }
+			if (!present) continue;
+			this.page.openGroup(pWriter, group.code, group.order, true);
+			pWriter.add(CatalogExplorerUserService.esc(this.message("explorer.category." + group.code)));
 			this.page.closeGroupHeading(pWriter, this.message("explorer.sourcesWord"), "");
 			for (final Adaptation s : pSources)
 			{
-				if (!group.getKey().equals(FormHtml.fallback(FormHtml.text(s, Source.PLATFORM), "OTHER"))) continue;
+				if (categorizeSource(s) != group) continue;
 				this.sourceCard(pWriter, s, pCards);
 			}
 			this.page.closeGroup(pWriter);
@@ -1211,7 +1281,7 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 				+ FormHtml.text(s, Source.LINEAGE_NAMESPACE) + " " + FormHtml.text(s, Source.SCHEMA_FILTER) + " " + domainNames + (words.containsKey(id) ? words.get(id) : "")).toLowerCase(Locale.ENGLISH);
 			final String recordURI = FormHtml.recordURI(s);
 			pWriter.add("<article class=\"ftmk-card ftcx-card ftcx-source").add(active ? "" : " ftcx-inactive").add("\" data-origin=\"").add(CatalogExplorerUserService.esc(CatalogExplorerUserService.origin(s)))
-				.add("\" data-fav=\"").add(this.favoriteFlag(s)).add("\" data-platform=\"").add(CatalogExplorerUserService.esc(platform)).add("\" data-environment=\"").add(CatalogExplorerUserService.esc(FormHtml.text(s, Source.ENVIRONMENT))).add("\" data-state=\"").add(!activeShown ? "" : active ? "active" : "inactive")
+				.add("\" data-category=\"").add(categorizeSource(s).code).add("\" data-fav=\"").add(this.favoriteFlag(s)).add("\" data-platform=\"").add(CatalogExplorerUserService.esc(platform)).add("\" data-environment=\"").add(CatalogExplorerUserService.esc(FormHtml.text(s, Source.ENVIRONMENT))).add("\" data-state=\"").add(!activeShown ? "" : active ? "active" : "inactive")
 				.add("\" data-scan=\"").add(CatalogExplorerUserService.esc(scan)).add("\" data-search=\"").add(CatalogExplorerUserService.esc(search)).add("\" data-name=\"").add(CatalogExplorerUserService.esc(label.toLowerCase(Locale.ENGLISH)))
 				.add("\" data-assets=\"").add(String.valueOf(assetCount)).add("\" data-recent=\"").add(MarketplaceUserService.epoch(FormHtml.value(s, Source.LAST_SCAN_AT))).add("\" data-recent-scan=\"").add(MarketplaceUserService.epoch(FormHtml.value(s, Source.LAST_SCAN_AT))).add("\">");
 			pWriter.add("<div class=\"ftmk-top\"><span class=\"ftcx-pf ftcx-pf-").add(CatalogExplorerUserService.esc(platform.toLowerCase(Locale.ENGLISH))).add("\">").add(CatalogExplorerUserService.esc(this.enumLabel(s, Source.PLATFORM))).add("</span><span>");
@@ -1250,13 +1320,27 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 			pWriter.add(this.star(s)).add("</div></article>");
 	}
 
+	/**
+	 * 2026-12-01: "New source" opens the guided creation ({@link SourceWizardServiceDeclaration}), rewritten into the
+	 * perspective by the page script; shown only when EBX lets the reader create a source AND run the wizard on the table.
+	 */
+	String newSourceButton()
+	{
+		final com.onwbp.adaptation.AdaptationTable sources = this.dataset.getTable(CatalogPaths.SOURCE);
+		if (!this.access().mayCreate(sources) || !this.access().mayRun(SourceWizardServiceDeclaration.SERVICE_KEY, sources)) return "";
+		final String createURI = MarketplaceUserService.appendQuery(FormHtml.tableURI(this.dataset, CatalogPaths.SOURCE), "service=" + SourceWizardServiceDeclaration.SERVICE_NAME + "&serviceMode=TABLE_VIEW");
+		return "<a class=\"ftmk-btn ftmk-btn-primary ftcx-new\" target=\"_top\" data-origin-new=\"" + CatalogExplorerUserService.esc(CatalogPaths.SOURCE.format() + FormHtml.NEW_ORIGIN) + "\" href=\""
+			+ CatalogExplorerUserService.esc(createURI) + "\" title=\"" + CatalogExplorerUserService.esc(this.message("explorer.sources.newHint")) + "\">+ "
+			+ CatalogExplorerUserService.esc(this.message("explorer.sources.new")) + "</a>";
+	}
+
 	/** The search row, the pills and the rail of the source explorer (the same in both modes). */
 	void writeSourceTools(final UserServicePaneWriter pWriter, final Map<String, String> pPlatformValues, final Map<String, String> pEnvValues, final Map<String, String> pScanValues)
 	{
 		final Map<String, String> stateValues = new LinkedHashMap<String, String>();
 		stateValues.put("active", this.message("explorer.state.active"));
 		stateValues.put("inactive", this.message("explorer.state.inactive"));
-		this.openTools(pWriter, "explorer.sources.search", this.sorts(new String[] { "name", "assets", "recentScan" }, this.sourceHiddenSorts()));
+		this.openTools(pWriter, "explorer.sources.search", this.sorts(new String[] { "name", "assets", "recentScan" }, this.sourceHiddenSorts()), this.newSourceButton());
 		this.page.pillRow(pWriter, "state", this.message("explorer.filter.state"), CatalogExplorerUserService.unless(this.hidden(CatalogPaths.SOURCE, Source.ACTIVE), stateValues));
 		this.page.pillRow(pWriter, "scan", this.message("explorer.filter.scan"), CatalogExplorerUserService.unless(this.hidden(CatalogPaths.SOURCE, Source.LAST_SCAN_STATUS), pScanValues));
 		this.page.openRail(pWriter, this.links(FormHtml.tableURI(this.dataset, CatalogPaths.SOURCE), this.assetExplorerURI, "explorer.assets.label"));
@@ -1299,7 +1383,8 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 		this.writeSourceGroups(pWriter, sources, cards);
 		this.page.closeMain(pWriter);
 		pWriter.add("</div>");
-		this.script(pWriter, "platform");
+		this.script(pWriter, "category");
+		this.newOriginScript(pWriter, ".ftcx-sources");
 	}
 
 	/** The facet index of the sources, and the figures its sort on assets comes from. */
@@ -1340,7 +1425,7 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 							{ FormHtml.fallback(FormHtml.text(s, Source.LAST_SCAN_STATUS), "NEVER") } };
 						final Long assets = figures.assetCounts.get(id);
 						final Object scanned = FormHtml.value(s, Source.LAST_SCAN_AT);
-						rows.add(new FacetIndex.Row(s.getOccurrencePrimaryKey().format(), platform, FormHtml.fallback(FormHtml.text(s, Source.LABEL), id).toLowerCase(Locale.ENGLISH), values,
+						rows.add(new FacetIndex.Row(s.getOccurrencePrimaryKey().format(), categorizeSource(s).code, FormHtml.fallback(FormHtml.text(s, Source.LABEL), id).toLowerCase(Locale.ENGLISH), values,
 							new long[] { assets == null ? 0 : assets.longValue(), scanned instanceof Date ? ((Date) scanned).getTime() / 1000 : 0 }));
 					}
 				});
@@ -1370,7 +1455,8 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 		this.writeSourceGroups(pWriter, sources, this.sourceCards(sources, index));
 		this.page.closeMain(pWriter);
 		pWriter.add("</div>");
-		this.script(pWriter, "platform");
+		this.script(pWriter, "category");
+		this.newOriginScript(pWriter, ".ftcx-sources");
 	}
 
 	// ------------------------------------------------------------------ data products
@@ -1664,6 +1750,14 @@ public final class CatalogExplorerUserService implements UserService<TableViewEn
 		this.page.closeMain(pWriter);
 		pWriter.add("</div>");
 		this.productScripts(pWriter);
+	}
+
+	/** "New source": the wizard's Cancel and Close come back to this page (the same origin as a card's Open). */
+	void newOriginScript(final UserServicePaneWriter pWriter, final String pRootSelector)
+	{
+		pWriter.addJS_cr("(function(){var root=document.querySelector('" + pRootSelector + "');if(!root)return;"
+			+ "root.querySelectorAll('[data-origin-new]').forEach(function(a){a.addEventListener('click',function(){" + BrowserStorage.store(BrowserStorage.userId(this.session)) + ".set('session','"
+			+ FormHtml.ORIGIN_KEY + "','',{id:a.dataset.originNew,url:window.top.location.href});});});})();");
 	}
 
 	void productScripts(final UserServicePaneWriter pWriter)

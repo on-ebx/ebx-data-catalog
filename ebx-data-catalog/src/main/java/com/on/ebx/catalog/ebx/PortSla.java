@@ -149,8 +149,7 @@ public final class PortSla
 	 * publication re-arms the alert: it moves the start of the next breach past every existing alert.
 	 * The reference is the start of the breach, not {@code lastPublishedAt} itself: the task raises the
 	 * alert right after launching a publication whose cut-off is that same second, so an alert "later
-	 * than the last publication" would hide the next breach of the port (seen live).
-	 */
+	 * than the last publication" would hide the next breach of the port.	 */
 	public static boolean alreadyAlerted(final Date mostRecentSlaAlertAt, final Date lastPublishedAt, final Integer maxLagMinutes)
 	{
 		if (mostRecentSlaAlertAt == null)

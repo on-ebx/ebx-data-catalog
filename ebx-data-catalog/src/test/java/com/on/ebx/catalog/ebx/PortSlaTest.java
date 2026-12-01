@@ -113,7 +113,7 @@ public final class PortSlaTest
 		check(!PortSla.alreadyAlerted(null, publishedAt, lag), "no SLA alert raised yet: not already alerted");
 		check(!PortSla.alreadyAlerted(null, null, lag), "never published, no SLA alert yet either: not already alerted");
 		check(!PortSla.alreadyAlerted(new Date(publishedAt.getTime() - 60_000L), publishedAt, lag), "an SLA alert older than the last publication belongs to a previous breach");
-		// seen live: the task launches a publication then raises the alert 0.3 s after that publication's cut-off
+		// the task launches a publication then raises the alert 0.3 s after that publication's cut-off
 		check(!PortSla.alreadyAlerted(new Date(publishedAt.getTime() + 336L), publishedAt, lag),
 			"an SLA alert raised right after the last publication, before the next breach started, does not hide that next breach");
 		check(PortSla.alreadyAlerted(breachStart, publishedAt, lag), "an SLA alert raised when the breach started covers it");
@@ -123,7 +123,7 @@ public final class PortSlaTest
 		System.out.println("PASS: PortSla decision (not concerned, due-before-late lead, late, never run, opt-out, retry gap, "
 			+ "unpublishable/failed-run CRITICAL escalation) and the once-per-breach dedup rule");
 
-		// ------------------------------------------------------------------ audit D2-11: one read of the SLA alerts per sweep
+		// ------------------------------------------------------------------ one read of the SLA alerts per sweep
 		final int[] reads = new int[1];
 		final PortSlaTask.LatestAlerts latest = new PortSlaTask.LatestAlerts(new PortSlaTask.AlertSource()
 		{
@@ -154,7 +154,7 @@ public final class PortSlaTest
 		check(TagReviews.columnKeyPredicates(keys, 100).get(2).contains("'it''s'"), "keys are quoted");
 		check(TagReviews.columnKeyPredicates(new LinkedHashSet<String>(), 100).isEmpty(), "no pending suggestion: no request");
 
-		// ------------------------------------------------------------------ audit D2-12: stored as a code, rendered in the reader's language
+		// ------------------------------------------------------------------ stored as a code, rendered in the reader's language
 		final String title = CatalogAlerts.code("alert.sla.title.late", "P1");
 		check(CatalogAlerts.isCoded(title), "the title is stored as a code");
 		check("Output port P1 is late".equals(CatalogAlerts.render(title, Locale.ENGLISH)), "title in English: " + CatalogAlerts.render(title, Locale.ENGLISH));

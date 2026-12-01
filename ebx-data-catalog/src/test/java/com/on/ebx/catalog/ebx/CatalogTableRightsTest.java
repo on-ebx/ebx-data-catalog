@@ -57,6 +57,7 @@ public final class CatalogTableRightsTest
 		CatalogTableRightsTest.everyTableDecided(xsd);
 		CatalogTableRightsTest.decisions();
 		CatalogTableRightsTest.rules();
+		CatalogTableRightsTest.ownRows();
 		CatalogTableRightsTest.cache();
 		CatalogTableRightsTest.writers();
 		CatalogTableRightsTest.printTable();
@@ -88,9 +89,10 @@ public final class CatalogTableRightsTest
 			}
 		}
 		// the delete guards are reachable: the triggers of Asset, LineageEdge, Column and Alert carry them
-		check(tables.get("Asset").contains("trigger.CustomAttributeValueTrigger") && tables.get("LineageEdge").contains("trigger.CustomAttributeValueTrigger")
+		check(tables.get("Asset").contains("trigger.AssetAuditTrigger") && tables.get("LineageEdge").contains("trigger.CustomAttributeValueTrigger")
 			&& tables.get("Column").contains("trigger.ColumnTrigger") && tables.get("Alert").contains("trigger.AlertTrigger"), "Asset, LineageEdge, Column and Alert have their trigger");
 		for (final Class<?> trigger : new Class<?>[] { com.on.ebx.catalog.ebx.trigger.CustomAttributeValueTrigger.class, com.on.ebx.catalog.ebx.trigger.ColumnTrigger.class,
+			com.on.ebx.catalog.ebx.trigger.AssetAuditTrigger.class,
 			com.on.ebx.catalog.ebx.trigger.AlertTrigger.class })
 		{
 			check(CatalogTableRightsTest.declares(trigger, "handleBeforeDelete"), trigger.getSimpleName() + " refuses a deletion below ADMINISTER");
@@ -144,7 +146,7 @@ public final class CatalogTableRightsTest
 		// the case found live on 2026-10-06: a consumer rewrote a domain label
 		check(access(CatalogPaths.DOMAIN, Right.CONSUME) == Access.READ && access(CatalogPaths.DOMAIN, Right.OWN) == Access.READ
 			&& access(CatalogPaths.DOMAIN, Right.ADMINISTER) == Access.WRITE, "Domain: read only below ADMINISTER");
-		for (final Path table : new Path[] { CatalogPaths.TAG, CatalogPaths.PERSON, CatalogPaths.SOURCE, CatalogPaths.JOB, CatalogPaths.RUN, CatalogPaths.LINEAGE_EDGE,
+		for (final Path table : new Path[] { CatalogPaths.TAG, CatalogPaths.PERSON, CatalogPaths.SOURCE, CatalogPaths.JOB, CatalogPaths.RUN,
 			CatalogPaths.PROFILE_SNAPSHOT, CatalogPaths.COLUMN_SAMPLE, CatalogPaths.TAGGING_SETTINGS, CatalogPaths.GOVERNANCE_SETTINGS, CatalogPaths.POLICY,
 			CatalogPaths.CUSTOM_ATTRIBUTE_DEFINITION, CatalogPaths.PROCESS_WORKFLOW, CatalogPaths.FAVORITE, CatalogPaths.BACKGROUND_TASK })
 		{
@@ -184,7 +186,13 @@ public final class CatalogTableRightsTest
 		final Policy alert = CatalogTableRights.policy(CatalogPaths.ALERT);
 		check(CatalogTableRights.field(alert, "acknowledgedBy", Right.STEWARD, false) == Access.WRITE && CatalogTableRights.field(alert, "severity", Right.STEWARD, false) == Access.READ,
 			"a steward acknowledges an alert, never rewrites it");
-		for (final Policy mixed : new Policy[] { asset, column, alert })
+		check(CatalogTableRights.field(alert, "feedback", Right.STEWARD, false) == Access.WRITE, "a steward answers Expected or Real issue on an anomaly");
+		// data quality round 2: a steward confirms or rejects a suggested lineage edge, the scans write everything else
+		final Policy edge = CatalogTableRights.policy(CatalogPaths.LINEAGE_EDGE);
+		check(CatalogTableRights.field(edge, "reviewStatus", Right.STEWARD, false) == Access.WRITE && CatalogTableRights.field(edge, "toColumn", Right.STEWARD, false) == Access.READ
+			&& CatalogTableRights.field(edge, "active", Right.STEWARD, false) == Access.READ && CatalogTableRights.field(edge, "active", Right.ADMINISTER, false) == Access.WRITE,
+			"a steward reviews a suggested edge, never redraws it");
+		for (final Policy mixed : new Policy[] { asset, column, alert, edge })
 		{
 			check(mixed.create == Right.ADMINISTER && mixed.delete == Right.ADMINISTER && mixed.write == Right.STEWARD, mixed.table.format() + ": created and deleted by ADMINISTER");
 		}
@@ -197,7 +205,7 @@ public final class CatalogTableRightsTest
 				check(policy.delete == policy.write, policy.table.format() + ": deleted by whoever modifies it");
 			}
 		}
-		check(mixedCount == 3, "only Asset, Column and Alert split their fields");
+		check(mixedCount == 4, "only Asset, Column, Alert and LineageEdge split their fields");
 		// the EBX administrator alone for Access rights
 		check(access(CatalogPaths.ACCESS_RIGHT, Right.ADMINISTER) == Access.READ && CatalogTableRights.decide(null, true, null) == Access.WRITE,
 			"Access rights: a catalog administrator reads, the EBX administrator writes");
@@ -279,6 +287,51 @@ public final class CatalogTableRightsTest
 		{
 			throw new AssertionError("ADMINISTER and the system user delete a scan record, a steward his suggestions: " + unexpected.getMessage());
 		}
+	}
+
+	// ------------------------------------------------------------------ the rows that belong to one person
+
+	/** 2026-12-01: saved searches, dashboard widgets and page views are their owner's, in the EBX screens and Data Services too. */
+	private static void ownRows()
+	{
+		check(CatalogTableRights.policy(CatalogPaths.SAVED_SEARCH).rows == CatalogTableRights.Rows.OWN_OR_SHARED
+			&& CatalogTableRights.policy(CatalogPaths.DASHBOARD_WIDGET).rows == CatalogTableRights.Rows.OWN
+			&& CatalogTableRights.policy(CatalogPaths.ASSET_VIEW).rows == CatalogTableRights.Rows.OWN_BELOW_STEWARD, "the three tables whose rows belong to one person say so");
+		int owned = 0;
+		for (final Policy policy : CatalogTableRights.policies().values())
+		{
+			owned += policy.rows == CatalogTableRights.Rows.ALL ? 0 : 1;
+			final AccessRule extra = CatalogTableRights.extra(policy, null);
+			check(policy.rows == CatalogTableRights.Rows.ALL ? extra == null : extra instanceof OwnRowsAccessRule, policy.table.format() + ": the owner rule is registered with the table's policy, and only then");
+		}
+		check(owned == 3, "and only those three: " + owned);
+		final AccessRule earlier = new FavoriteAccessRule();
+		final Map<Path, AccessRule> extras = new HashMap<Path, AccessRule>();
+		extras.put(CatalogPaths.FAVORITE, earlier);
+		check(CatalogTableRights.extra(CatalogTableRights.policy(CatalogPaths.FAVORITE), extras) == earlier, "a table that already had its rule keeps it");
+		// a saved search: its owner, and everybody when it is shared
+		final CatalogTableRights.Rows shared = CatalogTableRights.Rows.OWN_OR_SHARED, own = CatalogTableRights.Rows.OWN, views = CatalogTableRights.Rows.OWN_BELOW_STEWARD;
+		check(OwnRowsAccessRule.visible(shared, "ana", false, "ana", Right.CONSUME, false), "a consumer sees her own saved search");
+		check(!OwnRowsAccessRule.visible(shared, "ana", false, "bob", Right.CONSUME, false) && !OwnRowsAccessRule.visible(shared, "ana", false, "bob", Right.STEWARD, false)
+			&& !OwnRowsAccessRule.visible(shared, "ana", false, "bob", Right.OWN, false), "nobody below ADMINISTER sees another user's private search");
+		check(OwnRowsAccessRule.visible(shared, "ana", true, "bob", Right.CONSUME, false), "a shared search is everybody's to read");
+		check(OwnRowsAccessRule.visible(shared, "ana", false, "bob", Right.ADMINISTER, false) && OwnRowsAccessRule.visible(shared, "ana", false, "admin", null, true),
+			"a catalog administrator and the EBX administrator see every row");
+		// a widget: its owner only; "shared" means nothing there
+		check(OwnRowsAccessRule.visible(own, "ana", false, "ana", Right.CONSUME, false) && !OwnRowsAccessRule.visible(own, "ana", true, "bob", Right.OWN, false), "a widget is its owner's");
+		// a page view: STEWARD and above see all (the usage page), the others their own
+		check(OwnRowsAccessRule.visible(views, "ana", false, "bob", Right.STEWARD, false) && OwnRowsAccessRule.visible(views, "ana", false, "bob", Right.OWN, false),
+			"a steward reads every page view");
+		check(OwnRowsAccessRule.visible(views, "ana", false, "ana", Right.CONSUME, false) && !OwnRowsAccessRule.visible(views, "ana", false, "bob", Right.CONSUME, false),
+			"a consumer reads her own page views only");
+		check(!OwnRowsAccessRule.visible(views, null, false, "bob", Right.CONSUME, false) && !OwnRowsAccessRule.visible(own, "ana", false, null, Right.CONSUME, false)
+			&& !OwnRowsAccessRule.visible(own, null, false, null, null, false), "a row that names nobody, or a reader without a login: not shown");
+		check(OwnRowsAccessRule.visible(CatalogTableRights.Rows.ALL, "ana", false, "bob", Right.CONSUME, false), "a table whose rows are everybody's");
+		check("ana".equals(OwnRowsAccessRule.viewer("ana|2026-12-01")) && "a|b".equals(OwnRowsAccessRule.viewer("a|b|2026-12-01")) && OwnRowsAccessRule.viewer(null) == null
+			&& OwnRowsAccessRule.viewer("|2026-12-01") == null, "the login of a page view");
+		// the columns and a new record: the rule only decides for a record
+		final Session consumer = session(false, Role.forSpecificRole(CatalogRights.DEFAULT_CONSUMER));
+		check(new OwnRowsAccessRule(CatalogTableRights.policy(CatalogPaths.SAVED_SEARCH)).getPermission(null, consumer, null).isReadOnly(), "nobody edits these rows by hand");
 	}
 
 	// ------------------------------------------------------------------ the session cache

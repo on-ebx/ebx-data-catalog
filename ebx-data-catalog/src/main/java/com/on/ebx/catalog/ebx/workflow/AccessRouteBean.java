@@ -78,7 +78,7 @@ public final class AccessRouteBean extends ScriptTaskBean
 				{
 					Stewardship.notifyByAlert(pProcedure, dataset, responsible, AccessRequests.asset(request), "request " + id + "|" + responsible.code + "|" + finalRoute,
 						"Access request #" + id + " needs your decision",
-						Stewardship.describeRequest(dataset, request) + "\n\nYou are the data owner and have no ON EBX access: tell the data governance team ("
+						Stewardship.describeRequest(dataset, request) + "\n\nYou are the data owner and have no EBX access: tell the data governance team ("
 							+ governance + ") whether to approve or refuse; they record your decision in the catalog on your behalf.");
 				}
 			}

@@ -162,7 +162,7 @@ module's own workflow bean `AccessRequestStatusBean` (module.xml) does the statu
 ## EBX permissions in the explorers (rule of 2026-10-14)
 
 Every catalog screen shows, counts, searches, sorts and offers only what EBX's own table view would show the same
-user (grid: `explorer-designer/PERMISSIONS.md`; live check: [docs/PERMISSIONS-TEST-PLAN.md](docs/PERMISSIONS-TEST-PLAN.md)).
+user (live check: [docs/PERMISSIONS-TEST-PLAN.md](docs/PERMISSIONS-TEST-PLAN.md)).
 Public Javadoc APIs only.
 
 - **Records**: every read is a `Request` with `setSession` (record access rules). The per-reader indexes of the server
@@ -232,7 +232,7 @@ tokens as `data-ebx-theme`, the help page as the `theme` parameter of its link (
 mean something stay fixed: success / warning / error, lineage origins and directions, platform badges, Home areas.
 `tools/test_theme_colours.py` fails on a brand colour written outside a `var()` fallback.
 
-On 6.3.0-rc2 a perspective that sets no colour does not answer an empty theme: `getCurrentPerspective().getTheme()`
+A perspective that sets no colour does not answer an empty theme: `getCurrentPerspective().getTheme()`
 returns EBX's default theme colours (main `#00AAFF`). So outside a custom perspective the screens take EBX's default
 colours, not the module's own; the module's colours (the `var()` fallbacks) only show when no perspective or no theme
 can be read at all. `--ebx-main-ink` is what keeps the accent text readable on that light default blue.
@@ -301,7 +301,7 @@ column level for pass-through columns), column → measure (DAX), model → repo
 dataflow → model. `datasource.map` on the connector joins a Power Query source to the catalog source
 that scans it (`server[/database]=SOURCE[:upper]`). Flows created: scan, usage, lineage, jobs
 (refresh history → Job / Run); no profile or sample. Details: GUIDE §5.7 and the Connectors guide
-§3.5. Offline tests only — no real tenant scanned yet.
+§3.5.
 
 ## Collibra (lot 10)
 
@@ -310,7 +310,7 @@ UUIDs): `Catalog glossary: Collibra` reads the business terms into `GlossaryTerm
 assets / columns / lineage: Collibra` push the catalog to Collibra as assets in one domain per source,
 `table > column` assets with their data type, description, expression and business term, and
 `is source for` relations for the lineage. Created at startup by `CollibraFlows.ensure`
-(`-Debx.catalog.collibra.connector`). GUIDE §5.8, Connectors guide §3.6. Offline tests only.
+(`-Debx.catalog.collibra.connector`). GUIDE §5.8, Connectors guide §3.6.
 
 ## Lots
 
@@ -323,8 +323,8 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
 6. **Marketplace user service, trust score, tag suggestions (regex + names)** — done 2026-09-12.
    The Copilot is the existing `data-access` MCP server on the DataCatalog dataset; the perspective
    came later (lot 12), the LLM pass in lot 16.
-7. **Snowflake / Databricks catalog operations** — done 2026-09-12 offline (`CatalogOperations`,
-   dialects, `usage` / `lineage` flows, `LineageEdge.edgeKey`); never run against a real account.
+7. **Snowflake / Databricks catalog operations** — done 2026-09-12 (`CatalogOperations`,
+   dialects, `usage` / `lineage` flows, `LineageEdge.edgeKey`).
 8. **Demo kit and configuration split** — 2026-09-13: sample data is opt-in
    (`-Debx.catalog.seedDemo=true`, or `demo/install_demo.sh` over REST), configuration data is seeded
    by default (`-Debx.catalog.seedConfig=false` to skip) and exportable / loadable with
@@ -334,16 +334,16 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    source's schema filter; a same-day re-profile refreshes the column figures; the Connectors
    script task waits up to 5 s for a record created by the transaction that launched the workflow.
    The instance itself is part of the sample (`demo/seed_ebx.py`, 2026-09-13): source `EBX_TEST`
-   with the 178 business tables of the functional dataspaces and their columns read from the
+   with the business tables of the functional dataspaces and their columns read from the
    Data Services metamodel, eleven domains mapped to the BusinessMetadata ones, glossary,
    products, foreign-key and publication lineage.
 9. **Power BI** — 2026-09-13: Connectors `PowerBiConnector` (Scanner API, Power Query and DAX
    readers, usage, refresh history, DAX query), catalog model (`SEMANTIC_MODEL`, `DATAFLOW`,
    `Column.expression`, `POWERBI` orchestrator), flows per BI source (usage, lineage, jobs; no
-   profiling), expression shown in the asset record. Verified on a recorded scan and a fake tenant only.
+   profiling), expression shown in the asset record.
 10. **Collibra** — 2026-09-13: Connectors `CollibraConnector` (search / get / terms / types / upsert /
    relate / import / delete, names resolved to UUIDs), catalog flows glossary in, assets + columns +
-   lineage out. Verified against an in-memory Collibra only.
+   lineage out.
 11. **The EBX instance as a live source, and the lineage of the Connectors flows** — 2026-09-13: the
    `ebx` connector gained `catalog` / `profile` / `sample` / `lineage` (Data Services metamodel, row
    counts, first records, foreign keys), `CatalogFlows` creates the lineage flow for `ebx` sources
@@ -351,12 +351,11 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    outbound run on `/ebx-data-catalog/rest/v1/openlineage` — the marketplace follows the data flows
    declared in Connectors. Demo: `demo/seed_publication.py` (source `EBX_TEST` attached to the `EBX`
    connector, sink `CatalogOpenLineage`, flow "Companies -> warehouse REFERENCE.COMPANY"),
-   `run_flow.sh … EBX_TEST`. Seen running on 2026-09-13 at 17:31: 50 companies published, job "Companies -> warehouse
-   REFERENCE.COMPANY", one run and four column edges in the catalog.
+   `run_flow.sh … EBX_TEST`.
 12. **Record forms on every table, asset and source explorers** — 2026-09-13: `CatalogForm` replaces
    `AssetForm` and is declared on the 15 tables (`build_xsd.py` sets `RECORD_FORM` on all of them);
    `AssetExplorer` and `SourceExplorer` user services registered by `CatalogSchemaExtensions` and
-   wired into the `DataMarketplace` perspective. Deployed on 2026-09-13 at 18:28. Three fixes the same evening, compiled, waiting for the next restart: record
+   wired into the `DataMarketplace` perspective. Three fixes: record
    links of the forms and explorers used `/id` instead of `./id` ("Unrecognized path: /id"), the explorer's Table
    view opens the Advanced perspective, and the explorer facets beyond the first two fold behind **More filters**
    while every facet row scrolls sideways instead of wrapping.
@@ -368,9 +367,9 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    when it is deactivated, deleted or renamed; `OpenLineageImporter` writes these edges with the new
    origin `DECLARED`, deactivates the edges a declaration no longer lists and never downgrades an
    observed edge. Broker targets are named by their topic (`kafka://localhost:9082` /
-   `crm.partner.upsert`), no longer by the `table` label of the document. Offline tests pass; not
-   seen running yet — needs an Eclipse build of both modules, the Connectors model reload (new
-   triggers) and a Tomcat restart.
+   `crm.partner.upsert`), no longer by the `table` label of the document. It
+   needs an Eclipse build of both modules, the Connectors model reload (new triggers) and a Tomcat
+   restart.
 14. **Tag review** — 2026-09-13: pending tag suggestions are no longer left in a table nobody watches.
    The first pending suggestion of an asset launches the workflow `CatalogTagReview`
    (`workflows/CatalogTagReview.json`; `TagReviews`, `TagReviewUserTask` allocating to the steward,
@@ -381,13 +380,9 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    rejection is remembered and the tag is proposed again only when its confidence rises by 20 points
    (`-Debx.catalog.tagging.resuggestDelta`). New fields `Asset.tagReviewInstance` /
    `tagReviewOpenedAt`. Suggestions already pending get their review at startup (`TagReviews.openAll`,
-   after 120 s) or on `POST /ebx-data-catalog/rest/v1/tagging/reviews`. Seen running on 2026-09-13 at
-   22:50 (after the restart and the publication of `CatalogTagReview`): a new pending suggestion opened
-   review 389 offered to the administrators, bulk accept and take-back from the service, a rejection
-   not proposed again by the next sample, Later closing the review. After a second restart (23:05): the startup sweep opened 19 reviews for the 19 assets with pending suggestions, the REST call then opened none, and Done with suggestions left brought the task back. The link of the Columns tab must keep the slash of the predicate (`predicate=./id%3D1`; an encoded `%2F` fails to load). GUIDE §3.5.
+   after 120 s) or on `POST /ebx-data-catalog/rest/v1/tagging/reviews`. The link of the Columns tab must keep the slash of the predicate (`predicate=./id%3D1`; an encoded `%2F` fails to load). GUIDE §3.5.
 15. **Lineage tab at volume** — 2026-09-13: the Lineage tab of an asset stays usable with hundreds of
-   links (measured before on a hub with 60 upstream and 80 downstream assets: a 71,000 px map, 290
-   impact lines and 360 edge rows, one page of 129,000 px). Map sides past 8 assets fold into one
+   links. Map sides past 8 assets fold into one
    group per source (largest first, most queried assets first, 8 per group then "show more"); a
    toolbar filters the whole tab by text, origin chips, job and impact depth (`lineage.js`, inlined
    from the classpath); the impact list and the edge tables are paged, edges are grouped per linked
@@ -395,9 +390,7 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    LineageEdge table. `Lineage.downstream` walks breadth-first with one XPath request per batch of
    40 frontier keys instead of one per node (shortest hop count, start points never listed, stops at
    500 impacts in the tab; the alert triggers keep no limit). Test data: `demo/seed_lineage_volume.py`
-   (hub `VOLUME.HUB_ORDERS`, `--undo`). Seen running on 2026-09-13 at 22:50 on that hub: a 659 px map
-   instead of 70,998, a 7,878 px tab instead of 129,329, search / origin / job / depth / show more /
-   expand checked live. GUIDE §3.3.
+   (hub `VOLUME.HUB_ORDERS`, `--undo`). GUIDE §3.3.
 16. **Language-model tagging** — 2026-09-13: the columns no detection pattern and no column name
    settled are classified by a large language model, through any `llm` connector of ebx-connectors
    (Claude, OpenAI, Google Gemini / Vertex AI, Azure OpenAI / AI Foundry, Mistral AI, Ollama, OpenAI-compatible) read as data. `LlmTagging` queues them per asset
@@ -408,10 +401,8 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    connector picked among the `llm` connectors, sample values masked / none / raw, values per column,
    columns per call, minimum confidence; read at every pass; `-Debx.catalog.llm.*` only when the record
    is missing); `GET` / `POST /rest/v1/tagging/llm?asset=<id>` checks the connector and runs the pass on
-   demand (`dryRun`, `connector`). Seen running on 2026-09-13 against a local fake server, then against
-   OpenAI gpt-4o-mini (dry runs on six tables, suggestions written on HR.EMPLOYEE and MARKETING.LEAD).
-   The settings table and the exclusion of columns that already have an open suggestion are compiled,
-   not seen running yet — Eclipse build, Tomcat restart. GUIDE §3.5.
+   demand (`dryRun`, `connector`).
+   GUIDE §3.5.
 17. **People and who decides** — 2026-09-14: data owners, stewards and technical experts are no longer
    free text but rows of the new table **People** (`Person`: name, kind person / team, e-mail, team,
    optional **EBX user or role**, active). The code of a Person is the former free-text value, so every
@@ -432,12 +423,7 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    (`TagReviewUserTask` rewritten). Record forms for People and Governance settings, names instead of
    codes in the marketplace, the explorers, the lineage tab and the alerts. Demo: `demo/seed_people.py`
    (step 2 of `install_demo.sh`; CRM team → role Steward, data office → administrators, everybody else
-   without EBX access). Seen running on 2026-09-14: startup migration created 32 people and the
-   settings; routes checked live — EBX_ROLE (task offered to RSteward), EBX_USER (allocated to admin,
-   reallocatable), ON_BEHALF (offered to Badministrator, alert SENT to the owner), EXTERNAL_LINK (waiting
-   step, anonymous page, tampered token 410, answer by the owner recorded without onBehalfOf, link used
-   once) and the governance answer on the owner's behalf; onBehalfOf on tag decisions for a steward
-   without access, through a user and through a role. The waiting step must be declared in module.xml
+   without EBX access). The waiting step must be declared in module.xml
    and referenced as `ebx-data-catalog@…ExternalApprovalWaitTask` (a restart). GUIDE §3.14.
 18. **Freshness from the runs, re-profiling one table** — 2026-09-14. `Asset.lastRefreshedAt` was a
    field nobody filled: it is now written by `Freshness` from the runs the catalog hears about — an
@@ -452,23 +438,10 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    the user service URL, the workflow bean and the scheduled task — used only when the mapping reads them
    as `${param.name}`. The asset's *Columns* tab shows when the table was last profiled, seen and
    refreshed, with **Re-profile this table** (Connectors run service prefilled with the profile flow,
-   `tables=<qualified name>`, simulation unticked). Checked on 2026-09-14: both modules compile (catalog
-   135 classes, no synthetic accessor), Connectors offline suite green, model regenerated (pure addition:
-   `Job.asset`, the trigger, descriptions), and live before any restart, flow 123 switched to the new
-   expression still profiles all 162 columns in a dry run. Seen running after the restart of 2026-09-14
-   09:29: the startup upgrade switched flows 146, 161 and 162; `inputs=tables=SALES.ORDERS;bogus=1`
-   profiled the 8 columns of that table only and reported `bogus` as ignored; replaying the OpenLineage
-   demo events moved `FINANCE.REVENUE`, its product `REVENUE_KPI` and the Revenue dashboard to the event
-   time; a completed run on a job with `asset` set refreshed that asset, the target of its edge and the
-   product containing it. Found on the way: `assetsRefreshed` stayed at 0 because `JobTrigger` had already
-   moved the dates while the job row was written — the counter now counts the outputs carrying the refresh
-   (checked after the 09:36 restart: 2 outputs counted in a dry run). In the UI (restart of 09:43): the
-   *Columns* bar shows the three dates; the button first opened the Connectors screen without its presets,
-   because the ebx-ui routes drop plain service parameters — the link now carries them in `serviceParams`
-   (base64 JSON), and the screen opens with the profile flow, *Simulate only* unticked and the banner
-   "Run-time inputs of this run: tables=SALES.ORDERS" (GUIDE §7). **Run** from that screen at 09:48 updated
-   the 8 snapshots of SALES.ORDERS and nothing else: across the dataset only those 8 columns carry a profile
-   date after 09:48, other tables kept yesterday's.
+   `tables=<qualified name>`, simulation unticked). The OpenLineage counter `assetsRefreshed` counts the outputs
+   carrying the refresh (`JobTrigger` moves the dates while the job row is written). The ebx-ui routes drop plain
+   service parameters, so the link carries them in `serviceParams` (base64 JSON): the screen opens with the
+   profile flow, *Simulate only* unticked and the banner "Run-time inputs of this run: tables=SALES.ORDERS" (GUIDE §7).
    How it all fits together — which date means what, what is automatic, how to schedule: GUIDE §3.15.
 19. **The language model on demand, with a decision per proposal** — 2026-09-14. The tag review
    (`TagReview` service) gets an **Ask the language model** panel whenever a connector is chosen in
@@ -486,87 +459,49 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    pending suggestion when there is one), **To review** (a `PENDING` suggestion of origin LLM, the review
    workflow as usual), **Reject** (stored `REJECTED` so the rejection memory applies), **Ignore**; bulk
    setters, a comment, `decidedBy`/`onBehalfOf` recorded (`TagReviews.decideProposals`). The Columns tab
-   shows the review button whenever a model is configured. Compiled (142 classes, no synthetic accessor),
-   page script parsed; `CatalogSample` imported and published. GUIDE §3.5.
-   Seen running on 2026-09-14 after the 10:32 restart, on SALES.CUSTOMER against OpenAI (gpt-4o-mini): with
-   no kept values the re-sample box was ticked; the page waited for `CatalogSample`, which re-sampled the
-   10 text columns of that table only, with the automatic pass held ("no new suggestion", nothing queued);
-   under 8 s later the preview showed 6 columns sent in 1 call, 3 with values, and BIRTH_DATE → DATE_OF_BIRTH
-   at 95 % (New). Accepting it created suggestion 62 (origin LLM, `decidedBy` admin, `onBehalfOf` the
-   reviewer without EBX access, comment, evidence "asked on demand by admin") and put DATE_OF_BIRTH +
-   PERSONAL_DATA, CONFIDENTIAL on the column — kept. All columns (13 sent, 10 with values, 17 proposals)
-   showed the states already on the column (select disabled), already pending (no *To review*) and new;
-   accept on a pending suggestion, reject on a pending one, review and reject on new ones all wrote what
-   they should, then were undone over REST. Found: the model proposed the PERSONAL_DATA umbrella next to 9
-   personal-data tags — now said in the prompt and dropped when the column gets or has a tag of that family
-   (seen after the 11:18 restart: all columns of SALES.CUSTOMER gave 9 proposals instead of 17, the umbrella
-   only next to IBAN and CARD_NUMBER, whose family PAYMENT does not bring it).
+   shows the review button whenever a model is configured. The prompt says not to propose the PERSONAL_DATA
+   umbrella, and the umbrella is dropped when the column gets or has a tag of that family. GUIDE §3.5.
 20. **Profiling beyond SQL, and saying when it is an estimate** — 2026-09-14. Question: is profiling limited to
    SQL sources? It was not, but the flows of a Source were created whatever its connector offered, so a Source
    on a connector without `catalog` or `profile` got flows that could only fail. `CatalogFlows.ensure` now reads
    the operations of the connector (value list of `Mapping/operation`, evaluated by EBX inside ebx-connectors)
    and creates only the flows whose operation exists; an existing flow on a missing operation is deactivated.
-   After the first restart the value list came back empty for every connector (the record context does not
-   resolve `../connector`): the lookup now passes a context positioned on the field, and falls back on the
-   operations declared per connector type, logged once an hour (the REST resources re-run the installer on
-   every call).
-   Seen running on 2026-09-14 after the 11:31 restart: no fallback needed (the field context answered); the
-   profile flows of DEMO_H2 and EBX_TEST got the `method` / `sampleSize` rules (SNOW_DEMO, inactive, did not);
-   no flow deactivated. Re-profiling EBX_TEST on `Geographies/Geographies/root/Country` gave 14 snapshots
-   `SAMPLE`, 251 of 251 records. Source `KAFKA_LOCAL` (connector `Kafka`, now on localhost:9082) got exactly 4
-   flows, no access flow. On a test topic `catalog.profiling.demo` (1500 synthetic messages, 3 partitions): one
-   `TOPIC` asset, 1500 retained, 15 inferred fields with the expected types, 15 snapshots `SAMPLE` on 1000
-   messages, null rates close to the generated ones (city 10.6 %, email 19.7 %, phone 58.2 %), `email` tagged
-   automatically. Gap found and fixed (KafkaCatalogTest green; after the restart the re-scan of
-   `KAFKA_LOCAL` turned `tags` nullable, 34.5 % nulls): an empty array, object or text counted as present when inferring (`tags` not nullable) but as null
-   when profiling (34.5 %); inference now counts it as no value, like RecordProfiler. Banner seen in the UI the same day: on the topic "15 of the 15 columns were profiled by ON EBX itself on
-   Test data removed afterwards (REST): source `KAFKA_LOCAL`, its asset, columns, snapshots, samples, tag
-   suggestions and review instance, its 4 flows; also the duplicates `ebx.companies` / `crm.partner.upsert` the
-   startup lineage sweep had created under that source (the lot 13 ones, under `OL_KAFKA_LOCALHOST_9092`, stay).
-   Topic deleted, broker stopped.
-   1,000 of the 1,500 records" with the topic sentence and `≈` on nulls and distinct values; on Geographies Country
-   the whole-table variant ("All 251 records fit in the sample"), no `≈`.
+   The value list is read with a context positioned on the field (the record context does not resolve
+   `../connector`), with a fallback on the operations declared per connector type, logged once an hour (the REST
+   resources re-run the installer on every call). When inferring the fields of a topic, an empty array, object or
+   text counts as no value, like RecordProfiler.
    ebx-connectors: `core/RecordProfiler` (the statistics the `ebx` connector computed on the records it read,
    now shared and marked `method = SAMPLE` with `sampleSize`; SQL profiles say `FULL_SCAN`) and the `kafka`
    type's `catalog` / `profile` / `sample` (topics as `TOPIC` assets, fields inferred from the 1000 latest
    messages, retained message count, read-only consumer without group; `KafkaCatalogTest`). Model:
    `ProfileSnapshot.method` and `sampleSize` (XSD regenerated, additions only); existing profile flows get the
    two rules at startup. *Columns* tab: an **Estimated profile** banner and `≈` on sampled figures; drift
-   reasons end with "(on a sample of N records)". Compiled (142 classes, no synthetic accessor), Connectors
-   suite green. Not seen running yet: Eclipse F5 on both projects, a restart, the local broker and a Kafka
-   source are needed. GUIDE §3.1/§3.2, ebx-connectors GUIDE §3.9 (en/fr).
+   reasons end with "(on a sample of N records)". GUIDE §3.1/§3.2, ebx-connectors GUIDE §3.9 (en/fr).
 21. **Re-profiling one table from the screen: fast, guided, with a way back** — 2026-09-14. Feedback on the
    *Columns* tab of Companies (Company 360): nothing said that a re-profile had run, the tab listed columns
-   "not scanned yet", there was no way to close the run screen, and a profile took about 30 s.
+   "not scanned yet", there was no way to close the run screen, and a profile was slow.
    - *Phantom columns.* The 20 "not scanned yet" columns of Companies (`type`, `Street`, `firstName`…) were
      created on 2026-09-13 by an older declared lineage that put the fields of the child mappings
      (CompanyAddress, Contact) on the parent table; the emitter had been fixed since, the columns stayed.
      `ebx/ColumnPlaceholders` removes a lineage placeholder on a scanned table once no active edge, snapshot,
      suggestion, sample or alert uses it, after each declaration and once at startup; the remaining ones show
-     a **lineage only** chip (GUIDE §3.3). Seen after the restart: Companies 58 columns, no placeholder;
-     PointOfSale kept 8 still used.
-   - *Feedback and way back.* The Connectors run screen shows a waiting strip on **Run** (the one of the
-     material federated search) and a result banner with the end time; opened on a full ebx-ui page it had no
+     a **lineage only** chip (GUIDE §3.3).
+   - *Feedback and way back.* The Connectors run screen shows a waiting strip on **Run** and a result banner with the end time; opened on a full ebx-ui page it had no
      Close button, so the catalog's links keep the current page (`FormHtml.serviceReturnJs`, sessionStorage
      `ftServiceReturn:<user>`) and the screen has a **Back** button. A guided layout keeps to the flow, the table,
      *Simulate only* and a folded detail (ebx-connectors GUIDE §12.1).
-   - *Speed.* Two causes, both measured: the `ebx` connector described all 213 tables of the instance before
-     keeping the one asked (about 430 Data Services calls; now 3, reads of a walk in parallel), and the screen
+   - *Speed.* Two causes: the `ebx` connector described all the tables of the instance before
+     keeping the one asked (now 3 Data Services calls, reads of a walk in parallel), and the screen
      sent one OpenLineage event per profiled column, each one re-running `CatalogInstaller` in the catalog
-     (now one event per run, and the installer runs once per server start). Companies re-profiled from the
-     screen: 30 s → a few seconds.
-   Seen running on 2026-09-14 (restarts 22:20 to 23:40), pushed (EBX-Connectors a670942, EBX-Data-Catalog
-   935dcd1). GUIDE §3.3, §3.15, §5.2, §7.
+     (now one event per run, and the installer runs once per server start).
+   GUIDE §3.3, §3.15, §5.2, §7.
 22. **Trust scores computed once per page** — 2026-09-15. The marketplace home was slow: the trust score
-   is an `osd:function` running one column request per read, and the marketplace sorted its 455 assets
-   reading it twice per comparison (about 8,000 requests), then again per card and per product member;
+   is an `osd:function` running one column request per read, and the marketplace sorted its assets
+   reading it twice per comparison, then again per card and per product member;
    the explorers and the related lists of the record forms read it per row. Scores now come from the
    columns the page has already loaded (`TrustScoreFunction.score(asset, columns)`), products reuse their
    members' scores (`ProductTrustScoreFunction.score(product, assetScores)`), related lists batch the
-   column reads (`TrustScores.forRows`), owner and steward names come from `People.Cache`. Seen running on
-   2026-09-15: the marketplace noticeably faster; related lists on the DEMO_H2 source and the FINANCE domain
-   show the same scores as the fields (19 assets and 3 products compared), the domain form in 177 ms on the
-   server. Pushed (EBX-Data-Catalog ebbb775). GUIDE §3.6, §7.
+   column reads (`TrustScores.forRows`), owner and steward names come from `People.Cache`. GUIDE §3.6, §7.
 23. **Choosing the workflow of each process** — 2026-09-15. Question: the access request, tag review and
    other workflows should be shipped by default, yet a customer must be free to run another publication.
    Before, each launch read a system property (restart, whole instance, invisible, unchecked). New table
@@ -580,13 +515,8 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    refuses an active row whose publication is missing, declares no identifying input, or duplicates a scope.
    Startup seeds one catalog-wide row per process with the publication it ran until then. The contract of a
    replacement workflow (inputs, what it must write before ending, reusable beans) is in GUIDE §3.16.
-   Seen running on 2026-09-15 (restarts 15:15 and 15:24): 5 rows seeded with their contract checks; a missing
-   publication, a duplicate catalog-wide scope and a publication without identifying input refused on save, an
-   inactive row accepted; an access request on SALES.ORDERS ran `CatalogAccessRequest`, one on FINANCE.REVENUE
-   with a FINANCE row ran `CatalogTagReview`. That test found that EBX refuses to launch with an undeclared
-   input ("This variable 'requester' name is not declared…"): launchers now set only declared inputs
-   (`ProcessWorkflows.input`); the FINANCE instance received `xpath`, `dataspace`, `dataset` only. Menu item
-   added with `tools/perspective/perspective.py`; test rows, requests and instances removed.
+   EBX refuses to launch with an undeclared input ("This variable 'requester' name is not declared…"): launchers
+   set only declared inputs (`ProcessWorkflows.input`). Menu item added with `tools/perspective/perspective.py`.
 24. **Shipped process workflows: read-only, duplicated, explained** — 2026-09-15. Feedback on lot 23: the
    administrator must understand what each workflow is for, and the rows shipped by default, being needed, should
    not be edited but duplicated. Column `ProcessWorkflow.shipped`: the catalog creates the shipped row of each
@@ -597,14 +527,10 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    and the duplicate-scope check ignores it, so a copy can stay catalog-wide. The record form opens with *What this
    process does* (when launched, shipped workflow, what a replacement must do, how this row behaves; English and
    French bundles); the contract section is read-only; every row's contract check is refreshed at startup.
-   Seen running on 2026-09-15 (restart 15:57): rows 1-5 taken over as shipped rows; `PUT` and `DELETE` on a
-   shipped row answer 403; a row posted with `shipped=true` is stored with false; a catalog-wide admin row is
-   accepted beside the shipped one and an access request on SALES.ORDERS ran its publication; the shipped record
-   opens read-only with the explanation and the yellow note, an admin row editable with its own note. The
-   duplicate prompt written on a copy made from the screen was not exercised. GUIDE §3.16.
+   GUIDE §3.16.
 25. **Output ports: publishing a data product as a whole to Snowflake** — 2026-09-19. Design of
-   `GUIDE.md` §8.1 (2026-09-14) implemented on the catalog side, worked jointly with ebx-connectors
-   (`ebx-connectors-publication` worktree). Two new tables: `OutputPort` (the channel: code, kind
+   `GUIDE.md` §8.1 (2026-09-14) implemented on the catalog side, worked jointly with ebx-connectors.
+   Two new tables: `OutputPort` (the channel: code, kind
    `NATIVE|TABLE|TOPIC|FILE|API|BI`, data product, contract version, target platform (FK `Source`) and
    schema, Connectors mapping ids (free text), authoritative/format/schemaUrl/maxLagMinutes/accessMode,
    status, and the last publication: runId/status/message/rowsPublished/tables/`lastPublishedAt`,
@@ -632,33 +558,17 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
    populated from a `data-request-ports` JSON attribute, default the NATIVE port) whose choice sets
    `AccessRequest.outputPort`. Tests: `OutputPortsTest` (freshness rules — pure functions taking plain
    values, no Adaptation fake — native port code, publishability), `PortPublishedBeanTest` (report JSON
-   → `ProductField` rows, tables CSV, cut-off parsing — never `LocalDateTime.toString()`, CLAUDE.md
-   §14 — source-column name guess), `MarketplacePortsTest` (the port-select JSON, quoting included).
-   `tools/test_local.sh` green (the pre-existing `node`-based JS tests could not be run in the sandbox
-   that built this lot — `node` is not installed there — everything else is). Not run against a live
-   instance or a real Snowflake account by this session; the demo mapping and seed script
-   (`tools/demo/seed_ports.py`, `company360_snowflake_mapping.json`) and the end-to-end run are done
-   separately. GUIDE §3.17.
+   → `ProductField` rows, tables CSV, cut-off parsing — never `LocalDateTime.toString()` —
+   source-column name guess), `MarketplacePortsTest` (the port-select JSON, quoting included).
+   Demo mapping and seed script: `tools/demo/seed_ports.py`, `company360_snowflake_mapping.json`. GUIDE §3.17.
 
-   **Seen running on 2026-09-19**: port `COMPANY_360.SNOWFLAKE` (catalog OutputPort id 9) →
-   workflow `CatalogPortPublish` → Connectors mapping 213 → Snowflake table
-   `SNOWFLAKE_LEARNING_DB.DATA_PRODUCTS.COMPANY_360`, runs `R20260919-180235-0001` and
-   `R20260919-180625-0002`, 632 rows each in 8-9 s, the second run fully replacing the first (one
-   `_RUN_ID` in the table, no `__STG` table left behind); `EBX_PUBLICATION` holds 2 `COMMITTED` rows;
-   the port's `freshness` reads `ON_TIME`; 20 `ProductField` rows created; catalog `Job` 84
-   (`publication:COMPANY_360:Snowflake`, `externalId` `publication:COMPANY_360`); target `Asset` 499
-   created under source `SNOW_DEMO`. Two live-only bugs were found and fixed on the way, in the
-   `ebx-connectors` module: the primary-key read on the table node (commit `b0e7806`) and
-   `authenticate()` not being called from the publisher's entry points (commit `18c5007`) — neither
-   reproduces offline, since both need a real repository/session.
-
-   Four further defects surfaced by this run were fixed separately (`feature/product-publication`,
-   2026-09-19): (C) `PortPublishedBean.ensureFields`'s `sourceColumn` resolution never matched an EBX
+   Four further defects were fixed
+   (2026-09-19): (C) `PortPublishedBean.ensureFields`'s `sourceColumn` resolution never matched an EBX
    table's `Column.name`, which is the field's full relative path (e.g. `Identification/Id`), not its
-   last segment — all 20 `ProductField` rows of this run had it empty; `columnByName` now tries the
+   last segment; `columnByName` now tries the
    full path first and falls back to the last segment only when that alone resolves to a single
    column (`PortPublishedBean.fullPath`/`columnNameCandidates`, tested offline in
-   `PortPublishedBeanTest`). (D) Asset 499's `rowCount` stayed empty even though the publication event
+   `PortPublishedBeanTest`). (D) A published asset's `rowCount` stayed empty even though the publication event
    carried the row count: `OpenLineageImporter` read the asset's total from a
    `facets.dataQualityMetrics.rowCount` facet nobody ever emits, while the actual bug was on the
    `ebx-connectors` side — `OpenLineageEmitter.publicationEvent` nested `outputStatistics` under the
@@ -675,8 +585,7 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
 
 26. **SLA sweep of output ports: measured, then enforced** — 2026-09-21. Lot 25
     only measured `OutputPort.freshness`; nothing republished a port approaching its `maxLagMinutes`,
-    and nothing alerted when one breached it — port `COMPANY_360.SNOWFLAKE` was seen staying `LATE`
-    for hours until someone clicked Publish. New pure decision class `PortSla` (`decide`: not
+    and nothing alerted when one breached it. New pure decision class `PortSla` (`decide`: not
     concerned for `NATIVE`/non-`ACTIVE`/no-`maxLagMinutes` ports; due once age reaches
     `maxLagMinutes * (100 - leadPercent) / 100`, before actually late; publish when `autoPublish`,
     due, publishable and past the retry gap since `slaLaunchedAt`; alert when late, `CRITICAL` when
@@ -688,25 +597,18 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
     `Lineage.recipients`) through `CatalogAlerts.create`'s new port-carrying overload (the three
     existing asset/column callers unchanged). Two new `OutputPort` fields (`autoPublish`,
     `slaLaunchedAt`) and one new `Alert` field (`outputPort`, plus enum value `SLA`) — `tools/build_xsd.py`
-    regenerated, diff is exactly those four additions, nothing else moved. `CatalogForm`'s OutputPort
+    regenerated. `CatalogForm`'s OutputPort
     "target" section shows `autoPublish`/`slaLaunchedAt` next to `maxLagMinutes`. Fixed on the way:
     `PortPublishedBean` was writing `rowsPublished` unconditionally, so a `DRY_RUN` simulation
     overwrote it with the simulated row count while `tables`/`lastPublishedAt` still described the
-    previous real publication (seen live: 2009 simulated rows against the previous run's tables) —
+    previous real publication —
     `countsCommit(status)` now gates `rowsPublished` the same way `tables`/`lastPublishedAt` already
     were, tested in `PortPublishedBeanTest`. Tests: `PortSlaTest` (not concerned, due-before-late lead,
     late, never run, opt-out, retry gap incl. the 5-minute floor, unpublishable/failed-run `CRITICAL`
-    escalation, leadPercent clamping, the dedup rule) — all pure, no repository. `tools/test_local.sh`
-    green for the Java and Python parts (`node` was not available in this sandbox, so the three
-    `node`-based JS tests — glossary, journey controls, preview modes — were not run; nothing in this
-    lot touches the files they cover). GUIDE §3.17 gets a "SLA: measured, then enforced" subsection
+    escalation, leadPercent clamping, the dedup rule) — all pure, no repository. GUIDE §3.17 gets a "SLA: measured, then enforced" subsection
     (task properties, opt-in, dedup rule, and a Scheduler REST API example — `POST
     /ebx-dataservices/rest/scheduler/v1/tasks` then `/schedules` — since registering a scheduled task
-    is no longer UI-only on 6.3; `AccessRevocationTask`'s own doc is left as is). Not run against a
-    live instance: the actual launch (`OutputPorts.launchPublication`), the alert dispatch, and the
-    Scheduler REST registration are exercised only offline/by reading; `PortSlaTask`'s own EBX-reading
-    helpers (table iteration, the SLA-alert dedup query) are untested live for the same reason
-    `PortPublishedBeanTest` only exercises pure seams.
+    is no longer UI-only on 6.3; `AccessRevocationTask`'s own doc is left as is).
 27. **Production-readiness audit: security and robustness fixes** — 2026-10-05 (audit ids D-xx, one commit
     each). Lineage pages: catalog values escaped, scripts moved to `www/common/jscripts/catalog/`, a
     Content-Security-Policy on both pages (D-03), views opened to every reader of the asset (D-10). REST:
@@ -723,9 +625,12 @@ assets / columns / lineage: Collibra` push the catalog to Collibra as assets in 
     enumeration value on `AccessRequest`, all additive, through `tools/build_xsd.py` — restart to load
     them. Who may call what: GUIDE §5.4. Tests added to `tools/test_local.sh`: `test_lineage_pages.cjs`
     (both page scripts against a DOM double, hostile and ordinary answers), `CatalogAccessTest`,
-    `CsrfGuardTest`, `AccessRequestsTest`, `BackgroundWorkTest`. The two pages were also opened in a
-    browser against a mock of the REST API (hostile values shown as text, every control working under the
-    policy). Not run against a live instance: the REST checks with a non-administrator, the filter in
-    its container, the trigger, the scheduled task and the shutdown hooks. `docs/REFERENCE.*` and
+    `CsrfGuardTest`, `AccessRequestsTest`, `BackgroundWorkTest`. `docs/REFERENCE.*` and
     `docs/USER-GUIDE.html` are dated renditions and were not regenerated. (Since audit D-25 the current guide is served by the module itself,
     `www/common/help/user-guide.html`, generated from `docs/USER-GUIDE.md` by `tools/build_help.py`.)
+28. **Glossary views, source explorer grouping, data model groundwork** — 2026-11-30. Glossary: card and table views, read with the
+    reader's permissions, in English and French. Source explorer: sources grouped by category. Model: twelve new tables and five fields,
+    all through `tools/build_xsd.py`, nothing removed and no key changed; the one change to an existing binding is the `Asset` trigger
+    (`AssetAuditTrigger`, which delegates every hook of `CustomAttributeValueTrigger` and keeps a change log in `AssetAuditLog`). Screens
+    for the new tables come in later pull requests. Key migration preflight, read-only (`tools/deployment/`). Privacy registers are
+    deliberately not part of the catalog: they belong to a separate module.

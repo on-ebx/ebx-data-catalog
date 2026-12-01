@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Audit X3-08: tests of tools/deps_check.sh on RECORDED OSV answers (tools/testdata/): offline, no network (the unreachable cases use a closed local port).
+# Tests of tools/deps_check.sh on RECORDED OSV answers (tools/testdata/): offline, no network (the unreachable cases use a closed local port).
 set -uo pipefail
 tools_dir="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d "${TMPDIR:-/tmp}/catalog-deps-test.XXXXXX")"

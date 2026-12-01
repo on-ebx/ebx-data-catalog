@@ -151,4 +151,17 @@ public final class AlertTrigger extends TableTrigger
 	{
 		com.on.ebx.catalog.ebx.CatalogTableRights.refuseDelete(pContext.getSession(), pContext.getTable().getTablePath());
 	}
+
+	/** Data quality round 2: a steward's answer on a volume or freshness anomaly teaches the observability of the asset. */
+	@Override
+	public void handleAfterModify(final com.orchestranetworks.schema.trigger.AfterModifyOccurrenceContext pContext) throws OperationException
+	{
+		if (!"true".equalsIgnoreCase(this.enabled)
+			|| pContext.getAdaptationOccurrence().getSchemaNode().getNode(com.on.ebx.catalog.core.CatalogPaths.Alert.FEEDBACK) == null
+			|| pContext.getChanges().getChange(com.on.ebx.catalog.core.CatalogPaths.Alert.FEEDBACK) == null)
+		{
+			return;
+		}
+		com.on.ebx.catalog.ebx.DQObservability.learn(pContext.getProcedureContext(), pContext.getAdaptationOccurrence().getContainer(), pContext.getAdaptationOccurrence());
+	}
 }

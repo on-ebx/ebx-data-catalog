@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
 # Installs this checkout of the data catalog into an Eclipse workspace: sources, web application (XSD, pages, help), classes, resources.
 # RUN ONLY WHILE THE TOMCAT OF THAT WORKSPACE IS STOPPED: a class replaced under a running Tomcat gives NoSuchMethodError
-# on already-loaded classes, and a context touched during a boot can freeze it (CLAUDE.md sec 10). Redirect the output to a file, never pipe it into head.
+# on already-loaded classes, and a context touched during a boot can freeze it. Redirect the output to a file, never pipe it into head.
 # Usage: EBX_WORKSPACE=<.../Workspace/ebx-ps-fasttrack> tools/install.sh [connectors-classes-dir [catalog-classes-dir]]
 #   connectors-classes-dir  optional: classes of ebx-connectors compiled elsewhere, copied into <workspace>/ebx-connectors/target/classes.
-#                           Without it ebx-connectors is NOT touched (audit D3-05: this script installs the data catalog).
+#                           Without it ebx-connectors is NOT touched (this script installs the data catalog).
 #   catalog-classes-dir     optional: classes of the catalog that were compiled elsewhere (an offline test uses it). Without it the
 #                           script compiles THIS checkout with the jars of the workspace, so the version stamp (version.properties)
 #                           names the commit that is installed.
-# What it delivers (audit D3-05, all of what the module serves):
+# What it delivers (all of what the module serves):
 #   <workspace>/ebx-data-catalog/                      the module sources, docs, build.sh (the Eclipse builder recompiles target/classes from them
 #                                                      at every Tomcat start, so they must be the installed ones), minus .project/.classpath/.settings/target
 #   <workspace>/ebx-data-catalog/src/main/webapp/      DataCatalog.xsd (WEB-INF/ebx/schemas), web.xml, the pages and the help pages (www/common)
 #   <workspace>/ebx-data-catalog/target/classes/       the classes, the message bundles and scripts (src/main/resources), version.properties
 #   <workspace>/ebx-ps-fasttrack-server/conf/Catalina/localhost/ebx-data-catalog.xml   declared only when it does not exist
-#   <workspace>/ebx-data-catalog/src/main/webapp/WEB-INF/lib/   (audit X3-08, 1.4.1) the five jars of tools/embedded-jars.sha256 (Jackson 2.18.12, SnakeYAML 2.3), the same
+#   <workspace>/ebx-data-catalog/src/main/webapp/WEB-INF/lib/   (1.4.1) the five jars of tools/embedded-jars.sha256 (Jackson 2.18.12, SnakeYAML 2.3), the same
 #                                                      the package's war embeds: the module is compiled and tested on them, so it must RUN on them, not on the Jackson
 #                                                      2.14.2 of the server lib/ (Tomcat reads WEB-INF/lib of the module before the common lib/). A missing jar is added,
 #                                                      another version of the same artifact is replaced, a jar this script does not know is NEVER touched (and is named).
 #                                                      <workspace>/ebx-data-catalog/.classpath, when it exists, gets a lib entry per jar BEFORE the server project (tools/amend_classpath.py;
 #                                                      backup .classpath.bak-<date>); it is never created.
 #                                                      The jars are read from EBX_JAR_SOURCE_DIR (mandatory, CAT-INSTALL-9) and checked against their SHA-256 before anything is written.
-# Audit D2-16: no workstation path is built in. EBX_WORKSPACE is mandatory (exit 3 without it), and ONE source installs at a time:
+# No workstation path is built in. EBX_WORKSPACE is mandatory (exit 3 without it), and ONE source installs at a time:
 # the workspace keeps a stamp of the checkout that installed last (.ebx-data-catalog-install-stamp); a script run from another
 # checkout (another worktree) refuses (exit 4) until EBX_INSTALL_TAKE_OVER=1 says that checkout is now the deploy source.
 # Exit codes: 1 Tomcat of the workspace is running, 2 not a workspace / nothing to install / build failed, 3 EBX_WORKSPACE missing or wrong, 4 other checkout.
 # A tree with uncommitted changes MAY be installed on a development machine (the version then ends in -dirty and this script says so);
-# a delivery package never is: tools/package.sh refuses it (audit D3-02).
+# a delivery package never is: tools/package.sh refuses it.
 set -euo pipefail
 if [[ -z "${EBX_WORKSPACE:-}" ]]; then
 	echo "CAT-INSTALL-1: EBX_WORKSPACE is not set. Export it to the Eclipse workspace project folder that holds ebx-data-catalog/ (the one whose Tomcat you stop), then run again." >&2
@@ -48,7 +48,7 @@ if [[ -f "$stamp" && "${EBX_INSTALL_TAKE_OVER:-}" != "1" ]]; then
 fi
 
 # Only the Tomcat of THIS workspace matters (its -Dcatalina.base is <workspace>/ebx-ps-fasttrack-server): another instance on the
-# machine (a 6.2.3 demo, a second RC) may keep running. audit D3-05: the old guard looked at any Bootstrap on the machine.
+# machine (a 6.2.3 demo, a second instance) may keep running.
 running=""
 for pid in $(pgrep -f "org.apache.catalina.startup.Bootstrap" 2>/dev/null || true); do
 	cmd="$(ps -o command= -p "$pid" 2>/dev/null || true)"
@@ -75,7 +75,7 @@ fi
 [[ -z "$conn_src" || -d "$conn_src" ]] || { echo "CAT-INSTALL-7: ebx-connectors classes folder '$conn_src' does not exist." >&2; exit 2; }
 [[ -z "$cat_src" || -d "$cat_src" ]] || { echo "CAT-INSTALL-7: catalog classes folder '$cat_src' does not exist." >&2; exit 2; }
 
-# audit X3-08: the pinned jars are found and checked BEFORE anything is written to the workspace (EBX_PIN_FILE: the pin file, for the offline test of this script only)
+# The pinned jars are found and checked BEFORE anything is written to the workspace (EBX_PIN_FILE: the pin file, for the offline test of this script only)
 if [[ -z "${EBX_JAR_SOURCE_DIR:-}" ]]; then
 	echo "CAT-INSTALL-9: EBX_JAR_SOURCE_DIR is not set. The module runs on the jars it embeds (Jackson 2.18.12, SnakeYAML 2.3: tools/embedded-jars.sha256), not on the Jackson 2.14.2 of the server lib/: point it at a folder holding them (Maven Central coordinates and SHA-256 are in the pin file). Nothing was installed." >&2
 	exit 2
@@ -105,7 +105,7 @@ rsync -a --delete --exclude '/target' --exclude '/.settings' --exclude '/.projec
 	--exclude '/src/main/webapp/WEB-INF/lib' "$module_src/" "$module_dst/"
 printf '%s: %s file(s) of the web application (schema, pages, help)\n' "$module_dst/src/main/webapp" "$(find "$module_dst/src/main/webapp" -type f ! -name '.DS_Store' | wc -l | tr -d ' ')"
 
-# audit X3-08: the jars the module runs on. rsync above kept WEB-INF/lib out of its --delete: what is there is not ours except the artifacts named in the pin file.
+# The jars the module runs on. rsync above kept WEB-INF/lib out of its --delete: what is there is not ours except the artifacts named in the pin file.
 lib_dst="$module_dst/src/main/webapp/WEB-INF/lib"
 mkdir -p "$lib_dst"
 artifact_of() { printf '%s' "$1" | sed -E 's/-[0-9][0-9A-Za-z.]*\.jar$/.jar/'; }
@@ -137,7 +137,7 @@ if [[ -n "$unknown" ]]; then
 	printf 'WEB-INF/lib: left alone, not known to this script (it may be wanted, or may shadow a pinned jar under another name - check):%s\n' "$unknown"
 fi
 
-# audit X3-08: the Eclipse project of the workspace compiles target/classes at its own start, on the classpath of its .classpath, whose server project carries
+# The Eclipse project of the workspace compiles target/classes at its own start, on the classpath of its .classpath, whose server project carries
 # Jackson 2.14.2; the pinned jars must come BEFORE it or Eclipse would write "Unresolved compilation problem" classes. The workspace's file stays the workspace's:
 # it is only amended (a copy .classpath.bak-<date> is kept the first time it changes), and not created when the workspace has none.
 cp_file="$module_dst/.classpath"

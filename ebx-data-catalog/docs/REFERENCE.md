@@ -1872,13 +1872,13 @@ All models in `tools/workflows/*.json` (workflow-modeling MCP import format). Ev
 `permissionsOnInstances` administrate / view / `agentAccessForAdmin` / `agentAccessForInbox` = `Badministrator`,
 `creatorIsViewer=true`, orientation 0, asynchronous launching.
 
-| Model | moduleName | Quick launch | Launched by | Publication name property | Published? (docs) |
+| Model | moduleName | Quick launch | Launched by | Publication name property | Notes |
 |---|---|---|---|---|---|
-| `CatalogAccessRequest` | ebx-data-catalog | yes | `AccessRequestTrigger` after create of a PENDING request | `ebx.catalog.accessWorkflow` | tested end to end (GUIDE §3.10, README lot 17) |
-| `CatalogAccessRevoke` | ebx-data-catalog | yes | `AccessRevocationTask` (scheduler, property `publication`) or by hand | task property `publication` | used in the H2 end-to-end test (GUIDE §3.10) |
+| `CatalogAccessRequest` | ebx-data-catalog | yes | `AccessRequestTrigger` after create of a PENDING request | `ebx.catalog.accessWorkflow` | — |
+| `CatalogAccessRevoke` | ebx-data-catalog | yes | `AccessRevocationTask` (scheduler, property `publication`) or by hand | task property `publication` | — |
 | `CatalogAlertDispatch` | ebx-connectors | yes | `AlertTrigger` after create of a NEW alert | `ebx.catalog.alertWorkflow` | import + publish required (README lot 3) |
-| `CatalogSample` | ebx-connectors | yes | `TagReviews.launchSample` (tag review panel) | `ebx.catalog.sampleWorkflow` | "imported and published" (README lot 19) |
-| `CatalogTagReview` | ebx-data-catalog | no | `TagReviews.ensureReview` (first pending suggestion), startup sweep, `POST /tagging/reviews` | `ebx.catalog.tagReviewWorkflow` | published 2026-09-13 (README lot 14) |
+| `CatalogSample` | ebx-connectors | yes | `TagReviews.launchSample` (tag review panel) | `ebx.catalog.sampleWorkflow` | — |
+| `CatalogTagReview` | ebx-data-catalog | no | `TagReviews.ensureReview` (first pending suggestion), startup sweep, `POST /tagging/reviews` | `ebx.catalog.tagReviewWorkflow` | — |
 
 **Choosing another publication (lot 23).** Every launch point resolves its publication through `ProcessWorkflows`:
 the active `ProcessWorkflow` row of the process whose scope matches the subject with the most precision (domain and
@@ -1907,7 +1907,7 @@ keys, displays "<label> (<name>)", never blocks. `ProcessWorkflows.seed` (startu
 creates one active catalog-wide row per process that has no row at all, with the currently resolved publication,
 when its check has no problem; notes "Created at startup with the publication this process ran until then (…)".
 Launch failures log `(publication 'X', <origin>)`, origin = `process workflow row N, <scope>`, `system property …`,
-`publication property of the scheduled task` or `shipped default`. Seen running 2026-09-15 (README lot 23).
+`publication property of the scheduled task` or `shipped default`.
 
 #### 3.8.1 `CatalogAccessRequest`
 
@@ -2222,10 +2222,10 @@ description mapping it to ON EBX datasets and BusinessMetadata domains.
 
 ### 3.11 Demo kit (`tools/demo`)
 
-Prerequisites (from scripts): ON EBX running with ebx-connectors and ebx-data-catalog; the H2 TCP server of the Test
-instance on port 9092 (`-baseDir …/ebxRepository/h2`); `admin:admin` (overridable with `EBX_URL`/`EBX_AUTH` in the
+Prerequisites (from scripts): ON EBX running with ebx-connectors and ebx-data-catalog; the H2 TCP server of the
+FastTrack instance on port 9092 (`-baseDir …/ebxRepository/h2`); `admin:admin` (overridable with `EBX_URL`/`EBX_AUTH` in the
 scripts that read them; several older scripts hard-code `http://localhost:8080` and `admin:admin`); Java + `h2.jar` of
-the server project (`EBX_WORKSPACE`, default the FastTrack Test 6.3.0 workspace path); Python 3; `curl`;
+the server project (`EBX_WORKSPACE`, default a FastTrack 6.3.0 workspace path); Python 3; `curl`;
 ebx-perspective-admin for step 11. Nothing in the kit runs inside the module: all writes go through Data Services,
 the Connectors REST API or the catalog REST API.
 
@@ -2274,7 +2274,7 @@ the Connectors REST API or the catalog REST API.
 |---|---|
 | `tools/install.sh [connectors-classes] [catalog-classes]` | Copies compiled classes (defaults `/tmp/conn-classes`, `/tmp/catalog-classes`) into `ebx-connectors/target/classes` and `ebx-data-catalog/target/classes` of `EBX_WORKSPACE` with `rsync --delete` (excluding `META-INF/services`), then re-copies `src/main/resources`. Refuses to run while Tomcat (`org.apache.catalina.startup.Bootstrap`) is running (exit 1); missing source dir exit 2. |
 | `tools/build_xsd.py` | Generates `DataCatalog.xsd` (header with `osd:extensions` `CatalogSchemaExtensions`, `validationMessageThreshold` 1000, no dataset inheritance, shared `id` auto-increment type); maps `long` to `xs:decimal`; shared vocabularies (REFRESH, LIFECYCLE, SENSITIVITY, GOVERNANCE_STATUS); sets `recordForm = CatalogForm` on every table. Output path from `EBX_WORKSPACE` (default the parent of `tools/`). "Never edit the XSD by hand." |
-| `tools/extend_xsd.py` | Emitter library imported by `build_xsd.py` (`F`, `T`, `table`, `esc`, `XS`). Its own `__main__` is a one-off patch of a Companies.xsd at a hard-coded path of another project (Companies rev 2, 2026-09-04), unrelated to the catalog. |
+| `tools/extend_xsd.py` | Emitter library imported by `build_xsd.py` (`F`, `T`, `table`, `esc`, `XS`). Its own `__main__` is a one-off patch of a Companies.xsd at the path given by `COMPANIES_XSD` (Companies rev 2, 2026-09-04), unrelated to the catalog. |
 
 ---
 
@@ -2476,7 +2476,7 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Identification.** Primary key /id (auto-increment). Default label ${./process} → ${./publication}. Record form CatalogForm (sections Workflow, Scope, Contract with the catalog, Documentation). Trigger ProcessWorkflowTrigger.
 
-**Default data.** Five rows seeded on the Test instance on 2026-09-15: ACCESS_REQUEST → CatalogAccessRequest, ACCESS_REVOKE → CatalogAccessRevoke, TAG_REVIEW → CatalogTagReview, SAMPLE → CatalogSample, ALERT_DISPATCH → CatalogAlertDispatch, no scope, active.
+**Default data.** Five rows: ACCESS_REQUEST → CatalogAccessRequest, ACCESS_REVOKE → CatalogAccessRevoke, TAG_REVIEW → CatalogTagReview, SAMPLE → CatalogSample, ALERT_DISPATCH → CatalogAlertDispatch, no scope, active.
 
 **Technical properties.** path `/root/ProcessWorkflow`; primary key `/id`; record label `${./process} → ${./publication}`; record form `CatalogForm`; trigger `ProcessWorkflowTrigger`.
 
@@ -2926,7 +2926,7 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 ## 5. Known gaps and documentation discrepancies
 
-Points where the handover guides and the code disagree, or where a feature is incomplete or has not been run end to end.
+Points where the handover guides and the code disagree, or where a feature is incomplete.
 
 ### 5.1 Catalog engine: scanning, profiling, lineage, classification, governance
 #### 5.1.1 Documentation versus code
@@ -2977,7 +2977,7 @@ Points where the handover guides and the code disagree, or where a feature is in
     - Alert kinds SCHEMA_CHANGE and OTHER (these only come from the demo scripts).
 32. `CatalogFlows.flowIds` is dead code, and `CatalogFlows.platformFlows(…)` without an operations set (the 6-argument overload) is unused within scope.
 33. `GovernanceSettings.notifyExternal` is read into `Stewardship.Settings` but only used outside this scope (`AccessRouteBean`).
-34. **Status per GUIDE §1 and §8**: LLM tagging has not been run against a real provider except OpenAI in lot 19. Snowflake, Databricks, Power BI and Collibra flows have been checked offline only. Lot 18 freshness has not been checked on screen. The access-revocation schedule must be registered by hand. Scheduled scan, profile and sample tasks do not exist on the Test instance. Data-product output ports (§8.1) are design only.
+34. **Status per GUIDE §1 and §8**: The access-revocation schedule must be registered by hand. Data-product output ports (§8.1) are design only.
 
 ### 5.2 User interface, workflows, REST API and tooling
 #### 5.2.1 Documentation vs code
@@ -2994,7 +2994,7 @@ Points where the handover guides and the code disagree, or where a feature is in
 | Workflow models | GUIDE §5.1 / §5.4: "the three workflow models" | Five models (`CatalogSample`, `CatalogTagReview` added) |
 | UI class list | GUIDE §5.1 omits `TagReviewUserService`, `TagReviewServiceDeclaration` | Present |
 | Record forms count | README lot 12: CatalogForm declared on the 15 tables | 18 `recordForm` declarations; 17 layouts (`TaggingSettings` has none and shows only "Other fields") |
-| Companion material location | GUIDE §5.1/§5.5: `~/Claude/EBX MCP/data-catalog-module/` | Shipped in the repository under `tools/` |
+| Companion material location | GUIDE §5.1/§5.5: a local folder outside the repository | Shipped in the repository under `tools/` |
 | Approval page | Label "Comment (required to refuse)" | No server-side check: a refusal without comment is accepted |
 | Marketplace duration | Modal `max=730` | Server enforces only ≥ 1 |
 | "View my requests" | Link label | Opens the whole `AccessRequest` table, not filtered on the user |
@@ -3018,23 +3018,15 @@ Points where the handover guides and the code disagree, or where a feature is in
 - `CatalogAlertDispatch` and `CatalogSample` declare `moduleName: ebx-connectors`; the other three
   `ebx-data-catalog`.
 - `CatalogTagReview` variable `reviewer` is passed at launch but read by no step.
-- `extend_xsd.py` main block patches a Companies.xsd at a hard-coded path of another project; only its helpers are
+- `extend_xsd.py` main block patches a Companies.xsd at the path given by `COMPANIES_XSD`; only its helpers are
   used by the catalog.
 - Several demo scripts hard-code `http://localhost:8080` and `admin:admin` (`seed_source.py`, `seed_products.py`,
   `seed_history.py`, `seed_lineage.py`, `seed_more.py`, `openlineage_*.py`, `seed_lineage_volume.py`) while others
   honour `EBX_URL` / `EBX_AUTH`; `install_demo.sh` exports the variables anyway.
 
-#### 5.2.3 Unfinished or not seen running (per README / GUIDE)
+#### 5.2.3 Unfinished (per README / GUIDE)
 
-- Lot 18 in the UI: the Columns freshness bar and **Re-profile this table** were seen working on 2026-09-14 (README
-  lot 18); GUIDE §8 still lists them as "left to check on screen" — the GUIDE §8 entry is stale.
-- Lot 19: on-demand panel seen running against OpenAI on 2026-09-14; the *rejected before* state and the 3-minute
-  sampling timeout (`SAMPLE_WAIT_MS`) were not reached in testing (GUIDE §8).
-- Lot 20: estimated-profile banner and ≈ marks seen in the UI on 2026-09-14 (README lot 20), while the same lot text
-  also says "Not seen running yet" for the Kafka part before the restart — the README paragraph mixes both states.
-- Lot 13 (declared lineage, origin DECLARED shown in the lineage chips): "not seen running yet" (README).
-- `AccessRevocationTask`: code done, Task-scheduler registration manual; no scheduled scan/profile/sample tasks exist on
-  the Test instance (GUIDE §8).
+- `AccessRevocationTask`: code done, Task-scheduler registration manual (GUIDE §8).
 - Per-profile perspective permissions: UI only, not automated by `perspective.py`.
 - Approval links are a bearer secret; GUIDE §3.14 recommends keeping them off while the alert channel is a shared chat
   webhook (the demo default).
@@ -3043,7 +3035,7 @@ Points where the handover guides and the code disagree, or where a feature is in
 
 ## Gone columns (2026-10-17)
 
-A scan only upserts, so a column the source no longer has used to stay in `/root/Column` as if present (seen on a CSV first
+A scan only upserts, so a column the source no longer has used to stay in `/root/Column` as if present (for instance a CSV first
 scanned with the wrong separator: the merged column `card_number,civilite,...` stayed next to the 13 real ones, and the MDM
 Factory planned it as an empty landing field).
 

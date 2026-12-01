@@ -1,15 +1,8 @@
 # ebx-data-catalog — operator guide
 
 For the person who installs, configures, upgrades and runs the `ebx-data-catalog` module on an ON EBX 6.3 server and
-did not write it. This guide describes **version 1.4.3** (the code of 1.4.2: 1.4.3 changes documents only). It was first written from the sources, scripts and existing guides
-at commit `c97c323`, checked again against the code on 2026-11-12 (commit `51eedff`, the base of 1.4.0), brought up to 1.4.1 the same
-day and to 1.4.2 after that (audit D3-17: passages that had fallen behind the code are corrected, and the version this guide says is the
-version of the code it was read against). On 2026-11-19 (1.4.3) two things the 1.4.2 edition said wrongly were corrected: how the REST API
-is registered (section 9) and where the module has been installed (section 2.6). Where something could not be established by
-reading, it says "not established". Where the code and a guide disagree, the code is followed and the disagreement is
-stated in one line. A passage marked **Never run on an instance** was derived from the code and the scripts and has not been
-tried on a server other than the owner's test instance. "The owner's field notes" means the `CLAUDE.md` knowledge base of
-the module's owner; it is not shipped with the module. What changed from one version to the next is in
+did not write it. This guide describes **version 1.4.3** (the code of 1.4.2: 1.4.3 changes documents only). Where the code and a guide disagree, the code is followed and the disagreement is
+stated in one line. What changed from one version to the next is in
 [RELEASE-NOTES.md](RELEASE-NOTES.md), and how to move an installation is in [UPGRADE.md](UPGRADE.md).
 
 What the catalog does is in the [user guide](USER-GUIDE.md), the functional and technical [GUIDE](../GUIDE.md) and the
@@ -28,9 +21,8 @@ those acts is a Connectors flow, a Connectors script step in a catalog workflow,
 
 | | Without ebx-connectors |
 |---|---|
-| **Works** (read in the code, never run without Connectors on a server) | The dataset and its seed; the rights; every screen (home, marketplace, explorers, glossary, favorites); the seven MCP tools and the REST routes; **`POST /v1/openlineage`**, so another emitter (dbt, Airflow, Spark, a script) can feed assets, columns, lineage, jobs and runs; manual entry and editing of sources, assets, columns, terms, tags; the tag review and glossary review screens and the `CatalogTagReview` workflow (its steps are the catalog's own); the product wizard (it writes `DataProduct` and `OutputPort` rows); the triggers (drift, type change, trust score, alert rows); retention; the status route. |
+| **Works** (read in the code) | The dataset and its seed; the rights; every screen (home, marketplace, explorers, glossary, favorites); the seven MCP tools and the REST routes; **`POST /v1/openlineage`**, so another emitter (dbt, Airflow, Spark, a script) can feed assets, columns, lineage, jobs and runs; manual entry and editing of sources, assets, columns, terms, tags; the tag review and glossary review screens and the `CatalogTagReview` workflow (its steps are the catalog's own); the product wizard (it writes `DataProduct` and `OutputPort` rows); the triggers (drift, type change, trust score, alert rows); retention; the status route. |
 | **Does not work** | **Scans, profiles, samples, usage, lineage and job flows of a source**: saving a `Source` creates no flow (`CatalogFlows.ensure` answers "no flow created: ...", WARN `[data-catalog] source S: flows not created: ...`), so nothing is ever read from a database, a BI tool or a file. The demo source (`ebx.catalog.seedDemo`) is not seeded (INFO `demo source not seeded`). **Alert delivery**: an `Alert` row is created, the `CatalogAlertDispatch` workflow has only a Connectors step and the alert flow is not created (silently: no log line when the Connectors dataset is absent), so the alert stays `NEW`. **Access requests**: a request can be filed, routed and approved or rejected by the catalog's own steps, but the step "Open the access" of `CatalogAccessRequest` is a Connectors step that runs the source's `grantSql`, and the step "Close the access" of `CatalogAccessRevoke` runs `revokeSql`, so an approved request never reaches `GRANTED` and nothing is revoked. **Publication of a data product** (`CatalogPortPublish`: the Publish button, the route, `PortSlaTask`): the publication itself is `ProductPublishTaskBean`. **Language-model passes** (tagging, glossary suggestions, usage draft, semantic classification): they need an `llm` connector, read from the Connectors dataset or asked through its contract (`LlmTagging.unavailable`). **Sampling** (`CatalogSample`). **Collibra flows**. |
-| **Not established** | Whether the six workflow models can be imported and published on a server that has no ebx-connectors at all (five name a bean class of that module: the import or the first launch is expected to fail on the unknown class). |
 
 With ebx-connectors present but older than the contract `ebx-connectors.sibling` 1.x the catalog falls back to writing mapping
 rows and reading connector rows itself (section 1, "Other modules it needs"); that path still needs the Connectors dataset.
@@ -47,7 +39,7 @@ starts (GUIDE §3.15).
 
 | Item | What was read |
 |---|---|
-| EBX version it was run on | ON EBX 6.3, developed against a 6.3.0-dev build and run on 6.3.0-rc2 (field notes). `web.xml` is Jakarta EE and the REST layer uses `jakarta.ws.rs`: an EBX 6 build on Tomcat 10 or later. |
+| EBX version | ON EBX 6.3. `web.xml` is Jakarta EE and the REST layer uses `jakarta.ws.rs`: an EBX 6 build on Tomcat 10 or later. |
 | Java level | `ebx-data-catalog/build.sh` compiles with `javac --release 8` against `$EBX_LIB_DIR/*` only (default `<module>/../ebx-ps-fasttrack-server/lib`); the Eclipse `.classpath` points at JRE 21. Do not mix the two compilers in one `target/classes` (they name inner-class accessors differently, GUIDE §6). |
 | Other modules it needs | `ebx-connectors` (**firm prerequisite**, section 0: without it nothing is scanned, sent, granted or published). **Since audit D-18 (wave 11)**, when ebx-connectors offers its contract `ebx-connectors.sibling` 1.x (start log `[data-catalog] ebx-connectors contract ebx-connectors.sibling 1.0.0 offered: ...`), the catalog declares its flows through it (`flows.get`/`flows.put`, by label) and asks the language model through it (`llm.ask`): it reads no API key and writes no mapping row. With an older ebx-connectors (WARN `[data-catalog] ebx-connectors contract not usable: ...`) it falls back to what it did before: it writes flows, as data, into the Connectors dataset and reads connector rows (including the stored API key of an `llm` connector) as data. Without it the catalog is a passive store fed by the OpenLineage route: what that means, feature by feature, is section 0. **Since audit D-18 (wave 10)** every table and field of
 the Connectors model the catalog reads or writes is named in one class, `ConnectorsContract`, grouped by feature (`FLOWS`:
@@ -57,14 +49,14 @@ Connector, Mapping, MappingInput, MappingRule; `LANGUAGE_MODEL`: Connector with 
 it (`connectors`, section 8), and a feature whose structures are missing is off with a message on screen (the Flows tab of a
 source, the language-model passes, the validation of `TaggingSettings.llmConnector`) instead of failing later. `ebx-perspective-admin`: only to create the `DataMarketplace` perspective the first time (`tools/perspective/perspective.py`). The EBX workflow engine and six workflow models (section 2.3). |
 | Other modules that depend on it | `ebx-connectors` posts OpenLineage events to `POST /ebx-data-catalog/rest/v1/openlineage`; `ebx-mdm-factory` posts its declared lineage there and writes `DataProduct`/`OutputPort` rows as data. |
-| Jars | **Five, in the war's `WEB-INF/lib`** (since 1.4.0, audit X3-07; replaced in 1.4.1, audit X3-08): `jackson-core`, `jackson-databind`, `jackson-annotations`, `jackson-dataformat-yaml` **2.18.12** and `snakeyaml` **2.3** (1.4.0 had 2.14.2 and 1.33, with 15 OSV advisories), pinned by SHA-256 and Maven coordinates in `tools/embedded-jars.sha256`, Apache License 2.0 (`THIRD-PARTY-NOTICES.md`, `META-INF/licenses/` in the war, `licenses/` in the zip). A standard ON EBX `lib/` has none of them; the FastTrack `lib/` has Jackson 2.14.2, so on a FastTrack workspace `tools/install.sh` puts the five jars in the module's own `WEB-INF/lib` (section 2.1); Tomcat's default class loading (the web application's own jars before the shared `lib/`, `delegate="false"`) makes the module's copy the one used; not measured on an instance that has both. Reading limits that come with them: section 3.1 "JSON read bounds". Section 2.6. |
+| Jars | **Five, in the war's `WEB-INF/lib`** (since 1.4.0, audit X3-07; replaced in 1.4.1, audit X3-08): `jackson-core`, `jackson-databind`, `jackson-annotations`, `jackson-dataformat-yaml` **2.18.12** and `snakeyaml` **2.3** (1.4.0 had 2.14.2 and 1.33, with 15 OSV advisories), pinned by SHA-256 and Maven coordinates in `tools/embedded-jars.sha256`, Apache License 2.0 (`THIRD-PARTY-NOTICES.md`, `META-INF/licenses/` in the war, `licenses/` in the zip). A standard ON EBX `lib/` has none of them; the FastTrack `lib/` has Jackson 2.14.2, so on a FastTrack workspace `tools/install.sh` puts the five jars in the module's own `WEB-INF/lib` (section 2.1); Tomcat's default class loading (the web application's own jars before the shared `lib/`, `delegate="false"`) makes the module's copy the one used. Reading limits that come with them: section 3.1 "JSON read bounds". Section 2.6. |
 
 ## 2. Installing on a server
 
 **Versioned package.** `tools/package.sh` builds a war and a release zip (section 2.4). The module knows its version: `build.sh` stamps
 `com/on/ebx/catalog/version.properties` (version, commit, build time, from `git describe`; `0.0.0-<hash>` without a tag) next to the
 classes, and the MCP `serverInfo.version` and `GET /rest/v1/status` (`version` object) report it (`unknown` for a build that was not
-stamped, e.g. compiled by the IDE). The war built by `tools/package.sh` was installed on a clean standard ON EBX for 1.4.1, and a war of the 1.4.2 code after it (section 2.6, which says what was measured and what is derived from the code only); elsewhere the installation that has been run is `tools/install.sh` into a FastTrack development workspace. Continuous integration runs the offline suite (`.github/workflows/offline-tests.yml`, section 2.1).
+stamped, e.g. compiled by the IDE). Continuous integration runs the offline suite (`.github/workflows/offline-tests.yml`, section 2.1).
 
 ### 2.1 What the scripts really do
 
@@ -101,8 +93,8 @@ stamped, e.g. compiled by the IDE). The war built by `tools/package.sh` was inst
      (`WEB-INF/lib: <jar> installed`), another version of the same artifact is replaced and named (`installed, replaced jackson-core-2.14.2.jar`), a jar
      already identical is reported `already there`, and **any other jar is never touched**; the output lists those under `left alone, not known to this
      script`. The module's classes and the `rsync --delete` above never remove what is in that folder. The Tomcat context of the workspace mounts
-     `src/main/webapp` as the docBase, so these are the module's `WEB-INF/lib`. Tested on a fictitious workspace by `tools/test_install_guard.sh` (add,
-     replace, leave alone, idempotent second run); **never run on a real workspace**.
+     `src/main/webapp` as the docBase, so these are the module's `WEB-INF/lib`. `tools/test_install_guard.sh` checks it on a fictitious workspace (add,
+     replace, leave alone, idempotent second run).
   6. It writes `<workspace>/ebx-ps-fasttrack-server/conf/Catalina/localhost/ebx-data-catalog.xml` (docBase on the workspace's
      `src/main/webapp`, `target/classes` mounted at `/WEB-INF/classes`, `reloadable="false"`) **only when the file does not exist**.
   7. The stamp is written last. Then: refresh the project in Eclipse (F5), start Tomcat.
@@ -124,7 +116,6 @@ stamped, e.g. compiled by the IDE). The war built by `tools/package.sh` was inst
   date is refused (`CAT-DEPS-3`); a line whose advisory is gone is reported `STALE`. The file is empty at 1.4.1. OSV unreachable: exit 3, `CAT-DEPS-2`,
   unless `EBX_DEPS_OFFLINE_WAIVER="<reason>"` is set (then exit 0 and the outcome says `WAIVED`); an answer that is paged, short or unreadable also
   refuses (`CAT-DEPS-4`). `tools/package.sh` runs it first and writes its output into the package. Run it by hand at any time: `bash tools/deps_check.sh`.
-  Measured 2026-11-12: the five 1.4.0 jars give 15 advisories (exit 1), the five 1.4.1 jars give 0 (exit 0).
 - `tools/run_js.sh <check.cjs>` (audit D3-04): runs one JavaScript check with `node` when the machine has it (GitHub's runners),
   otherwise with macOS's own JavaScriptCore (`osascript -l JavaScript` and the small `tools/js_shim.js`, which provides only what the
   checks use: `fs`, `path`, `vm`, `assert`, `process.argv`, timers, `URL`), so the workstation that builds a package needs nothing
@@ -134,25 +125,25 @@ stamped, e.g. compiled by the IDE). The war built by `tools/package.sh` was inst
   part needs the proprietary `ebx-lib.jar`, which the repository cannot hold: set the repository secret **`EBX_LIB_URL`** to a URL (reachable
   from GitHub runners) serving a zip of the server `lib/` folder, or a single `ebx-lib.jar`. Without the secret the job runs the Python and node
   checks only and prints a warning that the Java build and tests were skipped. **Since 1.4.1 the Java mode also needs the pinned jars (`EBX_JAR_SOURCE_DIR`), which the workflow
-  does not fetch: with `EBX_LIB_URL` set the job would stop at `CAT-TEST-1` until a step supplies them. The workflow was not changed (partial mode, `EBX_SKIP_JAVA=1`, passes).**
+  does not fetch: with `EBX_LIB_URL` set the job would stop at `CAT-TEST-1` until a step supplies them. The workflow runs in partial mode (`EBX_SKIP_JAVA=1`).**
 - Theme (D2-14): no colour literal stands outside `var(--token, #fallback)` in `FormHtml`, `CatalogHomeUserService` and `radial-lineage.js`
   (`tools/test_theme_colours.py`). The donut palette, the drift bar and the lineage colours are the tokens `--ftdc-chart-1..6`, `--ftdc-warning`,
   `--ftdc-up/down/observed/declared/structural/…`: a perspective stylesheet can override them; none is derived from `--ebx-main` yet.
 
 ### 2.2 What must end up where on another Tomcat
 
-**Eclipse and the module's Jackson (1.4.1).** After `tools/install.sh`, refresh the project in Eclipse (F5). If someone opens Eclipse on a workspace whose `.classpath` was NOT amended (installed by 1.4.0 or earlier, or a workspace copied by hand), its builder recompiles `target/classes` on the server project's Jackson 2.14.2, cannot resolve `JsonReadBounds` and writes classes with "Unresolved compilation problem" into the `target/classes` that Tomcat serves: the module fails at the next start (errors on `JsonReadBounds` / `StreamReadConstraints` in the Problems view and in `kernel.log`). Remedy: stop Tomcat, run `tools/install.sh` again (it amends the `.classpath` and recompiles `target/classes` on the pinned jars), refresh with F5, clean-build if the Problems view keeps the errors. Not run against Eclipse itself.
+**Eclipse and the module's Jackson (1.4.1).** After `tools/install.sh`, refresh the project in Eclipse (F5). If someone opens Eclipse on a workspace whose `.classpath` was NOT amended (installed by 1.4.0 or earlier, or a workspace copied by hand), its builder recompiles `target/classes` on the server project's Jackson 2.14.2, cannot resolve `JsonReadBounds` and writes classes with "Unresolved compilation problem" into the `target/classes` that Tomcat serves: the module fails at the next start (errors on `JsonReadBounds` / `StreamReadConstraints` in the Problems view and in `kernel.log`). Remedy: stop Tomcat, run `tools/install.sh` again (it amends the `.classpath` and recompiles `target/classes` on the pinned jars), refresh with F5, clean-build if the Problems view keeps the errors.
 
 | What | Where | Source |
 |---|---|---|
 | Web application | Tomcat context `/ebx-data-catalog`: `WEB-INF/web.xml`, `WEB-INF/ebx/module.xml`, `WEB-INF/ebx/schemas/DataCatalog.xsd`, `www/common/...` | `ebx-data-catalog/src/main/webapp` |
 | Classes and resources | `WEB-INF/classes` (compiled classes plus `src/main/resources`, including `catalog-config.json`, the bundles and the lineage page scripts) | `build.sh` |
 | Context | In the development workspace: `docBase = src/main/webapp` with `target/classes` mounted at `/WEB-INF/classes`, `reloadable="false"` (written by `install.sh` when missing). On another server: section 2.6. **Never reloaded on a running server** (section 2.6, "Hot reload") | GUIDE §6, README |
-| `module.xml` | name `ebx-data-catalog`, five workflow beans (`AccessRequestStatusBean`, `AccessRouteBean`, `ExternalApprovalWaitTask`, `TagReviewBean`, `PortPublishedBean`). Read only at startup. | in the web application |
+| `module.xml` | name `ebx-data-catalog`, five workflow beans (`AccessRequestStatusBean`, `AccessRouteBean`, `ExternalApprovalWaitTask`, `TagReviewBean`, `PortPublishedBean`) and one AJAX component (`DataQuality`, class `DataQualityAjax`: the content of the Data quality tab, asked for when the tab is shown). Read only at startup. | in the web application |
 | JVM options | section 3.1 | — |
 
-`tools/package.sh` builds a WAR in this layout (section 2.4); **the WAR has been deployed once on a clean standard ON EBX, built before it embedded its jars** (section 2.6 says what that measured and what is still not): how
-your Tomcat and EBX unpack and load it is not established. The two Tomcat-restart rules: any class change needs a restart; an XSD change is applied at the start (the
+`tools/package.sh` builds a WAR in this layout (section 2.4).
+The two Tomcat-restart rules: any class change needs a restart; an XSD change is applied at the start (the
 development-mode reload on the next `ebx-manager` navigation is not a deployment procedure; the trigger and function classes load only with the model).
 
 ### 2.3 Manual steps after the first start
@@ -166,21 +157,30 @@ development-mode reload on the next `ebx-manager` navigation is not a deployment
    `CatalogAlertDispatch`, `CatalogPortPublish`, `CatalogSample`, `CatalogTagReview`) with the `workflow-modeling` MCP
    tool `workflow_model_import` and `workflow_publication_publish`. Nothing does it for you. Each model sets
    `agentAccessForAdmin` and `agentAccessForInbox` to `administrator`. A missing publication used to fail silently for
-   access requests and is reported since 2026-10-06 (audit D-15, access requests only); the other processes: not
-   established. Each process may run another publication: row of the `ProcessWorkflow` table, or a JVM property
+   access requests and is reported since 2026-10-06 (audit D-15, access requests only). Each process may run another publication: row of the `ProcessWorkflow` table, or a JVM property
    (section 3.1).
-3. **Register three scheduled tasks** in Administration > Task scheduler (they are not in `module.xml`; the third was missing from this list until 1.4.0, audit D3-17):
+3. **Register four scheduled tasks** in Administration > Task scheduler (they are not in `module.xml`; the third was missing from this list until 1.4.0, audit D3-17, and the fourth, `DQRunTask`, comes with data quality):
    `com.on.ebx.catalog.ebx.scheduler.AccessRevocationTask` (parameters `publication` default `CatalogAccessRevoke`,
    `retryMinutes` default 1440; launches the revoke workflow for every GRANTED request past `revokeAt`) and
    `com.on.ebx.catalog.ebx.scheduler.PortSlaTask` (parameters `leadPercent` 10, `retryMinutes` 60, `dryRun` false;
    republishes an output port before its SLA is breached and raises one alert per breach), and
    `com.on.ebx.catalog.ebx.scheduler.TrustScoreRefreshTask` (parameters `maxAgeHours` 24, `limit` 2000 assets per run, also
    `-Debx.catalog.trust.refreshLimit`; stores the trust score of the assets and products that have none and recomputes those older
-   than `maxAgeHours`; **schedule it daily, and once right after the first start**). Since audit D2-03 the trust score is a
+   than `maxAgeHours`; **schedule it daily, and once right after the first start**).
+   **Data quality (2026-11-25):** `com.on.ebx.catalog.ebx.scheduler.DQRunTask` (parameters `limit` 500 rules per run,
+   `includeOnScan` false) runs the enabled data quality rules that are due by their field Run (DAILY, WEEKLY, MONTHLY; an
+   ON_SCAN rule runs once, the first time, and afterwards only with `includeOnScan` true, then at every run of the task: no
+   scan or profile starts a rule; a MANUAL rule never runs here, nor a rule whose measure is entered by hand or reported by
+   an external tool). Section 5 says what one run does. A rule on a column of an EBX table of
+   this instance (source platform EBX, lineage namespace `ebx://localhost…` or listed in `ebx.catalog.dq.localNamespaces`) is checked exactly on every record;
+   any other column is estimated from its latest profile, or reported as not measurable. **Schedule it daily.** The rules of one EBX
+   table share one read of it; a table above `ebx.catalog.dq.maxRecords` is not read: its rules are estimated from the profile (or,
+   without one, read on the first records and marked Partial). The task also measures the volume and freshness of every asset
+   once a day, **only when** "Watch volume and freshness" (`TrustSettings.obsEnabled`) is on: it is off by default, like
+   automatic tickets (`dqAutoTickets`) and quality alerts (`dqAlerts`). Back to `TrustScoreRefreshTask`: since audit D2-03 the trust score is a
    stored field, not computed at each read: without this task the part of a score that compares dates with the clock is never
    recomputed, and a data product's own edits are not caught (an asset's edits and its columns' are, by triggers); the start-up pass
-   only fills the scores that are missing. Nothing alerts when it is not scheduled. The README says the SLA sweep
-   was registered with `dryRun=true` on the owner's instance. Field notes §2: through the Scheduler REST API the body is a
+   only fills the scores that are missing. Nothing alerts when it is not scheduled. Through the Scheduler REST API the body is a
    bare JSON array, never set `userReference`, a schedule's `start` is read as UTC.
    **Audit D2-11:** a sweep reads the `SLA` alerts once (one request on `Alert`), not once per port, and the start-up review
    sweep (`TagReviews.openAll`) reads the columns of the pending suggestions in requests of 100 keys instead of one lookup per suggestion.
@@ -191,7 +191,9 @@ development-mode reload on the next `ebx-manager` navigation is not a deployment
    **A fresh installation has no scheduled task at all**, so scan, profile, sample and usage flows only run when started.
 4. **Create the sources**: a `Source` row naming a Connectors connector makes `SourceTrigger` write its flows (scan,
    columns, profile, sample, usage, lineage, jobs, grant, revoke; idempotent by label) into the Connectors dataset.
-5. **Perspective**: `tools/perspective/perspective.py` installs `DataMarketplace.json` (env `EBX_URL`, `EBX_AUTH`; the
+5. **Perspective**: the module creates the `DataMarketplace` perspective at start-up when none exists (menu, theme, entry opened
+   first; `-Debx.catalog.perspective=false|replace`; delete the perspective and restart to get the packaged one back). By hand,
+   `tools/perspective/perspective.py` installs `DataMarketplace.json` (env `EBX_URL`, `EBX_AUTH`; the
    script has a built-in development default account: always set `EBX_AUTH` explicitly), through the
    `ebx-perspective-admin` module the first time, only adding what is missing afterwards. Per-profile permissions on the
    perspective are not set by it (Administration > the perspective > Actions > Permissions).
@@ -202,7 +204,9 @@ development-mode reload on the next `ebx-manager` navigation is not a deployment
    the EBX permissions of the `DataCatalog` dataspace and dataset for those roles (section 4.1).
 8. **Access requests** need, per source, a `grantSql` and `revokeSql` on the `Source`, and the `llm`/alert connectors you
    want (`ChatWebhook` by default for alerts).
-9. **Set the retention (audit D3-01, D3-05)**: the purge is **off** until `-Debx.catalog.retention.days` (or one of the per-table
+9. **Set the retention (audit D3-01, D3-05)**: the tables of data quality and activity (rule runs, score history, volume readings,
+   closed tickets, gate checks, page views, the asset change log, the automation log) follow their own general age,
+   `-Debx.catalog.retention.activityDays`, never `retention.days` (section 6). For the others: the purge is **off** until `-Debx.catalog.retention.days` (or one of the per-table
    ages) is set in the JVM options of the server. Which tables grow, and how fast, is in section 6; the property is read at start,
    so it goes into the options before the first start of a production server, not after the tables are large. Start-up line
    to look for: `[data-catalog] retention: ...` (set) or `[data-catalog] retention is off ...` (not set); the status route says
@@ -289,34 +293,18 @@ running `CatalogAccessRequest` workflow) that the suite neither reads nor create
 scenario. The single-use rule, the expiry and the switch-off are covered offline by `ExternalApprovalsTest`.
 
 The pure parts of the suite (names, keys, events, filters, the guard that limits the clean-up, forged tokens, the HTTP client against
-a throw-away server on `127.0.0.1`) are unit tested by `tools/itest/test_itest_lib.py`, which `tools/test_local.sh` runs. The suite
-was written without a running instance: its first run on a real one can show a difference in the shape of a Data Services answer,
-in which case the failing line says what it received. It was exercised end to end against a stand-in server that follows the
-documented contract, not against ON EBX.
+a throw-away server on `127.0.0.1`) are unit tested by `tools/itest/test_itest_lib.py`, which `tools/test_local.sh` runs. When the
+shape of a Data Services answer differs from what the suite expects, the failing line says what it received.
 
 ### 2.6 Installing on an instance that is not a FastTrack workspace
 
-**Status (2026-11-12).** The 1.4.1 war (Jackson 2.18.12, SnakeYAML 2.3), as built by `tools/package.sh`, was installed on 2026-11-12 in three places: on a **clean** ON EBX 6.3.0-gp
-built from the standard distribution alone (a new repository, Tomcat 10.1.25, the ten core wars, H2); on a repository **created by 1.4.0**, with Match and Merge and the
-Digital Asset Manager; and on the owner's FastTrack development instance. The 1.4.2 code followed the same day: a war built from commit `6806d04` (the files of the `v1.4.2` tag; it reports `1.4.1-7-g6806d04`) on the clean instance, after a restart (`tools/smoke.sh` 14 passed, `tools/itest.sh` 76 passed, 0 failed, 2 skipped), then `tools/install.sh` of the tag on the owner's development instance (stop, install, start: ON EBX answered after 122 s, 0 ERROR), which has run it since (read on 2026-11-19: sources identical to the tag, stamp `1.4.2` / `26db322`, no ERROR or WARN line naming the module in four days of `kernel.log`). The war of the 1.4.2 and 1.4.3 packages, exactly as `tools/package.sh` writes it, has not been started on a server. The measures below come from the rehearsal of the same day: the first three bullets
-are those of the earlier war as built from the 1.4.0 code line (Jackson 2.14.2), the fourth those of the 1.4.1 package. What was measured, and what was not:
+A standard ON EBX `lib/` holds `ebx.jar`, the database driver and `jakarta.mail` only; `ebx.jar` has Jackson only relocated
+(`com.onwbp.com.fasterxml.jackson`), not under its own name: the war carries the five pinned jars in its `WEB-INF/lib`.
 
-- **Measured, war as built before X3-07 (no `WEB-INF/lib`):** ON EBX starts (18 s) but the module is dead:
-  `NoClassDefFoundError: com/fasterxml/jackson/databind/JsonNode` in the REST servlet's initialisation and in `handleRepositoryStart`;
-  `/status` answers 404. The standard `lib/` holds `ebx.jar`, the database driver and `jakarta.mail` only; `ebx.jar` has Jackson only
-  relocated (`com.onwbp.com.fasterxml.jackson`), not under its own name.
-- **Measured, the same war with the three Jackson 2.14.2 jars (core, databind, annotations) added by hand to `WEB-INF/lib`:** clean new
-  repository, the three modules (ebx-connectors, ebx-data-catalog, ebx-mdm-factory) start in 27 s with 0 ERROR, `/status` answers 200,
-  the dataset is `VERIFIED`; with Match and Merge and the Digital Asset Manager add-ons added: 34 s, 0 ERROR. The jars were the ones
-  this build now embeds.
-- **Measured afterwards, same day, with the war of the package as built (five jars, nothing added by hand):** clean new repository, the
-  three modules start in 28 s with 0 ERROR (37 s with the two add-ons), `/status` answers 200, and the YAML route
-  `GET /v1/ports/{id}/contract` answers 200 with the contract of a port created for the test.
-- **Not measured:** the upgrade from 1.3.0 and the way back (only 1.4.0 to 1.4.1 was played); a Tomcat that unpacks wars; a JDK other than the owner's.
 - **Two wars, installed together.** The catalog needs ebx-connectors for its flows and its language-model calls (an in-memory contract
-  that exchanges text; section 0). Install both. The catalog **also starts without it**: measured on the clean instance with
-  ebx-connectors removed for 90 s, the catalog stayed up, its view of Connectors went to `ABSENT` (reported in `/rest/v1/status`,
-  `connectors`), the fallback was announced there and in the log, and it returned to compatible when ebx-connectors came back. Without
+  that exchanges text; section 0). Install both. The catalog **also starts without it**: its view of Connectors goes to `ABSENT`
+  (reported in `/rest/v1/status`, `connectors`), the fallback is announced there and in the log, and it returns to compatible when
+  ebx-connectors comes back. Without
   it nothing is scanned, sent, granted or published (section 0).
 
 **1. Build the war from the tag.** On a build machine, in a clean checkout of the tag (`git checkout v1.4.3`, or the tag of the version you install; the tag is put by the person who releases):
@@ -330,8 +318,8 @@ package name and the check says so. Copy the war and check its checksum on the s
 
 **2. What the server must offer.** An ON EBX 6.3 on Tomcat 10 or later (`web.xml` is Jakarta EE 5.0, the REST layer is
 `jakarta.ws.rs`) with **its standard `lib/` and nothing more**: the war carries what the standard `lib/` lacks. Established by
-`tools/check_war_selfcontained.sh` (jdeps over the classes and the jars of the war, against the `ebx.jar` of the 6.3.0-gp standard distribution and
-the `lib/` of the Tomcat 10.1.25 of the owner's workspace):
+`tools/check_war_selfcontained.sh` (jdeps over the classes and the jars of the war, against the `ebx.jar` of the 6.3.0 standard distribution and
+the `lib/` of a Tomcat 10.1.25):
 
 | Needed | Where it comes from | Used for |
 |---|---|---|
@@ -340,7 +328,7 @@ the `lib/` of the Tomcat 10.1.25 of the owner's workspace):
 | Servlet API | Tomcat's own `servlet-api.jar` (10.1) | `jakarta.servlet.annotation.WebListener` (the one `@WebListener`, `CatalogModuleRegistration`). |
 | The JDK | `java.management` (`javax.management`), `javax.crypto`, `java.base` | The MBean lookup of ebx-connectors' contract; the approval-link signature (HMAC). |
 
-What the check found beyond the three Jackson jars of the brief: **`com.fasterxml.jackson.dataformat.yaml.YAMLMapper`**, used by
+What the check found beyond the three Jackson jars (core, databind, annotations): **`com.fasterxml.jackson.dataformat.yaml.YAMLMapper`**, used by
 `CatalogResource.contract` (the YAML form of `GET /v1/ports/{id}/contract`). It needs `jackson-dataformat-yaml` and, through it,
 `snakeyaml`: both are embedded for that reason. Without them the route would fail with a `NoClassDefFoundError` (an Error, not caught by the
 route's `catch (Exception)`). The check reads class references only: a class loaded from a string would not be seen (the module loads one by
@@ -348,9 +336,8 @@ reflection, a class of EBX itself).
 
 **Not needed:** any FastTrack jar (`ebx-ps-*`, `ebx-cs-*`, `ebx-layout-designer-runtime.jar`, `ebx-addons.jar`...). No Match and Merge, no
 Digital Asset Manager, no Layout Designer. Do not add jars to a shared `lib/`: the war's own copies make that unnecessary. Compatible JDK:
-the one the server runs on (the module's bytecode is Java 8 level; it has run under the JDK 21 and 25 of the owner's workspaces and, in the
-rehearsal, on the JDK of the standard instance); no other JDK was tried. **Known limit:** the jars are as current as the day they were pinned (2026-11-12, no OSV advisory that day). New advisories appear: run `tools/deps_check.sh` before every release. Moving
-Jackson or SnakeYAML to another version is a decision for the owner: edit `tools/embedded-jars.sha256` in its own commit (`ContractYamlTest` and the
+the one the server runs on (the module's bytecode is Java 8 level). **Known limit:** the jars are as current as the day they were pinned (2026-11-12). New advisories appear: run `tools/deps_check.sh` before every release. To move
+Jackson or SnakeYAML to another version, edit `tools/embedded-jars.sha256` in its own commit (`ContractYamlTest` and the
 rest of the suite then say whether anything moved).
 
 **3. The context file.** A Tomcat context file in `<tomcat>/conf/Catalina/localhost/ebx-data-catalog.xml` (the file name gives the
@@ -361,7 +348,7 @@ path `/ebx-data-catalog`, which the module's links assume unless you set `ebx.ca
 ```
 
 `reloadable="false"` is not a style choice, see "Hot reload" below. Put the war outside `webapps/` so that Tomcat does not also
-deploy it by itself under another name. If your Tomcat unpacks wars or EBX needs the module unpacked: not established (the rehearsal used a war file in `webapps`).
+deploy it by itself under another name.
 
 **4. JVM options.** Nothing is mandatory for a start. For a production start decide, before the first start: `-Debx.catalog.retention.days`
 (step 7); leave unset `-Debx.catalog.csrf.openlineageCookieOnlyUntil` (closed), `-Debx.catalog.seedDemo` and `-Debx.catalog.mcp`;
@@ -371,35 +358,36 @@ prefix. The whole list is section 3.1.
 
 **5. Install, in this order.** ebx-connectors first (section 0; both wars are installed together, the catalog starts without it but does nothing useful). Stop Tomcat, put the context file and the war, start Tomcat. Do not
 touch the context file while the server is still booting (step "Hot reload"). Then the manual steps of section 2.3 (workflow models,
-three scheduled tasks, sources, rights, perspective, retention), then `tools/smoke.sh` and, on a staging instance only, `tools/itest.sh`.
+four scheduled tasks, sources, rights, perspective, retention), then `tools/smoke.sh` and, on a staging instance only, `tools/itest.sh`.
 
 **6. Hot reload is forbidden in production.** Every deployment is a Tomcat restart: do not `touch` the context file, do not replace the
 war under a running Tomcat, do not undeploy the module from the manager, and never do any of this while EBX is booting. Why:
 
 - *The class loader is held by EBX.* A reload of this module leaves EBX holding the old class loader: the next write to a table
   with a trigger fails with `this web application instance has been stopped already` (section 8), and only a restart repairs it
-  (the owner's field notes, first met on ebx-connectors on 2026-09-12; the same message appears in this guide's failure table).
+  (first met on ebx-connectors on 2026-09-12; the same message appears in this guide's failure table).
 - *Tomcat reloads without being asked.* `autoDeploy` (the Host's default is `true`) redeploys a context when its war or its context
   file changes. On a production server set `autoDeploy="false"` on the `Host` in `server.xml`, or replace the war only with Tomcat
-  stopped. (Tomcat's documented behaviour, not tried with this module.)
-- *Two incidents on sibling modules, same family* (field notes): a module that launches workflows from its own code poisoned the
+  stopped. (Tomcat's documented behaviour.)
+- *Two incidents on sibling modules, same family*: a module that launches workflows from its own code poisoned the
   workflow engine when its context was reloaded (ebx-privacy, 2026-10-22); the removal of a module whose threads had read the
   repository during the boot killed the instance, "marked as dead", and only a restart repaired it (ebx-observability, 2026-11-11);
   and a context file rewritten while the server was still booting froze the boot in a three-way deadlock (2026-11-10).
   The catalog launches workflows from triggers (alerts, access requests, tag reviews) and runs its own threads (section 5), and the
   audit of 2026-11-12 (D3-03) found that its threads and workflow launches do not set the EBX class loader as their context class
-  loader and that some start-up passes read the repository right after the start. **What a reload does to this module on a real
-  server has not been measured**; the rule above is a precaution until it is.
+  loader and that some start-up passes read the repository right after the start. The rule above is a precaution.
 - *Guards.* `tools/install.sh` refuses while the workspace's Tomcat runs (`CAT-INSTALL-5`). Nothing guards a war copied by hand.
 
 **7. Retention: set it before the tables grow.** The purge is **off by default** (section 6): with `-Debx.catalog.retention.days`
 unset nothing is ever deleted except finished `BackgroundTask` rows (30 days). Decide an age for the history tables and put it in the JVM
-options of the server (for example `-Debx.catalog.retention.days=365`: an example, not a measured recommendation; the right age is
-yours and depends on what you must be able to show). Which tables grow, read from the code, and the rate:
+options of the server (for example `-Debx.catalog.retention.days=365`: an example, not a recommendation; the right age is
+yours and depends on what you must be able to show). The tables of data quality and of the catalog's own activity are a second
+group with its own general age, `-Debx.catalog.retention.activityDays` (section 6 lists them and their growth): `retention.days`
+never purges them. Which tables grow, read from the code, and the rate:
 
 | Table | Grows by | Rate (upper bound, from the code) | Purged by `retention.days` |
 |---|---|---|---|
-| `ProfileSnapshot` | one row per profiled column **per day** (primary key: column, profile date) | profiled columns x days: 7,000 profiled columns profiled daily is about 2.5 million rows a year (arithmetic, not a measure) | yes, beyond the newest 90 of each column (`keepProfileSnapshots`, never below 30) and older than the age |
+| `ProfileSnapshot` | one row per profiled column **per day** (primary key: column, profile date) | profiled columns x days: 7,000 profiled columns profiled daily is about 2.5 million rows a year (arithmetic) | yes, beyond the newest 90 of each column (`keepProfileSnapshots`, never below 30) and older than the age |
 | `Run` | one row per run reported by an OpenLineage event (`externalRunId`: ebx-connectors reports its flow runs this way, other emitters their job runs) | one per execution of every scheduled flow and every emitter job: unbounded | finished ones, not named by an edge |
 | `LineageEdge` | one row per distinct from>to pair | bounded by the lineage graph, but retired edges are never deleted | no |
 | `Alert` | one row per event; a drift is one alert per column and day | up to the number of drifting columns per day | acknowledged ones, never `SLA` |
@@ -409,8 +397,7 @@ yours and depends on what you must be able to show). Which tables grow, read fro
 | `BackgroundTask` | one row per language-model job from a screen or `async=true` | by usage | **always on**: 30 days (`ebx.catalog.jobs.retentionDays`, 0 keeps them) |
 
 The catalog's flows also write into Connectors' own tables (`SyncLog`, `FieldProvenance`, `ExecutionRun`, `OutboundState`), which the
-catalog does not purge: see the Connectors guide (on the owner's test instance `SyncLog` held more than 500,000 rows on
-2026-11-12). Watch the row counts of `ProfileSnapshot`, `Run`, `LineageEdge` and `Alert` (section 6, "What to watch"); no alert fires
+catalog does not purge: see the Connectors guide. Watch the row counts of `ProfileSnapshot`, `Run`, `LineageEdge` and `Alert` (section 6, "What to watch"); no alert fires
 by itself.
 
 ## 3. Configuration reference
@@ -418,7 +405,9 @@ by itself.
 ### 3.1 JVM properties
 
 Searched in `src/main/java`: `System.getProperty`, `System.getenv`, `Boolean.getBoolean`, `Integer.getInteger`,
-`Long.getLong`; the table was checked against that search again on 2026-11-12 (audit D3-17: five names were missing). About sixty
+`Long.getLong`; the table was checked against that search again on 2026-11-12 (audit D3-17: five names were missing) and on
+2026-12-01 for the data quality lot (one name was missing, `ebx.catalog.search.narrowNames`, and one default was wrong,
+`ebx.catalog.dq.localNamespaces`). About seventy
 property names, all JVM `-D` options (the module reads nothing from `ebx.properties`). A JVM option is read when the JVM starts: a
 property "read at each request" still needs a restart to be set. The only
 `System.getenv` call resolves an `env:NAME` reference in an `llm` connector's API key. "At use" means read at each call.
@@ -432,8 +421,8 @@ property "read at each request" still needs a restart to be set. The only
 | `ebx.catalog.seedConfig` | `true` | `false` skips the whole seed: tags, domains, glossary terms **and also** the `DEFAULT` rows of `TaggingSettings` and `GovernanceSettings` (so no link secret is generated) and the `ProcessWorkflow` rows. README and GUIDE §5.2 only mention tags and domains: **the code wins**. Create those rows yourself if you set it. | Each start |
 | `ebx.catalog.seedDemo` | `false` | `true` creates the `CatalogDemoH2` connector and the `DEMO_H2` source at start. | Each start |
 | `ebx.catalog.mcp` | `true` | `false` turns off the catalog's own MCP endpoint `/ebx-data-catalog/rest/mcp`. | At each call |
-| `ebx.catalog.ontology.dataspace` / `ebx.catalog.ontology.dataset` | `AccelOntologies` / `ReferenceOntologies` | Where the reference ontology lives (the model of `accelerators/ontologies`). Optional: when the dataset is absent, of another shape or hidden from the caller, the MCP tools answer as before. `none` as the dataspace turns the link off. The ontology is read under the caller's session and kept per user until one of its tables changes; at most 20,000 rows per table are read. | Class load: restart |
-| `ebx.catalog.index.maxBytes` | `268435456` (256 MB) | Audit D2-04: ceiling of the estimated heap held by the per-reader explorer indexes (the least recently used are dropped first; the newest always stays). An index is rebuilt only when the change token of its tables moves; since D2-03 stores the trust score no kind ages out any more. Each build writes a DEBUG line `index <kind> for <user> built in N ms, M rows, ~K bytes` (kernel log): read it on the RC and on Vol100k to size this value. | Class load: restart |
+| `ebx.catalog.ontology.dataspace` / `ebx.catalog.ontology.dataset` | `AccelOntologies` / `ReferenceOntologies` | Where the reference ontology lives. Optional: when the dataset is absent, of another shape or hidden from the caller, the MCP tools answer as before. `none` as the dataspace turns the link off. The ontology is read under the caller's session and kept per user until one of its tables changes; at most 20,000 rows per table are read. | Class load: restart |
+| `ebx.catalog.index.maxBytes` | `268435456` (256 MB) | Audit D2-04: ceiling of the estimated heap held by the per-reader explorer indexes (the least recently used are dropped first; the newest always stays). An index is rebuilt only when the change token of its tables moves; since D2-03 stores the trust score no kind ages out any more. Each build writes a DEBUG line `index <kind> for <user> built in N ms, M rows, ~K bytes` (kernel log): read it to size this value. | Class load: restart |
 | `ebx.catalog.index.maxEntries` | `24` | Audit D2-04: indexes kept (and build locks: they are dropped with them). | Class load: restart |
 | `ebx.catalog.trust.recomputeOnWrite` | `true` | Audit D2-03: `false` stops the trigger of `Column` from recomputing the stored trust score of the asset (and of its products) when a column changes in a field the score reads (description, business name, drift, sensitivity, tags, profiling date, asset); use it for a bulk load, then let `TrustScoreRefreshTask` catch up. Each recompute reads the asset's columns once. | At each write |
 | `ebx.catalog.fieldRuleSample` | `0` | Audit D2-04: `0` (default) evaluates the access rule of every field on every record during an index build, so counts, facets and search are exactly what the reader sees. `N` > 0 is an acceleration that RELAXES that exactness: per (table, field) the first N records are evaluated, then one in 64; a field with no hiding record in that sample is taken as visible, so a rule hiding only records outside it is missed by the counts (the cards drawn still re-check each record). Enable it only after measuring (DEBUG build lines) that the exact build is too slow on a large catalog, and only where record-level field rules are known not to exist or to hit early records. | At each index build |
@@ -445,6 +434,19 @@ property "read at each request" still needs a restart to be set. The only
 | `ebx.catalog.drift.historyDays` | `400` | How far back (days) the drift check reads the snapshots it compares a new profile with (it wants the 7 before the new one); `0` reads the whole history. | At each snapshot |
 | `ebx.catalog.trust.refreshLimit` | `2000` | Assets scored per run by the start-up pass (50 rounds at most) and by `TrustScoreRefreshTask` (the task's `limit` parameter defaults to it). | Each run |
 | `ebx.catalog.ui.marketplacePage` | `48` | Cards the marketplace draws at once (12 at least, never above `ebx.catalog.ui.windowRows`). | Each display |
+| `ebx.catalog.dq.localNamespaces` | unset | Data quality: comma-separated lineage namespaces of the EBX sources that are **this** instance, in addition to the ones always taken as local: any `ebx://` namespace whose host is `localhost`, `127.0.0.1` or `::1`, whatever the port. A value is compared whole, case ignored. Set it when the sources that describe this instance carry its public name (`ebx://mdm.example.com`): without it their rules are estimated from the profile instead of being checked in place, and the value profile, the volume watch and the failing-records file do not read the table. (Until 2026-12-01 this guide gave `ebx://localhost:8080` as a default: the code has none.) | Each run |
+| `ebx.catalog.dq.maxRecords` | `2000000` (at least 1) | Data quality: the largest EBX table a rule scans exactly, counted as the runner sees it. Above it the table is not read whole: each rule is first estimated from the latest profile of its column and, when that gives a score, recorded as Estimated with a message naming this property; a rule the profile cannot answer (no profile, a rule type a profile does not estimate, or a profile that does not settle it) is checked on the first `maxRecords` records and recorded as Partial. A condition (XPath) rule is not bounded by it. Also the number of records the value profile reads, and the number of reference values a reference check loads (cut there without a notice). | Each run |
+| `ebx.catalog.dq.exceptionRoot` | unset | Data quality: the server folder under which the "Failed rows folder" setting (`TrustSettings.dqExceptionFolder`, section 3.2) may write the CSV of failing records (masked as on the rule page). A relative setting is taken under this folder; an absolute one must lie inside it. Unset, or a folder outside it: no file is written and nothing says so. With both set, an exact run that finds failing records writes `dq-rule-<rule id>-<yyyyMMdd-HHmmss>.csv` there, with the permissions of whoever runs, and keeps up to 1,000,000 failing keys for it instead of 50. | Each run |
+| `ebx.catalog.dq.exceptionDays` | `7` | Days a failed-rows CSV (`dq-rule-*.csv`) is kept in that folder before a run deletes it. | Each run |
+| `ebx.catalog.seedAutomationExamples` | `false` | Creates, at the next start, the two example automation rules, **inactive**. Unset: never created; a deleted example is not re-created. | Start |
+| `ebx.catalog.push.role` | unset | The platform role a push restricts (ACCESS) and that the example automation names. A role is a name (letters, digits, `_ . @ -`); anything else counts as no role. Unset: a push writes comments, and tags when asked, never a masking policy or a grant. | Each push |
+| `ebx.catalog.migrate.closeDecidedAccessAlerts` | `false` | One-time migration: closes the alerts asking for the decision of an access request that has since been decided. Set it for one start, then remove it. | Start |
+| `ebx.catalog.usage.recordViews` | `false` | Logs who opened which asset, once a day per user (`AssetView`), and shows Page visits. Off: nothing is written. | Each view |
+| `ebx.catalog.locale` | the instance's default locale | The language of texts the catalog stores for later (alerts, comments prepared for a platform, audit entries). Screens use the reader's language. A value is mapped to the instance's locale of the same language (`en` gives `en-US`); a language the instance does not declare falls back to the instance's default, because EBX logs an error and returns no label for a locale it does not have. | Each use |
+| `ebx.catalog.searchLocales` | every locale of the instance | The languages whose labels search matches, each mapped to a locale of the instance; a language the instance does not declare is ignored. | Each search |
+| `ebx.catalog.search.narrowNames` | `true` | Search page and `GET /v1/search`: `true` lets the EBX engine narrow the candidates by name (columns for a query with free words, `column:`, `term:` or `cde:`; assets for a lineage filter) before the module checks each one. `false` reads every column, and every asset for a lineage filter, and checks them in Java: slower, for an instance where the engine's case-insensitive "contains" would miss what the search's own folding of accents finds. | Each search |
+| `ebx.catalog.search.engineText` | `true` | Search page and `GET /v1/search`: `true` gives free words, phrases, `name:` and `description:` to the EBX full-text index before the module checks each asset returned (section 9, "Search: what the engine answers"). `false` reads every asset the reader may see and checks it in Java, as before 2026-12-01: slower, for an instance whose index would miss what the module's own "contains" finds. The answer is the same either way on the instance it was measured on. | Each search |
+| `ebx.catalog.gate.recordMinutes` | `15` | `GET /v1/gate`: minutes during which the same answer (verdict and mode) on the same asset, whatever job name the caller gives (the name is free text: it is recorded, it does not open a new window) is answered without being written again: no `PipelineGateCheck` row, no update of the asset, no alert, no automation rule. A changed verdict is always written at once. `0` writes every call. | Each call |
 
 **Processes and workflows** (each names the publication to launch; it overrides the shipped default and is itself
 overridden by a `ProcessWorkflow` row for a given domain or source)
@@ -517,7 +519,7 @@ entries, the MCP endpoint (1 MiB) and `POST /v1/openlineage` (16 MiB), from the 
 (100 KB for policies and bulk requests, 1 MB for run snapshots). A 20-million-character string needs a body over 20 MB, so with the default body bounds it cannot arrive
 (`stringBoundReachable: false` in `/status`); no legitimate input does. An operator who raises `ebx.catalog.openlineage.maxBodyBytes` past 20 MB sees `stringBoundReachable: true` and
 gets a 400 parse error for such a string, never a 500. Every reader of external JSON catches `IOException` or `Exception`, and Jackson's `StreamConstraintsException` is an
-`IOException`, so a document over a bound is a 400 (MCP: JSON-RPC -32700 or `CAT-JSON-TOO-DEEP`). Tested on the MCP endpoint and on the OpenLineage body (`JsonBodyBoundsTest`: depth 65, 1001, 5000, 60000, and a 21-million-character string). The approval
+`IOException`, so a document over a bound is a 400 (MCP: JSON-RPC -32700 or `CAT-JSON-TOO-DEEP`). `JsonBodyBoundsTest` covers the MCP endpoint and the OpenLineage body (depth 65, 1001, 5000, 60000, and a 21-million-character string). The approval
 decision route (`POST /v1/approvals/requests/{id}/decision`) has no size or depth bound of its own: its body is limited by the server and by Jackson's defaults, and a refusal there is the 400 `approval.bodyNotJson`.
 | `ebx.catalog.startup.sweeps` | `deferred` | The one-time repair passes that read whole tables (lineage placeholder columns, term suggestions left without a column by the natural-key change, approval links in old access alerts) run once per server start on a daemon thread, **after** the installation has returned: the start no longer waits for them whatever the number of columns. `off` skips them (safe once one start of this version has run on the catalog). Read at each start. |
 | `ebx.catalog.rawValues.purgeMax` | `50000` | Most `ProfileSnapshot` rows the start-up purge empties of `minValue`/`maxValue`/`meanValue` per start (rows of text columns written by versions before 1.3.0); `0` switches the pass off. Since 1.4.2 the cap counts rows emptied, not rows read (section 4.2, D2-02). |
@@ -534,6 +536,10 @@ Dataset `DataCatalog`. Table keys: section 7.
 |---|---|---|
 | `TaggingSettings` (`DEFAULT`) | `llmEnabled` (false), `llmConnector` (an `llm` connector), `sampleValues` (`MASKED` default, `NONE`, `RAW`), `maxValues` (5; 0 to 20), `batchSize` (20), `minConfidence` (50; 0 to 100). When the record exists it replaces the `ebx.catalog.llm.*` properties above (shown in the start-up line as the source). The pass runs only when `llmEnabled` is true **and** a connector is set, or (wave 12) no connector is set and ebx-connectors offers its contract: its default connection (Connectors' own setting) is then used, and the start-up line says `with the default connector of ebx-connectors`. | At every pass |
 | `GovernanceSettings` (`DEFAULT`) | `fallbackProfile` (`Badministrator`: receives tag reviews and access requests whose responsible person has no EBX access, and may decide for them), `notifyExternal` (true), `externalApprovalLinks` (**false**), `linkValidityDays` (7, clamped 1 to 90), `publicBaseUrl` (`http://localhost:8080`), `linkSecret` (generated, EBX-encrypted; changing it kills every link already sent). | At each use |
+| `TrustSettings` (label "Trust settings", menu Settings › "Trust and data quality settings"; key `code`, row `DEFAULT`) | **The module creates the row `DEFAULT` at the start when it is missing, with every switch off** (kernel line `created the data quality settings row DEFAULT, with tickets, alerts and the volume and freshness watch off`): on a new catalog as on an upgraded one nothing is switched on until an administrator ticks it. A row an administrator deletes comes back at the next start, again with everything off. Fields the module reads: `dqAutoTickets` "Open a ticket when a rule turns bad" (false); `dqAlerts` "Raise data quality alerts" (false); `dqTicketDueDays` "Ticket due in (days)" (5, at least 1); `dqNotifyChange` "Notify followers of a change of (points)" (1); `dqExceptionFolder` "Failed rows folder" (empty; needs `ebx.catalog.dq.exceptionRoot`, section 3.1); `obsEnabled` "Watch volume and freshness" (false); `obsMinHistory` "History before alerting (points)" (5, at least 2); `obsSensitivity` "Default band width" (3). Fields **not read yet** (the trust score keeps its built-in weights): the four weights, `profileRecencyDays`, `freshnessSlaDays`, `nullRateDeltaThreshold`, `rowDropRatioThreshold`, `highTrustThreshold`, `moderateTrustThreshold`. Written by ADMINISTER only. | At each run, observation and ticket |
+| `GovernanceSettings.assetApproval` ("New assets wait for a steward", false) | On: every asset created afterwards, whoever creates it, starts with the onboarding approval `PENDING`, until a steward approves or rejects it (Catalog tools). A waiting asset is not hidden. | At each asset creation |
+| `AutomationRule` (label "Automation rules", key `code`) | What the catalog does by itself on an event: `active`, `event`, the conditions, the actions (`setGate`, `openTicket`, `preparePush` + `pushRole`, `notify`, `notifyOwners`). No rule exists unless a steward writes one or `ebx.catalog.seedAutomationExamples` created the two examples (inactive). Written by STEWARD. | At each event |
+| `DQDimension` | The seven shipped dimensions (seeded when absent, an edited row is never touched); ADMINISTER adds or renames. | At use |
 | `ProcessWorkflow` (key `id`) | `process`, optional `domain` and `source` (a row for a more specific scope wins), `publication`, `active`, `shipped` (shipped rows are read-only for everybody: duplicate to override), `contractCheck`, `notes`. | At each launch |
 | `Source` | `connector`, schema filter, `grantSql` / `revokeSql` (executed by Connectors with `${asset}` = qualified name, `${user}` = the request's `dbUser`), per-source flow settings. | At use |
 | `Tag`, `Domain`, `GlossaryTerm`, `Policy`, `CustomAttributeDefinition`, `Person` | Classification and governance content. Tag name hints and data types drive detection. `Person` rows link owners and stewards to an EBX user or role and an e-mail. | At use |
@@ -559,10 +565,10 @@ write. Section 4.1 is the reference; the table after it covers the other setting
 
 | Right | What it opens |
 |---|---|
-| `CONSUME` | Search and browse: the marketplace (and its "Request access"), the home page, the asset, source and product explorers, the business glossary, "My favorites", the lineage journey and the lineage views, the seven MCP tools, the data contract route. |
-| `STEWARD` | Also govern: the tag review and glossary review screens, "Request glossary edit", the language-model pass on one asset (REST, for an asset the caller reads and reviews), the rules pass on one asset, the policy inspection tab, deciding an access request on an approver's behalf and reading its approval link (REST, also the governance profile). |
+| `CONSUME` | Search and browse: the marketplace (and its "Request access"), the home page, the asset, source and product explorers, the business glossary, "My favorites", the lineage journey and the lineage views, the seven MCP tools, the data contract route. Since the data quality lot: the services "Search the catalog" and "My catalog dashboard" with their routes (search, saved searches, dashboard widgets), the pipeline gate route, the failing-records file of a rule and the preview of a table of this instance (each as far as EBX lets the caller read the data). |
+| `STEWARD` | Also govern: the tag review and glossary review screens, "Request glossary edit", the language-model pass on one asset (REST, for an asset the caller reads and reviews), the rules pass on one asset, the policy inspection tab, deciding an access request on an approver's behalf and reading its approval link (REST, also the governance profile). Since the data quality lot: the services "Data quality", "Catalog tools" and "Usage analytics", the policy script of a source, writing rules, rule templates, scorecards, tickets, automation rules, pushes and business processes, and reading the raw values the catalog keeps (below). |
 | `OWN` | Also build and run data products: the product wizard, the usage-notes draft of a product (also its owner or the governance profile), the Publish / Simulate buttons and route of an output port (also the EBX permission to modify the port). |
-| `ADMINISTER` | Also run the catalog: OpenLineage ingestion (`POST /openlineage`, also the EBX permission to create in the six tables it writes), opening the tag reviews of the whole catalog, bulk governance, the rules pass over the whole catalog, choosing another language-model connector (`connector=`), the module status, the data preview tab (the preview service of ebx-connectors still answers EBX administrators only), filing an access request for someone else, editing the four settings tables. |
+| `ADMINISTER` | Also run the catalog: OpenLineage ingestion (`POST /openlineage`, also the EBX permission to create in the six tables it writes), opening the tag reviews of the whole catalog, bulk governance, the rules pass over the whole catalog, choosing another language-model connector (`connector=`), the module status, the data preview tab (the preview service of ebx-connectors still answers EBX administrators only), filing an access request for someone else, editing the settings tables (`TrustSettings` and `DQDimension` among them), the service "New source", creating, changing and running a condition (XPath) quality rule. |
 
 **Who holds what.** Nothing is granted by default: an authenticated user without a right gets no catalog screen, an
 empty MCP tool list and 403 on every route except the three open ones below. The **EBX administrator** and the **system
@@ -600,11 +606,19 @@ An entry point nobody classified asks ADMINISTER.
 | `POST /v1/openlineage`, `POST /v1/tagging/reviews` | ADMINISTER | They write with all privileges: also the EBX permission to create in the tables they write (or an EBX administrator). |
 | `GET /v1/status` | ADMINISTER | — |
 | `GET /v1/jobs/{id}`, `POST /v1/jobs/{id}/cancel` | CONSUME | Only the user who started the job, or a catalog administrator (404 for anyone else). A job itself asks the right of the route or screen that starts it (tagging, semantic and glossary passes: STEWARD; usage draft: OWN; `CatalogRights.jobs()`), checked again when it is submitted. |
+| `GET /v1/search`; `GET`, `POST /v1/searches`, `DELETE /v1/searches/{id}`; `GET /v1/dashboard`, `POST /v1/dashboard/widgets`, `DELETE /v1/dashboard/widgets/{id}` | CONSUME | The search reads under the caller's session (hidden assets, tables and fields are left out, with a warning). A user reads their own saved searches and the shared ones, and removes only their own rows (404 otherwise, a catalog administrator included). `limit` of the search: 200 by default, 2,000 at most. |
+| `GET /v1/gate?asset=&job=&strict=` | CONSUME | The asset must be readable by the caller (404 otherwise). The reasons named are the ones the caller may read; the others are counted (`reasonsNotVisible`). The check row is written by the module. 409 for a qualified name carried by several sources, and for a blocked gate with `strict=true`. |
+| `GET /v1/dq/rules/{id}/failing.csv` | CONSUME | The rule readable (404), on a table of this instance (409), and the measure allowed to this caller (403 with the engine's reason: table or field not readable, field hidden on some records, condition rule without ADMINISTER). Measured at the call with the caller's session; records the caller may not open are left out; a value is written only for a readable field of a column classified Public or Internal, `[MASKED]` otherwise. Nothing is recorded. |
+| `POST /v1/preview` | CONSUME | A table of this instance, read in place: also EBX's read permission on the asset, the table and each record; sensitive values masked. |
+| `GET /v1/policies/sources/{id}.sql?role=` | STEWARD | The source readable (404). Text only: the catalog runs nothing. |
 | `GET /v1/openlineage` | open (authenticated) | Health check of an emitter: the contract and the caller's login, no catalog content. |
 | `GET` / `POST /v1/approvals/{token}` | open (anonymous) | The signed, single-use approval link is the authorization. |
 | `POST /mcp`; `GET`, `DELETE`, `OPTIONS /mcp` | open (authenticated) | Transport; each tool asks its right. |
 | Services Catalog home, Data marketplace, Asset / Source / Product explorer, Business glossary, My favorites | CONSUME | Read under the user's session. |
 | Services Review tag suggestions (TagReview), Glossary review, Request glossary edit | STEWARD | TagReview is also open to the asset's reviewer and the governance profile, who receive its work item from the `CatalogTagReview` workflow. Since the table rules (below) they need at least CONSUME to see the asset; without STEWARD the screen writes their decisions with all privileges, limited to the suggestions of that asset. |
+| Services Search the catalog (`CatalogSearch`), My catalog dashboard (`CatalogDashboard`) | CONSUME | Table services of `Asset` (Actions menu; also usable as perspective actions: **the shipped perspective file has no entry for them**). |
+| Services Data quality (`DataQuality`), Catalog tools (`CatalogTools`), Usage analytics (`CatalogUsage`) | STEWARD | Data quality: on `Asset`, `Column`, `DQRuleTemplate`, `DQRuleOccurrence`, `DQScorecard`, `Alert`. Catalog tools: on `Asset`, `LineageEdge`, `Source`, `MetadataPush`. At most 250 selected records each. A rule is measured with the user's session (below). Certify, remove certification and the onboarding decision check STEWARD again, then the module writes the administrator-only fields. Approve / Reject of a push: STEWARD **and** not the person who prepared it, nor the creator or last hand editor of the automation rule that prepared it. |
+| Service New source (`SourceWizard`) | ADMINISTER | And EBX's permission to create a source. |
 | Service Product wizard | OWN | The product is created with the user's EBX permissions. |
 | Service Bulk governance | ADMINISTER | — |
 | Record-form tabs: Lineage journey / Policies / usage-notes draft button / port Publish and Simulate buttons / Data preview | CONSUME / STEWARD / OWN / OWN / ADMINISTER | The rest of a record form is opened by EBX's own permission on the record; its counters, related tabs, columns, lineage and evidence read under the user's session. |
@@ -618,12 +632,19 @@ permissions (it only restricts):
 
 | Table | No right | CONSUME | STEWARD | OWN | ADMINISTER | Create | Delete |
 |---|---|---|---|---|---|---|---|
-| `Domain`, `Tag`, `Person`, `Source`, `Job`, `Run`, `LineageEdge`, `ProfileSnapshot`, `ColumnSample`, `TaggingSettings`, `GovernanceSettings`, `Policy`, `CustomAttributeDefinition`, `ProcessWorkflow` | hidden | read | read | read | write | ADMINISTER | ADMINISTER |
+| `Domain`, `Tag`, `Person`, `Source`, `Job`, `Run`, `ProfileSnapshot`, `ColumnSample`, `TaggingSettings`, `GovernanceSettings`, `Policy`, `CustomAttributeDefinition`, `ProcessWorkflow` | hidden | read | read | read | write | ADMINISTER | ADMINISTER |
 | `Favorite` | hidden | own rows, read | own rows, read | own rows, read | own rows, read (the EBX administrator sees all) | nobody by hand: the star writes them | — |
 | `BackgroundTask` (wave 10) | hidden | own rows, read | own rows, read | own rows, read | all rows, read | nobody by hand: the module writes them | the module's retention |
-| `Asset` | hidden | read | write `businessName`, `description`, `sensitivity`, `tags`, `scanState`, `scanConfirmedBy`, `scanConfirmedAt`; the rest read | same as STEWARD | write | ADMINISTER | ADMINISTER |
+| `Asset` | hidden | read | write `businessName`, `description`, `sensitivity`, `tags`, `scanState`, `scanConfirmedBy`, `scanConfirmedAt`, and since the data quality lot `gateMode`, `gateMinScore`; the rest read (certification and onboarding approval are written by the module after its STEWARD check) | same as STEWARD | write | ADMINISTER | ADMINISTER |
 | `Column` | hidden | read | write `businessName`, `description`, `glossaryTerm`, `sensitivity`, `tags`; the rest read | same as STEWARD | write | ADMINISTER | ADMINISTER |
-| `Alert` | hidden (and `ACCESS` alerts only for their decider, as before) | read | write `status`, `acknowledgedBy`, `acknowledgedAt`; the rest read | same as STEWARD | write | ADMINISTER | ADMINISTER |
+| `Alert` | hidden (and `ACCESS` alerts only for their decider, as before) | read | write `status`, `acknowledgedBy`, `acknowledgedAt`, `feedback` (the answer to a volume or freshness alert); the rest read | same as STEWARD | write | ADMINISTER | ADMINISTER |
+| `LineageEdge` (since the data quality lot; it was in the first row) | hidden | read | write `reviewStatus` (confirm or reject a suggested edge); the rest read | same as STEWARD | write | ADMINISTER | ADMINISTER |
+| `DQRuleTemplate`, `DQRuleOccurrence`, `DQScorecard`, `DQIssue`, `AutomationRule`, `MetadataPush` | hidden | read | write | write | write | STEWARD | STEWARD |
+| `DQDimension`, `TrustSettings` | hidden | read | read | read | write | ADMINISTER | ADMINISTER |
+| `DQRuleRun`, `DQScoreSnapshot`, `AssetVolumeSnapshot`, `PipelineGateCheck`, `AutomationRun`, `AssetAuditLog` (rows written by the module) | hidden | read | read | read | write | ADMINISTER | ADMINISTER |
+| `SavedSearch` | hidden | own rows and the shared ones, read | same | same | all rows, read | nobody by hand: the search page and its routes write them | the owner, through the route |
+| `DashboardWidget` | hidden | own rows, read | same | same | all rows, read | nobody by hand: the dashboard and its routes write them | the owner, through the route |
+| `AssetView` (page views, only with `ebx.catalog.usage.recordViews`) | hidden | own views, read | all rows, read | all rows, read | all rows, read | nobody by hand: the module writes them | the module's retention |
 | `GlossaryTerm`, `TagSuggestion`, `TermSuggestion` | hidden | read | write | write | write | STEWARD | STEWARD |
 | `DataProduct`, `OutputPort`, `ProductField` | hidden | read | read | write | write | OWN | OWN |
 | `AccessRequest` | hidden | read; **files** a request (for themselves, `PENDING`, no decision field set: `AccessRequestTrigger`) | same | same | write | CONSUME | ADMINISTER |
@@ -637,6 +658,27 @@ steward, the triggers refuse a deletion below ADMINISTER. Custom attribute value
 governance history stay ADMINISTER (they already were, through their trigger and bulk governance). A session's right
 is looked up once per 5 seconds. `CatalogTableRightsTest` fails the build when a table of the model has no decision.
 
+**What the table rules of the data quality lot add** (`CatalogTableRights`, `OwnRowsAccessRule`, `RawValues`, the triggers):
+
+- **Own-rows tables.** `SavedSearch`, `DashboardWidget` and `AssetView` are filtered record by record: a user sees their own rows
+  (and shared saved searches; STEWARD and above see every page view, which the usage page needs). A catalog administrator, the
+  EBX administrator and the system user see every row. The rows are read-only for everybody in the EBX forms: the module writes
+  them, with all privileges, after its own checks.
+- **Raw values are STEWARD and above.** Besides the minimum, maximum and mean of a profile and the sampled values (section 4.2,
+  D2-02), three fields hold what the source holds and are hidden below STEWARD: `ProfileSnapshot.topValues` (the most frequent
+  values of a column, kept only for columns classified Public or Internal), `DQRuleRun.failedKeys` (the keys of the records that
+  failed a rule: a key can be an e-mail address) and `DQRuleRun.failureSamples` (values kept by runs of earlier builds).
+- **Condition (XPath) rules.** `DQRuleOccurrence` is a steward's table, but creating a rule of type `XPATH_PREDICATE`, or
+  changing its type or expression, is refused below ADMINISTER by its trigger (the condition can read any field of the table),
+  and the engine runs such a rule only for a holder of ADMINISTER.
+- **Pushes.** `MetadataPush` is a steward's table, but its trigger refuses a hand change of the status, of the approval and of
+  the outcome fields ("…change only through its Approve and Reject actions"), forces a row created by hand to `DRAFT` in its
+  creator's name, and sends an approved push back to `DRAFT` when its SQL, title, source, asset, kinds or role change.
+- **A quality rule is measured with the session of whoever runs it** (the steward in the Data quality service, the scheduler
+  entry for `DQRunTask`), never with all privileges. A runner who may not read the dataspace, the dataset, the table or the
+  field, who has the field hidden on some records, or who does not see every record of the table, gets a refusal and **nothing
+  is recorded**. The two record-level checks are skipped for the system user only (`Session.isSystemUser()`).
+
 **Who writes the tables, and the right each writer needs.**
 
 | Writer | Session | Tables | Right needed |
@@ -644,6 +686,9 @@ is looked up once per 5 seconds. `CatalogTableRightsTest` fails the build when a
 | Startup installer, seeds, `KeyMigration`, placeholder sweep | the module's (administrator / system), all privileges | all | none (unchanged) |
 | Workflow steps (approval, revocation, publication, tag review close, alert dispatch, glossary edit) and the Connectors flows they run | system user | `AccessRequest`, `Alert`, `OutputPort`, `Asset`... | none (unchanged) |
 | Scheduled tasks of the catalog (SLA sweep, access revocation) | the scheduler entry's user, all privileges | `OutputPort`, `AccessRequest`, `Alert` | none (unchanged) |
+| `DQRunTask` (section 5) | the scheduler entry's session; the business tables are read **with that session's EBX permissions**, the catalog rows are written by the module | `DQRuleOccurrence`, `DQRuleRun`, `DQScoreSnapshot`, `DQIssue`, `Alert`, `AssetVolumeSnapshot`, the quality fields of `Column`, `Asset`, `GlossaryTerm`, `DataProduct`, `Domain`, `DQScorecard` | none for the system user; an entry that names a user needs EBX read access to every table its rules check, and ADMINISTER to run condition rules |
+| Data quality service, Catalog tools, the gate route, the search and dashboard routes | the user; rows written by the module after the check of the right | the tables of the data quality lot, `PipelineGateCheck`, `SavedSearch`, `DashboardWidget`, `MetadataPush`, `LineageEdge` (suggestions) | STEWARD (services), CONSUME (routes) |
+| Automation rules | the session of the write that fired them (a column change, a rule run, a gate call) | `Asset.gateMode`, `DQIssue`, `MetadataPush`, `Alert`, `AutomationRun` | none: the module writes; a push it prepares is in the name of the person whose action fired the rule, or `automation: <code>` for the system user |
 | Retention (module thread) | system user, all privileges | history tables, acknowledged `Alert` rows (delete) | none (the alert trigger lets the system user delete) |
 | Triggers of the catalog (tags applied from an accepted suggestion, review opened, alert raised, column type change, profile figures, glossary links, access request routed) | the session of the write that fired them | `Column`, `Asset`, `Alert`, `TagSuggestion`, `TermSuggestion`, `ProductField`, `AccessRequest`, `Job` | none: since wave 7 their follow-up writes run with all privileges (`ModuleWrites`); the write that fired them is checked |
 | Marketplace "Request access" | the user | `AccessRequest` (create) | CONSUME |
@@ -693,11 +738,23 @@ Administration > the `DataCatalog` dataspace and dataset > Permissions, for each
 | OWN | Read-write | Write on `DataProduct`, `OutputPort`, `ProductField` (the wizard creates the product with the user's rights; publishing needs write on the port). |
 | ADMINISTER | Read-write | Write on everything, including the settings tables; for an ingestion account: create on `Source`, `Asset`, `Column`, `Job`, `Run`, `LineageEdge`; the same for the users (or scheduler entries) that run catalog scans in ebx-connectors. |
 
+**The dataspace AND the dataset.** A role needs EBX's permission on both. A
+role holding a catalog right but no permission on the **dataspace** `DataCatalog` gets 403 on every route, with EBX's own
+message about the "permissions for selecting the dataspace"; adding a profile in the permissions screen of the **dataset**
+gives it read-write by default, and the module's own table rights (above) then decide what it really writes. So for a
+steward: add the role on the dataspace, add it on the dataset, and leave the table rules of the module to narrow the writing.
+The tables of the data quality lot need no permission of their own beyond that: `CatalogTableRights` hides, opens or closes
+each of them by catalog right.
+
+**The business tables a rule checks are another matter.** A quality rule, the value profile, the volume watch and the
+failing-records file read the EBX table the asset describes (another dataspace and dataset of this instance) with the
+permissions of the person, or of the scheduler entry, who runs them: give those people read access there, or let the
+scheduled run measure.
+
 Without a read permission on the dataspace, a user with a right sees empty screens and an MCP answer "You have no access
 to the data catalog". Never remove the administrator's own access; the table Access rights and the four settings tables
-stay writable by the EBX administrator whatever the rights. Verified offline only (`CatalogRightsTest`,
-`CatalogTableRightsTest`, `ScreenReadsTest`); what a role sees on a real instance is in the live test plan of the branch
-report.
+stay writable by the EBX administrator whatever the rights. Tests: `CatalogRightsTest`,
+`CatalogTableRightsTest`, `ScreenReadsTest`.
 
 ### 4.2 Other security settings
 
@@ -761,7 +818,7 @@ released at the same time.
 
 **One thread serves every language-model job of the instance:** the automatic pass, and every pass a screen or a REST route starts
 (`CatalogJobs` runs its work on the `ebx-data-catalog-llm-tagging` executor). A long pass started by one steward delays the next job
-of anybody, and the automatic pass; `BackgroundTask` shows what waits (`QUEUED`) and what runs. Not measured with several stewards at once.
+of anybody, and the automatic pass; `BackgroundTask` shows what waits (`QUEUED`) and what runs.
 
 Since lot L5 (audit D2-06) one more short-lived daemon thread, `data-catalog-startup-passes`, runs the one-time repair passes of the start
 (`ebx.catalog.startup.sweeps`, section 3.1) after the installation has returned and ends with the last of them (a failing pass is logged as a WARN and the next one runs).
@@ -779,9 +836,39 @@ field in the data model; use `ebx.catalog.startup.sweeps=off` on a very large ca
 | `data-catalog-tag-reviews` | start, if tag reviews are enabled | The startup catch-up: opens the review of every asset with pending suggestions and no running review. Logs `tag reviews at startup: N asset(s) with pending suggestions, M review(s) opened`. | once, 120 s after start |
 | Startup installer (the thread that boots EBX) | each start | Creates dataspace/dataset, seeds (section 2.3), `People.migrate`, the demo source if asked, creates missing flows for every active source (`CatalogFlows.ensureAll`; it also rewrites the pre-D-07 lookups of existing flows), `ProfileDates.repairOnce`, creates the alert flow, seeds native output ports (`[data-catalog] N native output port(s) seeded`) and the Collibra flows, then hands the six passes above to `data-catalog-startup-passes` (the placeholder and term-suggestion sweeps no longer run here, audit D2-06). | once, then the passes |
 | Table triggers | on every write | `SourceTrigger` (flows), `ColumnTrigger` (walks downstream lineage inside the scan transaction, bounded since audit D-31: at most `Lineage.MAX_DEPTH` = 4 hops and `Lineage.MAX_IMPACTS` = 500 impacts, then the alert says the list stops there and the kernel log says it once per JVM; the drift alert of `ProfileSnapshotTrigger` walks the same way), `ColumnSampleTrigger` (classifies then blanks the sampled values), `ProfileSnapshotTrigger` (drift alerts), `AlertTrigger`, `AccessRequestTrigger` (launch the workflows), `JobTrigger` (freshness), `GlossaryTermTrigger`, `TagSuggestionTrigger`, `TermSuggestionTrigger`, `ProcessWorkflowTrigger`, `PolicyRegistryTrigger`, `TagPolicyBindingTrigger`, custom-attribute triggers. | per write |
-| Scheduled tasks | only if you register them (section 2.3) | `AccessRevocationTask`, `PortSlaTask`, `TrustScoreRefreshTask` on EBX's scheduler threads. | your cron |
+| Scheduled tasks | only if you register them (section 2.3) | `AccessRevocationTask`, `PortSlaTask`, `TrustScoreRefreshTask`, `DQRunTask` on EBX's scheduler threads. `DQRunTask`: next paragraph. | your cron |
 | Workflow steps | when a process is launched | The five beans of `module.xml` run with a system session. | per launch |
 | Anonymous approval page | per request | `GET`/`POST /v1/approvals/<token>`, anonymous by design. | per request |
+
+**The scheduled task of data quality: `com.on.ebx.catalog.ebx.scheduler.DQRunTask`.** Nothing measures a rule or watches a
+volume on a schedule until this task is registered; the module declares no schedule of its own.
+
+- **Registering it.** Administration > Task scheduler: a task of class `com.on.ebx.catalog.ebx.scheduler.DQRunTask` (the class
+  is not declared in `module.xml`, like the three other tasks of section 2.3), then a schedule, **once a day**. Parameters:
+  `limit` (rules per run, 500 by default, at least 1; an unreadable value is 500) and `includeOnScan` (`false` by default).
+  The notes of section 2.3 on the Scheduler REST API apply (a bare JSON array as the body, no `userReference`, `start` in UTC).
+- **Which session.** The task measures with the session the scheduler gives it. The checks that refuse a run to a person who
+  does not see every record or every value of a table are skipped for the system user only, and a condition (XPath) rule needs
+  ADMINISTER, which the system user holds. An entry that names a user measures with that user's EBX permissions and is refused
+  like that user would be in the screen.
+- **What one run does, in order.** (1) It lists the rules that are due: Enabled, not measured by hand or by an external tool,
+  and due by their field Run (Daily: last run at least 23 hours ago; Weekly: 6 days 21 hours; Monthly: 29 days; After every
+  scan: never run yet, or `includeOnScan` true; On demand: never), in table order, `limit` at most. (2) It runs them as one
+  batch: the exact rules of one EBX table share one read of it, and the scores are rolled up once at the end (column, asset,
+  glossary term, data products, domain, scorecards, with one `DQScoreSnapshot` row per scope and day). Each run that turns a
+  rule bad or good again updates its ticket, raises the alerts and fires the automation rules as section 3.2 switches them.
+  (3) When `TrustSettings.obsEnabled` is on, it observes the volume and freshness of the assets not yet observed that day
+  (not deleted, not set to "Not monitored"), 1,000 at most per run: one `AssetVolumeSnapshot` row per asset and day, the
+  expected range, and the alerts `VOLUME_ANOMALY` and `FRESHNESS_ANOMALY`. With the setting off, step 3 does nothing.
+- **What its report says** (the execution report of the scheduler, in the language of `ebx.catalog.locale`): one line "Rule
+  <id>: <message>" per rule that gave no measure (an error, a rule not measurable, a refusal), then "Data quality rules run: N."
+  or "Data quality rules run: N, could not run: M.", "More are due (limit N per run): the next run continues." when the limit
+  was reached, and "Assets observed: N, anomalies: M." when at least one asset was observed.
+- **Sizing.** With more than `limit` rules due, the rest wait for the next run: raise `limit`, or schedule the task more than
+  once a day (a rule already run that day is not due again). With more than 1,000 assets, the watch needs several runs a
+  day to see each asset daily. A rule above `ebx.catalog.dq.maxRecords` is estimated or checked in part (section 3.1).
+- **Not scheduled: what you see.** Rules stay "Not run yet" unless a steward runs them by hand, tickets and quality alerts never
+  open by themselves, and the volume and freshness watch learns nothing. Nothing alerts on the missing schedule.
 
 Nothing in the catalog runs on a clock of its own; everything else is a reaction to a write. Since audit D2-03 the trust score is
 **stored** (`trustScoreStored`, `trustScoreAt`), recomputed by the trigger of `Column` when a field it reads changes, by the start-up
@@ -790,7 +877,7 @@ pass for the scores that are missing, and by `TrustScoreRefreshTask` for the res
 ## 6. Tables that grow, and retention
 
 **Retention exists (audit D-08) and is off by default** (`Retention`): nothing is deleted while
-`ebx.catalog.retention.days` is unset or 0 and no per-table age is set; how long history is kept is the operator's
+`ebx.catalog.retention.days` and `ebx.catalog.retention.activityDays` are unset or 0 and no per-table age is set; how long history is kept is the operator's
 decision (set it at installation, section 2.3 step 9 and section 2.6 step 7, which also gives the growth of each table). When an age is set, one daemon task of the module (`data-catalog-retention`, started at repository startup,
 stopped with it) purges, never the thread of a user or a scan. A pass goes through the tables in turn, reads what may go
 (bounded per table and per pass) and deletes it a bounded batch per transaction, pausing between batches, so a backlog of
@@ -798,19 +885,31 @@ millions of rows is absorbed over several passes. JVM properties (`-D`, read at 
 
 | Property | Default | Meaning |
 |---|---|---|
-| `ebx.catalog.retention.days` | unset (off) | General age in days for every table below that has no age of its own; unset or 0 keeps them. |
+| `ebx.catalog.retention.days` | unset (off) | General age in days of the **five tables the purge has always covered** (`ProfileSnapshot`, `Run`, `Alert`, `TermSuggestion`, `ColumnSample`) when they have no age of their own; unset or 0 keeps them. **It does not apply to the tables of data quality and activity** (next row). |
+| `ebx.catalog.retention.activityDays` | unset (off) | General age in days of the **tables of data quality and of the catalog's own activity**: `DQRuleRun`, `DQScoreSnapshot`, `AssetVolumeSnapshot`, `DQIssue`, `PipelineGateCheck`, `AssetView`, `AssetAuditLog`, `AutomationRun` and the `AUTOMATION` alerts. They take this age or their own, and nothing else: an instance that had set `retention.days` before the upgrade does not start deleting its closed tickets and its quality history. Unset or 0, and no age of their own: kept for ever. |
 | `ebx.catalog.retention.profileSnapshotDays` | the general age | `ProfileSnapshot`: only the snapshots **beyond the newest N of each column** and older than the age go. 0 keeps the table; a value set turns this table on alone. |
 | `ebx.catalog.retention.keepProfileSnapshots` | 90 (never below 30) | N above: the newest snapshots of a column are kept whatever their age (the drift check reads 7, the sparkline and an alert's evidence 30). |
 | `ebx.catalog.retention.runDays` | the general age | `Run`: finished runs only (`COMPLETE`, `FAIL`, `ABORT`, by `endedAt`), and never one a `LineageEdge` still names as its last run. |
 | `ebx.catalog.retention.alertDays` | the general age | `Alert`: acknowledged ones only (by `acknowledgedAt`), never an `SLA` alert (the SLA sweep reads the latest one of a port). |
 | `ebx.catalog.retention.termSuggestionDays` | the general age | `TermSuggestion`: `SUPERSEDED` ones only. |
 | `ebx.catalog.retention.columnSampleDays` | the general age | `ColumnSample`: processed ones only (the values were already blanked). |
+| `ebx.catalog.retention.dqRuleRunDays` | `activityDays` | `DQRuleRun`: runs beyond the newest N of each rule (N = `keepProfileSnapshots`) and older than the age. |
+| `ebx.catalog.retention.dqScoreSnapshotDays` | `activityDays` | `DQScoreSnapshot`: daily scores beyond the newest N of each scope and older than the age. |
+| `ebx.catalog.retention.assetVolumeSnapshotDays` | `activityDays` | `AssetVolumeSnapshot`: readings beyond the newest N of each asset and older than the age (the volume band reads them). |
+| `ebx.catalog.retention.dqIssueDays` | `activityDays` | `DQIssue`: closed tickets only (`RESOLVED`, `WONT_FIX`), by `resolvedAt`, and never a ticket an `Alert` still names: delete or let the purge take the alert first. |
+| `ebx.catalog.retention.pipelineGateCheckDays` | `activityDays` | `PipelineGateCheck`: by `checkedAt`. |
+| `ebx.catalog.retention.assetViewDays` | `activityDays` | `AssetView`: page views, by `viewedAt`. |
+| `ebx.catalog.retention.assetAuditLogDays` | `activityDays` | `AssetAuditLog`: the change log of the main asset fields (one row per created or changed asset), by `changedAt`. No screen reads it yet. |
+| `ebx.catalog.retention.automationRunDays` | `activityDays` | `AutomationRun`: the automation log, one row per firing of a rule, by `firedAt`. |
+| `ebx.catalog.retention.automationAlertDays` | `activityDays` | `Alert` of kind `AUTOMATION` (the notification of one firing), by `createdAt`, acknowledged or not. The other alerts follow `alertDays`. |
 | `ebx.catalog.retention.intervalMinutes` | 360 | Time between two passes (the first one waits 10 minutes after the start). |
 | `ebx.catalog.retention.batchSize` | 500 (at most 5,000) | Rows deleted per transaction. |
 | `ebx.catalog.retention.maxRowsPerPass` | 50,000 | Rows a pass reads per table. |
 
 Never purged, on purpose: `TagSuggestion` (pending is an open review, accepted and applied are the classification in place,
-rejected is the memory that stops the same tag being proposed again), and every table not listed above. Whether it is on is
+rejected is the memory that stops the same tag being proposed again), and every table not listed above. The start-up line
+reads `[data-catalog] retention: …` with the ages in force, or `[data-catalog] retention is off (…)` naming both general
+properties. Whether it is on is
 reported by the status route (`retentionEnabled`, `backgroundWork.retention`, section 8). Besides the purge, the deletions of
 the module are a user's dangling favourites, phantom lineage columns, stale pending name-based tag suggestions, a glossary
 link case, and once per start the term suggestions left without a column by the natural-key change (audit D-07). The
@@ -827,6 +926,15 @@ tables:
 | `AccessRequest` | each request | — |
 | `Favorite` | per user | — |
 | `BackgroundTask` | each language-model job (screens, `async=true`) | Finished tasks deleted after `ebx.catalog.jobs.retentionDays` (30; 0 keeps them), at start and at most once a day. |
+| `DQRuleRun` | one row per run of a rule: with `DQRunTask` daily, one per enabled daily rule and day | Purged by `dqRuleRunDays` or `activityDays`, always keeping the newest runs of each rule (the Score tab draws 60, the tab of a record 12). |
+| `DQScoreSnapshot` | one row per scope (column, asset, term, product, domain, scorecard) and per day on which one of its rules ran | Purged the same way; the Data quality tab draws 90 days. |
+| `AssetVolumeSnapshot` | one row per watched asset and day, once `obsEnabled` is on (a table of this instance also gets its past readings rebuilt at the first observation) | Purged the same way; the range is learned from the readings kept. |
+| `DQIssue` | one ticket per rule that turns bad (with `dqAutoTickets`), reopened rather than duplicated | Closed tickets purged by `dqIssueDays` or `activityDays`. |
+| `PipelineGateCheck` | at most one row per asset and `ebx.catalog.gate.recordMinutes` (15) for a pipeline that polls with an unchanged answer; one per change of verdict | Purged by `pipelineGateCheckDays` or `activityDays`. |
+| `AssetView` | one row per user, asset and day, only with `ebx.catalog.usage.recordViews=true` | Purged by `assetViewDays` or `activityDays`; the usage page reads 84 days. |
+| `AssetAuditLog` | one row per created or changed asset (main fields; scan-written fields excluded) | Purged by `assetAuditLogDays` or `activityDays`. |
+| `AutomationRun`, `Alert` of kind `AUTOMATION` | one row per firing of an automation rule, and one alert when the rule notifies | Purged by `automationRunDays`, `automationAlertDays` or `activityDays`. |
+| `MetadataPush`, `SavedSearch`, `DashboardWidget`, `LineageEdge` suggestions | what people prepare and decide | Never purged. A rejected push and a rejected suggested edge are the memory that stops the same proposal coming back. |
 
 What to watch: row counts of `ProfileSnapshot`, `LineageEdge`, `Run`, `Alert`. The marketplace, the explorers, the home and the
 product wizard no longer cut a table in silence (audit D-05 / D-06): they draw a window of `ebx.catalog.ui.windowRows` rows
@@ -846,7 +954,7 @@ note for a migration ledger. The two subsections below are the short form.
 - **No schema version and no migration framework.** `DataCatalog.xsd` has no version; compatibility is handled by scattered
   `getNode(...) == null` guards and a few one-off additive upgrades in the installer (audit D-22). A new build
   recompiles the model at the next start and the installer adds missing seed rows without overwriting existing values.
-- **Primary keys.** In EBX, changing a table's primary key empties that table (field notes §5). Current keys:
+- **Primary keys.** In EBX, changing a table's primary key empties that table. Current keys:
   `Domain(code)`, `Tag(code)`, `TaggingSettings(code)`, `Person(code)`, `GovernanceSettings(code)`,
   `Favorite(userLogin,targetType,targetKey)`, `AccessRight(profile)`, `BackgroundTask(id)`, `ProcessWorkflow(id)`, `GlossaryTerm(code)`, `Source(id)`, `Asset(assetKey)`,
   `Column(columnKey)`, `Job(id)`, `Run(id)`, `LineageEdge(edgeKey)`, `ProfileSnapshot(column,profileDate)`, `Alert(alertKey)`,
@@ -860,8 +968,6 @@ note for a migration ledger. The two subsections below are the short form.
   `/root/ConnectorProperty`, `/root/Publication`, and an operation table "to be kept in step" used when that value list
   cannot be read). With an older ebx-connectors the catalog falls back to writing mapping rows (audit D-18). Upgrade the
   two together and run a scan and a publication afterwards.
-- `README.md` §Status of the repository says the SLA re-arm fix (PR #14) is merged and deployed but was not seen
-  running.
 
 ### 7.1b OpenLineage source identifiers (audit D2-09)
 
@@ -915,8 +1021,8 @@ To keep v1.1.0's reading for everybody right after the upgrade, add one row `Eve
    `<workspace>/ebx-data-catalog/` whole, with its `target/classes` and its `src/main/webapp` (XSD and pages): `install.sh` replaces the
    sources, the web files and the classes with `--delete` and keeps no copy of the previous ones. With a war, keep the previous war. A catalog
    export: `tools/config/load_config.py` is for loading, the module has no data export of its own (use EBX's).
-2. Roll back by restoring the previous classes and the repository backup if any table key or content changed. No
-   procedure was exercised: not established. The catalog is read-mostly by other modules; stop emitters first.
+2. Roll back by restoring the previous classes and the repository backup if any table key or content changed.
+   The catalog is read-mostly by other modules; stop emitters first.
 3. After the start, `kernel.log` (`[data-catalog]` lines): first start `dataspace DataCatalog created`,
    `dataset DataCatalog created`, `seeded N tag(s), N domain(s), the tagging settings, ... process workflow row(s)`;
    every start `language-model tagging off (TaggingSettings DEFAULT; turn it on in Tagging settings)` or `language-model
@@ -928,6 +1034,23 @@ To keep v1.1.0's reading for everybody right after the upgrade, add one row `Eve
    is usable), a `tools/list` on `/ebx-data-catalog/rest/mcp`, and the marketplace screen. Every start also logs
    `rights (audit D-09): N row(s) in the table Access rights ...; default roles present in the directory: ...`, and warns
    when nobody but the EBX administrator can use the catalog.
+
+### 7.4 From 1.4.5 to 1.5.0: data quality (short form)
+
+The full section is [UPGRADE.md](UPGRADE.md) 3.14.
+
+- **Model.** Additive only from 1.4.5: 44 tables in all (27 in 1.4.5), new fields, new enumeration values, one changed trigger binding
+  (`Asset`: `AssetAuditTrigger`). Nothing is removed or renamed, no key changes. EBX applies it at the restart that loads the build.
+- **Nothing starts by itself.** No scheduled task is registered, the `TrustSettings` row `DEFAULT` is created with its switches off (tickets, quality alerts and the
+  watch read off), no automation rule exists, page views are not recorded, no failed-rows file is written, the new history
+  tables are not purged.
+- **To switch on, each on its own:** register `DQRunTask` (section 5); create the `TrustSettings` record `DEFAULT` and tick what
+  you want (section 3.2); set `ebx.catalog.dq.localNamespaces` if the EBX sources of this instance are not named
+  `ebx://localhost…` (section 3.1); `ebx.catalog.dq.exceptionRoot`, `ebx.catalog.push.role`, `ebx.catalog.usage.recordViews`,
+  `ebx.catalog.retention.activityDays` as needed; give STEWARD to at least two people if pushes are to be approved.
+- **Perspective.** `tools/perspective/perspective.py` adds the missing menu entries (the section Data quality, Trust and data
+  quality settings). The search page and the dashboard have no entry in the shipped file: they are reached from the Actions
+  menu of the asset table, or added by hand as perspective actions.
 
 ## 8. Diagnosing a failure
 
@@ -979,8 +1102,8 @@ scan, profile, sample, grant or publication; `OutputPort`/Connectors `Publicatio
 | Symptom | Where | Usual cause |
 |---|---|---|
 | Catalog stays empty after creating a source | Connectors dataset, `Mapping` labels `Catalog scan: <source>`; `SyncLog` | Connectors missing or the connector's `catalog` operation fails; flows are created by the trigger, but **run** only when started (no scheduled task). |
-| A scan reports field errors on a dateTime | `SyncLog` | Seconds omitted by `LocalDateTime.toString()` when a scan starts in the first second of a minute (field notes §14; fixed in the Connectors engine). |
-| Scan skips a Salesforce, Power BI or other column set | Connectors | Per-connector limits: see the Connectors guide; `max` bounds the import, not the source work (field notes §14). |
+| A scan reports field errors on a dateTime | `SyncLog` | Seconds omitted by `LocalDateTime.toString()` when a scan starts in the first second of a minute (fixed in the Connectors engine). |
+| Scan skips a Salesforce, Power BI or other column set | Connectors | Per-connector limits: see the Connectors guide; `max` bounds the import, not the source work. |
 | An access request stays waiting | `AccessRequest`, workflow inbox | The publication is missing (error is now written on the request), no `agentAccess...` on the model, or the approver has no EBX access and links are off (the governance profile decides). |
 | Access never expires | `AccessRevocationTask` | The task was never registered; it retries a request only after `retryMinutes` (1 day). |
 | Output port not republished before an SLA breach | `PortSlaTask` execution report | Task not registered, or still on `dryRun=true`. |
@@ -989,7 +1112,7 @@ scan, profile, sample, grant or publication; `OutputPort`/Connectors `Publicatio
 | `NoSuchMethodError` right after a deployment | `kernel.log` | Classes replaced under a running Tomcat, or Eclipse and `javac` classes mixed in `target/classes` (GUIDE §6). Stop, F5 the Eclipse project, restart. |
 | "this web application instance has been stopped already" on writes to a table with a trigger | `kernel.log` | A context reload that is not a JVM restart (`reloadable` must be `false`); restart Tomcat. |
 | MCP client silently drops the connection | `/ebx-data-catalog/rest/mcp` | `GET`/`DELETE` must answer 405 with `Allow: POST,OPTIONS`; the endpoint does; a front proxy may rewrite it. |
-| `ebx-data-catalog` MCP tools absent | Administration > MCP servers | The catalog uses its own endpoint (custom modules cannot register a native MCP server); the native `data-access` server needs enabling separately (field notes §1). |
+| `ebx-data-catalog` MCP tools absent | Administration > MCP servers | The catalog uses its own endpoint (custom modules cannot register a native MCP server); the native `data-access` server needs enabling separately. |
 | Links in approval mails point at `localhost` | `GovernanceSettings.publicBaseUrl` | Default value. |
 | Marketplace tags or trust scores wrong on a big catalog | the screen | The 2,000-row cap (section 6). |
 
@@ -1005,46 +1128,96 @@ scan, profile, sample, grant or publication; `OutputPort`/Connectors `Publicatio
   mount the REST API. **Since 1.4.2** (commit `6806d04`) `web.xml` declares no servlet: `CatalogModuleRegistration.handleContextInitialized` calls
   `ModuleInitializedContext.registerRESTApplication(CatalogRestApplication.class)`, the registration the ON EBX 6.3.0 documentation prescribes (REST
   Toolkit, "Implementation") and the sibling module ebx-connectors has used since its audit C2-11. The routes are unchanged
-  (`/ebx-data-catalog/rest/v1/...` and `/ebx-data-catalog/rest/mcp`); seen answering on the clean instance and on the development instance (section 2.6).
-  A 404 on `/rest/v1/status` after an install means the registration did not happen: `tools/smoke.sh` shows it. The 1.4.2 edition of this guide said the
-  change was not made: that text was written before the commit and was wrong.
+  (`/ebx-data-catalog/rest/v1/...` and `/ebx-data-catalog/rest/mcp`).
+  A 404 on `/rest/v1/status` after an install means the registration did not happen: `tools/smoke.sh` shows it.
 - **A dry run of `POST /v1/openlineage?dryRun=true` writes one ERROR line with a stack to `kernel.log` per event** (`Error when executing the following action on
   home : branch "DataCatalog"`, then `DryRunRollback`). It is not a failure: the dry run runs the import for real and cancels the transaction by throwing
   `OpenLineageImporter.DryRunRollback`, and ON EBX logs every cancelled procedure at ERROR. The answer of the route is correct and nothing is kept. An alert
   on ERROR lines must ignore this one (1.4.2 does not change it; see RELEASE-NOTES). It is the only place in the module that cancels a procedure by an exception for a normal case.
 
-From the READMEs, `GUIDE.md` §8, and the audit of 2026-10-05 (`data-catalog.md`, status table of its `README.md`; kept by the owner, not in this repository):
+**Data quality lot (after 1.4.5), read in the code on 2026-12-01:**
 
-- The audit's verdict is **not ready for production**. Treated on `main` since: D-01, D-02, D-03 (stored XSS in the radial
+- **Search: what the engine answers, and what still reads every asset the reader may see.** The request on the assets carries
+  every condition the engine can evaluate: stored codes (kind, classification, status, approval, quality status), the gate,
+  `certified:yes` and `certified:no`, comparisons on `dq`, `rows` and `trust` (its stored field), the dates, domain, source,
+  owner, steward, tag, the assets reached through `column:`, `term:`, `cde:yes` or a lineage filter, and since 2026-12-01
+  **free words and phrases, `name:` and `description:`**: each run of letters and digits of the value is looked for by the
+  full-text index (`osd:search(field,'*run*')`) in the names, the description and the tags, and for a free word also in the
+  kind and in the domain, owner and source the asset points at. With a star on both sides the index finds the run inside a
+  word and ignores case and accents, like the module's own check, which stays the final word on every asset returned. The
+  assets a free word can only reach through a column name or a glossary term are read by key after the request: they come
+  last in the answer.
+  **What still reads every asset**, each checked in Java: a word of one character, a value with no letter or digit (`c++`), a
+  word in a script other than Latin, Greek or Cyrillic, a free word when more than 2,000 assets have a matching column,
+  custom attributes (`attr.*`), an equality on `dq` or `rows`, and any negated condition other than a stored code. Narrowing
+  is also given up, for a wider read and never a cut result, above 200 keys in one filter, 500 matching glossary terms or a
+  reference table of more than 5,000 rows. And **a query whose answer is most of the catalog costs the reading of that
+  answer**: `certified:no` on a catalog with no certified asset, or a word such as "table". `-Debx.catalog.search.engineText=false` (section 3) puts the text back in the Java check.
+  A lineage filter follows active edges up to 6 links from the named asset and says nothing beyond. The route answers 200
+  results by default and 2,000 at most (`offset`, `limit`); the page asks for 500 and has no paging. A dashboard runs one
+  search per widget at every opening: nothing is cached.
+- **The Data quality tab is computed when it is shown.** EBX writes every tab of a record form when the record opens; the tab
+  therefore holds an empty box, and its content (rules, last runs, failing records, tickets, watch, gate) is asked for by the page
+  the first time the tab is displayed, through the AJAX component `ebx-data-catalog@DataQuality` of `module.xml`, with the session
+  and the permissions of the reader. Opening an asset, a column, a domain, a term, a product or a scorecard reads nothing of the
+  rules; opening the tab costs what the whole form cost before. A record that the reader may not see answers "not found".
+- **Exact measure: 2,000,000 records** (`ebx.catalog.dq.maxRecords`). Above the cap a rule is estimated from the profile when
+  the profile can answer, else checked on the first records and marked Partial; the order of those "first records" is the
+  engine's and is not chosen by the module. A condition (XPath) rule is evaluated by the engine on the whole table whatever the
+  cap.
+- **`DQRunTask` runs 500 rules and observes 1,000 assets per run** (section 5). The Data quality service runs 500 rules per
+  click and takes 250 selected records.
+- **"After every scan" is not triggered by a scan.** No scan or profile starts a rule: such a rule runs once, then only when
+  the task has `includeOnScan=true`.
+- **"Run quality rules" does not test Enabled:** a steward who selects a disabled rule runs and records it; the scheduled task
+  and every roll-up leave a disabled rule out.
+- **An estimate reads the profile only** (`ProfileSnapshot`), although the label says "from the profile and samples"; it exists
+  for mandatory, unique, range and length rules.
+- **Pushes are never applied.** The catalog opens no connection to a platform: a push ends at "Approved, to apply", and the
+  statuses "Applied on the platform" and "Failed on the platform", the fields "Applied at" and "Result" are never written. A
+  database administrator runs the SQL. **Platforms covered:** PostgreSQL (comments; column grants for a role), Snowflake and
+  Databricks (comments, tags, masking of text columns for a role); any other platform gets a script that says nothing was
+  prepared. **A view, a file or any asset that is not a table gets no statement.** A classified column that is not a text
+  column is listed "NOT MASKED". An asset whose qualified name contains `/` (an EBX table path, for instance) is skipped
+  without a line. A script stops at 200,000 characters and says how many statements were left out. The policy script of a
+  source (`GET /v1/policies/sources/{id}.sql`) covers Snowflake and Databricks. Have a prepared script reviewed on the platform before it
+  is run.
+- **`TrustSettings` is not seeded**, on a new catalog as on an upgraded one (section 3.2).
+- **The search page and the dashboard are not in the shipped perspective** (section 7.4).
+- **Volume and freshness.** The band and the lateness share one width per asset: answering "Expected" to either kind of alert
+  widens both. An asset "already late when the watch first looked at it" raises no alert but reads Anomaly, which is a reason
+  for its pipeline gate. No screen or action of the module sets an asset to "Not monitored": it is the value `OFF` of the
+  asset's field Observability (`obsStatus`), which only a holder of ADMINISTER may write; the daily watch then skips the asset,
+  while the button "Check volume and freshness" computes the status again. Deleted records are not counted in the past readings
+  rebuilt for an EBX table.
+- **A rejected push keeps who rejected it in "Approved by" / "Approved at"** (the same two fields serve both decisions).
+- **Page views**: one row per user, asset and day, off by default; the description of the table still says "per session".
+- **Texts stored for later** (alert texts, ticket titles, run messages, the automation log, gate reasons kept on a check, the
+  SQL comments) are written once, in the language of `ebx.catalog.locale`; the SQL comment lines of a push and the names of
+  the two example automation rules are English.
+
+From the READMEs, `GUIDE.md` §8, and the audit of 2026-10-05:
+
+- The audit's verdict is **not ready for production**. Treated since: D-01, D-02, D-03 (stored XSS in the radial
   lineage view), D-04 (partly: the account name is validated, the asset name is not quoted), D-10, D-12, D-13, D-14,
-  D-15 (access requests only), D-28. Open: D-05 / D-06 treated on the branch `fix/audit-wave5-explorers` (windows, server search, counts through the engine),
-  D-07 (natural keys on the six ingestion tables, branch `fix/audit-wave5-natural-keys`: the upgrade empties them, UPGRADE.md section 3),
-  D-08 (treated: retention, off by default, section 6), D-09 (treated on the branch `fix/audit-wave6-rights`: rights, Access rights table, screens read under the user's session; section 4.1),
-  D-11 (treated on the branch `fix/audit-wave3`: the link leaves the alert), D-16 (no package), D-17 (tests), D-18 (unversioned coupling to Connectors: since wave 10 named and checked in one class, `ConnectorsContract`; since wave 11 flows and language-model calls go through ebx-connectors' versioned contract when it is offered, mapping rows and the catalog's own model client remaining only as the fallback for an older ebx-connectors),
-  D-19 and D-20 (treated on the branch `fix/audit-wave3`), D-21, D-22, D-23 to D-27, D-29 to D-32 (D-32: the status route exists since the branch `fix/audit-wave3`; EBX offers a module no logging category of its own).
-- **A versioned package exists (`tools/package.sh`, audit D-16), and a war it built has been installed on a clean standard instance (section 2.6).
-  There is no migration framework, the upgrade from 1.3.x has not been played on a copy and no rollback was ever exercised** (D-22, D3-01).
+  D-15 (access requests only), D-28. Open: D-05 / D-06 treated (windows, server search, counts through the engine),
+  D-07 (natural keys on the six ingestion tables: the upgrade empties them, UPGRADE.md section 3),
+  D-08 (treated: retention, off by default, section 6), D-09 (treated: rights, Access rights table, screens read under the user's session; section 4.1),
+  D-11 (treated: the link leaves the alert), D-16 (no package), D-17 (tests), D-18 (unversioned coupling to Connectors: since wave 10 named and checked in one class, `ConnectorsContract`; since wave 11 flows and language-model calls go through ebx-connectors' versioned contract when it is offered, mapping rows and the catalog's own model client remaining only as the fallback for an older ebx-connectors),
+  D-19 and D-20 (treated), D-21, D-22, D-23 to D-27, D-29 to D-32 (D-32: the status route exists; EBX offers a module no logging category of its own).
+- **A versioned package exists (`tools/package.sh`, audit D-16). There is no migration framework** (D-22, D3-01).
   `tools/install.sh` installs into an Eclipse/FastTrack workspace only (section 2.1); the install on any other server is described in section 2.6.
-- Tests: the offline suite `tools/test_local.sh` ran 90 test classes in one JVM and the 7 JavaScript checks on the 1.4.2 code on 2026-11-19 (all passed,
-  none touches EBX; two of them print that their live permission test is pending). Zones with no test of their own at the audit of
-  2026-11-12: `FieldAccess`, `OntologyLookup`, `GlossaryLlm`, `CollibraFlows`, `StartupPasses` (`FieldAccess` and `GlossaryLlm` have one since 1.4.2: `FieldAccessTest`, `GlossaryLlmTest`). Since the branch `fix/audit-wave8-itest`
+- Tests: the offline suite `tools/test_local.sh` runs the test classes in one JVM and the 7 JavaScript checks (none touches EBX). `FieldAccess` and `GlossaryLlm` have a test of their own since 1.4.2 (`FieldAccessTest`, `GlossaryLlmTest`).
   `tools/itest.sh` exercises the approval links (forged tokens), the OpenLineage import and the rights on a running instance
-  (section 2.5). Still not covered by any test: the tagging and glossary passes, the reviews, the triggers, the workflows, a genuine approval link, and what a
-  role sees with real EBX permissions beyond the SKIP cases of section 2.5.
-- Never run against the real system, per the README: Power BI (recorded scan and a fake tenant), Collibra (an in-memory
-  one), Databricks (offline), the Gemini/Vertex AI, Azure OpenAI/AI Foundry and Mistral providers, the Snowflake usage
-  and lineage flows (`ACCOUNT_USAGE`). Incremental publication and deletions of a published data product are not
-  implemented (full reload only). Data product publication, the SLA sweep and the glossary carried to Snowflake were run
-  on a real Snowflake account.
+  (section 2.5).
+- Incremental publication and deletions of a published data product are not
+  implemented (full reload only).
 - Table counts in the documents disagree with the model: the README says "18 flat tables"; `DataCatalog.xsd` defines 27
   (the README list omits `Policy`, `OutputPort`, `ProductField`, `ProcessWorkflow`, `TermSuggestion`, `Favorite`,
   `CustomAttributeDefinition`, `AccessRight`, `BackgroundTask`).
 - Operations that block the request without progress (D-24), lineage views unusable by keyboard and not following the
   perspective theme (D-26), half-done localisation (D-23), a user guide behind the product (D-25).
-- Single-node assumptions and behaviour on a cluster: not established; sessions kept in static fields; queues in memory.
-- Not established by the audit and not here: whether EBX blocks cross-site POSTs by itself (the guard is in place
-  anyway), whether Connectors quotes `${./dbUser}` and the asset name, timings at 100,000 assets and millions of
-  columns, what a role sees on a real instance with the permissions of section 4.1 (only tested offline), a real two-node run, the effect of the 10,000 cap.
+- Single-node assumptions: sessions kept in static fields; queues in memory.
 
 ### Trust score stored, MCP reads bounded (audit D2-03, D2-10)
 

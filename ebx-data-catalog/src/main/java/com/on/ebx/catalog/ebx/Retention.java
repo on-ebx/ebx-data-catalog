@@ -53,7 +53,20 @@ import com.orchestranetworks.service.Session;
  * accepted or rejected suggestion is read by the reviews and by the "already rejected" memory of the matching).</li>
  * <li>{@code ColumnSample}, processed ones only: the values were blanked once the classification had read them; what is left is
  * a summary.</li>
+ * <li>{@code AssetAuditLog}, by {@code changedAt}: the change log of the main asset fields, one row per created or changed
+ * asset. No screen reads it; an administrator reads the table. Nothing refers to a row of it.</li>
+ * <li>{@code DQIssue}, closed tickets only, and only when no {@code Alert} still names the ticket ({@code Alert.dqIssue}): an alert
+ * that is still open keeps its ticket, as an edge keeps its run.</li>
+ * <li>{@code AutomationRun}, by {@code firedAt}: the automation log, one row per firing of a rule, read by nothing once it is old.</li>
+ * <li>{@code Alert} of kind {@code AUTOMATION}, by {@code createdAt}, acknowledged or not ({@code automationAlertDays}): the
+ * notification of one firing of a rule. It has a new key at every firing, so nothing reads an old one to raise the next.</li>
  * </ul>
+ * <b>Two groups of tables, two general ages.</b> {@code ebx.catalog.retention.days} is the general age of the five tables the
+ * purge has always covered (ProfileSnapshot, Run, Alert, TermSuggestion, ColumnSample). The tables of data quality and of the
+ * catalog's own activity (DQRuleRun, DQScoreSnapshot, AssetVolumeSnapshot, DQIssue, PipelineGateCheck, AssetView, AssetAuditLog,
+ * AutomationRun and the AUTOMATION alerts) came later: an instance that had set the general age before must not start deleting its
+ * closed tickets and its quality history at an upgrade. They take {@code ebx.catalog.retention.activityDays}, or their own
+ * per-table age, and nothing else: unset, they are kept for ever.
  * Deliberately left alone: {@code TagSuggestion}. Every status of it is read: pending is an open review, accepted and applied
  * are the classification in place shown by the review, rejected is the memory that stops the same tag being proposed again at
  * a similar confidence. Deleting any would change a classification or an open review.
@@ -62,8 +75,10 @@ public final class Retention
 {
 	/** The general age, in days; unset or 0 keeps every table that has no age of its own. */
 	static final String DAYS_PROPERTY = "ebx.catalog.retention.days";
-	/** Per-table ages ({@code <prefix>profileSnapshotDays}...): default the general one; 0 keeps that table for ever; a set value turns that table on alone. */
+	/** Per-table ages ({@code <prefix>profileSnapshotDays}...): default the general one of its group; 0 keeps that table for ever; a set value turns that table on alone. */
 	static final String PREFIX = "ebx.catalog.retention.";
+	/** The general age of the data quality and activity tables (see the class comment); unset or 0 keeps each of them that has no age of its own. */
+	static final String ACTIVITY_DAYS_PROPERTY = Retention.PREFIX + "activityDays";
 	/** Snapshots kept per column whatever their age. */
 	static final String KEEP_SNAPSHOTS_PROPERTY = Retention.PREFIX + "keepProfileSnapshots";
 
@@ -78,6 +93,7 @@ public final class Retention
 	static final int FIRST_PASS_DELAY_MINUTES = 10;
 	static final long PAUSE_BETWEEN_BATCHES_MS = 100L;
 
+	static final List<String> CLOSED_ISSUE_STATUSES = Collections.unmodifiableList(java.util.Arrays.asList("RESOLVED", "WONT_FIX"));
 	static final List<String> FINISHED_RUN_STATUSES = Collections.unmodifiableList(java.util.Arrays.asList("COMPLETE", "FAIL", "ABORT"));
 
 	static final BackgroundWork WORK = new BackgroundWork("data-catalog-retention");
@@ -104,14 +120,17 @@ public final class Retention
 		/** Rows whose {@link #excludeField} has this value are never deleted; null field when none. */
 		final Path excludeField;
 		final String excludeValue;
-		/** True for ProfileSnapshot: the rank of the row among its column's snapshots decides, not only its age. */
+		/** True for the history tables: the rank of the row among the rows of its group (newest first) decides, not only its age. */
 		final boolean ranked;
-		/** True for Run: a run an edge still names is kept. */
-		final boolean skipReferencedRuns;
+		/** The fields that make a group of ranked rows (the column of a profile snapshot, the rule of a run...). */
+		Path[] groupFields;
+		/** A row that a row of {@link #refTable} still names in {@link #refField} is kept (a run named by an edge, a ticket named by an alert); null when nothing refers to the table. */
+		Path refTable;
+		Path refField;
 		final int days;
 
 		Target(final String pName, final Path pTable, final Path pDateField, final String pRestriction, final Path pStatusField, final List<String> pStatuses,
-			final Path pExcludeField, final String pExcludeValue, final boolean pRanked, final boolean pSkipReferencedRuns, final int pDays)
+			final Path pExcludeField, final String pExcludeValue, final boolean pRanked, final int pDays)
 		{
 			this.name = pName;
 			this.table = pTable;
@@ -122,14 +141,27 @@ public final class Retention
 			this.excludeField = pExcludeField;
 			this.excludeValue = pExcludeValue;
 			this.ranked = pRanked;
-			this.skipReferencedRuns = pSkipReferencedRuns;
 			this.days = pDays;
 		}
 
 		Target withDays(final int pDays)
 		{
 			return new Target(this.name, this.table, this.dateField, this.restriction, this.statusField, this.statuses, this.excludeField, this.excludeValue, this.ranked,
-				this.skipReferencedRuns, pDays);
+				pDays).groupedBy(this.groupFields).keptWhileNamedBy(this.refTable, this.refField);
+		}
+
+		/** The rows of this table that a row of {@code pTable} names in {@code pField} are never deleted. */
+		Target keptWhileNamedBy(final Path pTable, final Path pField)
+		{
+			this.refTable = pTable;
+			this.refField = pField;
+			return this;
+		}
+
+		Target groupedBy(final Path... pFields)
+		{
+			this.groupFields = pFields;
+			return this;
 		}
 
 		Date limit(final Date pNow)
@@ -179,6 +211,8 @@ public final class Retention
 	static final class Policy
 	{
 		final int days;
+		/** The general age of the data quality and activity tables; 0 when unset. */
+		final int activityDays;
 		final int intervalMinutes;
 		final int batchSize;
 		final int maxRowsPerPass;
@@ -188,10 +222,13 @@ public final class Retention
 		final List<Target> targets = new ArrayList<Target>();
 		/** Per-table ages that were set to something unreadable; their tables are kept, and the startup log says so. */
 		final List<String> unreadable = new ArrayList<String>();
+		/** The tables no age applies to: kept for ever, and named in the startup log. */
+		final List<String> kept = new ArrayList<String>();
 
 		Policy(final Properties pProperties)
 		{
 			this.days = Policy.intOf(pProperties, Retention.DAYS_PROPERTY, 0, 0);
+			this.activityDays = Policy.intOf(pProperties, Retention.ACTIVITY_DAYS_PROPERTY, 0, 0);
 			this.intervalMinutes = Math.max(1, Policy.intOf(pProperties, Retention.PREFIX + "intervalMinutes", Retention.DEFAULT_INTERVAL_MINUTES, Retention.DEFAULT_INTERVAL_MINUTES));
 			this.batchSize = Math.min(Retention.MAX_BATCH_SIZE,
 				Math.max(1, Policy.intOf(pProperties, Retention.PREFIX + "batchSize", Retention.DEFAULT_BATCH_SIZE, Retention.DEFAULT_BATCH_SIZE)));
@@ -200,23 +237,49 @@ public final class Retention
 			final int keep = Policy.intOf(pProperties, Retention.KEEP_SNAPSHOTS_PROPERTY, Retention.DEFAULT_KEEP_SNAPSHOTS, Retention.DEFAULT_KEEP_SNAPSHOTS);
 			this.keepRaised = keep < Retention.MIN_KEEP_SNAPSHOTS;
 			this.keepSnapshots = Math.max(Retention.MIN_KEEP_SNAPSHOTS, keep);
-			this.add(pProperties, "profileSnapshotDays", new Target("ProfileSnapshot", CatalogPaths.PROFILE_SNAPSHOT, CatalogPaths.ProfileSnapshot.PROFILE_DATE, null, null, null,
-				null, null, true, false, 0));
-			this.add(pProperties, "runDays", new Target("Run", CatalogPaths.RUN, CatalogPaths.Run.ENDED_AT, Policy.anyOf("./status", Retention.FINISHED_RUN_STATUSES),
-				CatalogPaths.Run.STATUS, Retention.FINISHED_RUN_STATUSES, null, null, false, true, 0));
-			this.add(pProperties, "alertDays", new Target("Alert", CatalogPaths.ALERT, CatalogPaths.Alert.ACKNOWLEDGED_AT, "./status='ACKNOWLEDGED' and not(./kind='SLA')",
-				CatalogPaths.Alert.STATUS, Collections.singletonList("ACKNOWLEDGED"), CatalogPaths.Alert.KIND, "SLA", false, false, 0));
-			this.add(pProperties, "termSuggestionDays", new Target("TermSuggestion", CatalogPaths.TERM_SUGGESTION, CatalogPaths.TermSuggestion.SUGGESTED_AT,
-				"./status='SUPERSEDED'", CatalogPaths.TermSuggestion.STATUS, Collections.singletonList("SUPERSEDED"), null, null, false, false, 0));
-			this.add(pProperties, "columnSampleDays", new Target("ColumnSample", CatalogPaths.COLUMN_SAMPLE, CatalogPaths.ColumnSample.SAMPLED_AT, "./processed=true",
-				CatalogPaths.ColumnSample.PROCESSED, Collections.singletonList("true"), null, null, false, false, 0));
+			this.add(pProperties, "profileSnapshotDays", this.days, new Target("ProfileSnapshot", CatalogPaths.PROFILE_SNAPSHOT, CatalogPaths.ProfileSnapshot.PROFILE_DATE, null, null, null,
+				null, null, true, 0).groupedBy(CatalogPaths.ProfileSnapshot.COLUMN));
+			this.add(pProperties, "runDays", this.days, new Target("Run", CatalogPaths.RUN, CatalogPaths.Run.ENDED_AT, Policy.anyOf("./status", Retention.FINISHED_RUN_STATUSES),
+				CatalogPaths.Run.STATUS, Retention.FINISHED_RUN_STATUSES, null, null, false, 0).keptWhileNamedBy(CatalogPaths.LINEAGE_EDGE, CatalogPaths.LineageEdge.RUN));
+			this.add(pProperties, "alertDays", this.days, new Target("Alert", CatalogPaths.ALERT, CatalogPaths.Alert.ACKNOWLEDGED_AT, "./status='ACKNOWLEDGED' and not(./kind='SLA')",
+				CatalogPaths.Alert.STATUS, Collections.singletonList("ACKNOWLEDGED"), CatalogPaths.Alert.KIND, "SLA", false, 0));
+			this.add(pProperties, "termSuggestionDays", this.days, new Target("TermSuggestion", CatalogPaths.TERM_SUGGESTION, CatalogPaths.TermSuggestion.SUGGESTED_AT,
+				"./status='SUPERSEDED'", CatalogPaths.TermSuggestion.STATUS, Collections.singletonList("SUPERSEDED"), null, null, false, 0));
+			this.add(pProperties, "columnSampleDays", this.days, new Target("ColumnSample", CatalogPaths.COLUMN_SAMPLE, CatalogPaths.ColumnSample.SAMPLED_AT, "./processed=true",
+				CatalogPaths.ColumnSample.PROCESSED, Collections.singletonList("true"), null, null, false, 0));
+			// 2026-11-30: the data quality history and the page-view log. The history tables keep the newest N rows of
+			// each rule, scope or asset whatever their age (keepProfileSnapshots, never below 30): sparklines, trends and the volume
+			// band read them. 2026-12-01: these tables take the activity age (or their own), never the general one: see the class comment.
+			this.add(pProperties, "dqRuleRunDays", this.activityDays, new Target("DQRuleRun", CatalogPaths.DQ_RULE_RUN, CatalogPaths.DQRuleRun.EXECUTED_AT, null, null, null, null, null,
+				true, 0).groupedBy(CatalogPaths.DQRuleRun.OCCURRENCE));
+			this.add(pProperties, "dqScoreSnapshotDays", this.activityDays, new Target("DQScoreSnapshot", CatalogPaths.DQ_SCORE_SNAPSHOT, CatalogPaths.DQScoreSnapshot.DAY, null, null,
+				null, null, null, true, 0).groupedBy(CatalogPaths.DQScoreSnapshot.SCOPE, CatalogPaths.DQScoreSnapshot.SCOPE_KEY));
+			this.add(pProperties, "assetVolumeSnapshotDays", this.activityDays, new Target("AssetVolumeSnapshot", CatalogPaths.ASSET_VOLUME_SNAPSHOT, CatalogPaths.AssetVolumeSnapshot.DAY,
+				null, null, null, null, null, true, 0).groupedBy(CatalogPaths.AssetVolumeSnapshot.ASSET));
+			// closed tickets only (resolved or accepted), by the date they were closed; an open ticket is never deleted, nor one an alert still names
+			this.add(pProperties, "dqIssueDays", this.activityDays, new Target("DQIssue", CatalogPaths.DQ_ISSUE, CatalogPaths.DQIssue.RESOLVED_AT,
+				Policy.anyOf("./status", Retention.CLOSED_ISSUE_STATUSES), CatalogPaths.DQIssue.STATUS, Retention.CLOSED_ISSUE_STATUSES, null, null, false, 0)
+					.keptWhileNamedBy(CatalogPaths.ALERT, CatalogPaths.Alert.DQ_ISSUE));
+			this.add(pProperties, "pipelineGateCheckDays", this.activityDays, new Target("PipelineGateCheck", CatalogPaths.PIPELINE_GATE_CHECK, CatalogPaths.PipelineGateCheck.CHECKED_AT,
+				null, null, null, null, null, false, 0));
+			this.add(pProperties, "assetViewDays", this.activityDays, new Target("AssetView", CatalogPaths.ASSET_VIEW, CatalogPaths.AssetView.VIEWED_AT, null, null, null, null, null, false, 0));
+			// second review of #16: the asset change log grows by one row per created or changed asset and nothing rereads an old row
+			this.add(pProperties, "assetAuditLogDays", this.activityDays, new Target("AssetAuditLog", CatalogPaths.ASSET_AUDIT_LOG, CatalogPaths.AssetAuditLog.CHANGED_AT, null, null, null,
+				null, null, false, 0));
+			// 2026-12-01: the automation log (one row per firing of a rule) and the notification of each firing (an alert with a key of its
+			// own, so never found again by a later firing), acknowledged or not
+			this.add(pProperties, "automationRunDays", this.activityDays, new Target("AutomationRun", CatalogPaths.AUTOMATION_RUN, CatalogPaths.AutomationRun.FIRED_AT, null, null, null,
+				null, null, false, 0));
+			this.add(pProperties, "automationAlertDays", this.activityDays, new Target("AutomationAlert", CatalogPaths.ALERT, CatalogPaths.Alert.CREATED_AT, "./kind='AUTOMATION'",
+				CatalogPaths.Alert.KIND, Collections.singletonList("AUTOMATION"), null, null, false, 0));
 		}
 
-		private void add(final Properties pProperties, final String pKey, final Target pTemplate)
+		/** {@code pGroupDays}: the general age of the table's group ({@link #days} or {@link #activityDays}), its age when it has none of its own. */
+		private void add(final Properties pProperties, final String pKey, final int pGroupDays, final Target pTemplate)
 		{
 			final String raw = pProperties.getProperty(Retention.PREFIX + pKey);
 			// An age that cannot be read keeps the table: a typing mistake must not delete at the general age what its author meant to keep longer.
-			final int tableDays = Policy.intOf(pProperties, Retention.PREFIX + pKey, this.days, 0);
+			final int tableDays = Policy.intOf(pProperties, Retention.PREFIX + pKey, pGroupDays, 0);
 			if (tableDays == 0 && raw != null && !raw.trim().isEmpty() && !"0".equals(raw.trim()))
 			{
 				this.unreadable.add(Retention.PREFIX + pKey + "=" + raw.trim());
@@ -224,6 +287,10 @@ public final class Retention
 			if (tableDays > 0)
 			{
 				this.targets.add(pTemplate.withDays(tableDays));
+			}
+			else
+			{
+				this.kept.add(pTemplate.name);
 			}
 		}
 
@@ -257,6 +324,7 @@ public final class Retention
 			}
 			return sb + "; ProfileSnapshot keeps the newest " + this.keepSnapshots + " of each column" + (this.keepRaised ? " (raised to the floor of " + Retention.MIN_KEEP_SNAPSHOTS + ")" : "")
 				+ "; every " + this.intervalMinutes + " min, " + this.batchSize + " rows per transaction, at most " + this.maxRowsPerPass + " rows per table and per pass"
+				+ (this.kept.isEmpty() ? "" : "; kept for ever (no age applies): " + this.kept)
 				+ (this.unreadable.isEmpty() ? "" : "; NOT purged because their age cannot be read: " + this.unreadable);
 		}
 
@@ -309,8 +377,8 @@ public final class Retention
 		final Policy policy = new Policy(System.getProperties());
 		if (!policy.isEnabled())
 		{
-			LoggingCategory.getKernel().info("[data-catalog] retention is off (" + Retention.DAYS_PROPERTY + " unset or 0): profile snapshots, runs, alerts, superseded term suggestions"
-				+ " and processed samples are kept for ever" + (policy.unreadable.isEmpty() ? "" : "; ages that cannot be read, so not applied: " + policy.unreadable));
+			LoggingCategory.getKernel().info("[data-catalog] retention is off (" + Retention.DAYS_PROPERTY + " and " + Retention.ACTIVITY_DAYS_PROPERTY
+				+ " unset or 0, no table age set): kept for ever: " + policy.kept + (policy.unreadable.isEmpty() ? "" : "; ages that cannot be read, so not applied: " + policy.unreadable));
 			return;
 		}
 		LoggingCategory.getKernel().info("[data-catalog] retention: " + policy.describe());
@@ -469,7 +537,12 @@ public final class Retention
 	{
 		final List<AdaptationName> doomed = new ArrayList<AdaptationName>();
 		final Request request = pTable.createRequest();
-		request.setSortCriteria(new RequestSortCriteria().add(CatalogPaths.ProfileSnapshot.COLUMN, true).add(CatalogPaths.ProfileSnapshot.PROFILE_DATE, false));
+		final RequestSortCriteria sort = new RequestSortCriteria();
+		for (final Path g : pTarget.groupFields)
+		{
+			sort.add(g, true);
+		}
+		request.setSortCriteria(sort.add(pTarget.dateField, false));
 		final RequestResult rows = request.execute();
 		try
 		{
@@ -477,10 +550,10 @@ public final class Retention
 			int rank = 0;
 			for (Adaptation row = rows.nextAdaptation(); row != null && doomed.size() < pPolicy.maxRowsPerPass; row = rows.nextAdaptation())
 			{
-				final String key = row.getString(CatalogPaths.ProfileSnapshot.COLUMN);
+				final String key = Retention.groupKey(row, pTarget.groupFields);
 				if (key == null)
 				{
-					// a snapshot that names no column cannot be ranked: left alone
+					// a row that names no group (no column, no rule...) cannot be ranked: left alone
 					continue;
 				}
 				if (!key.equals(column))
@@ -489,7 +562,7 @@ public final class Retention
 					rank = 0;
 				}
 				rank++;
-				if (Retention.snapshotMayGo(rank, row.getDate(CatalogPaths.ProfileSnapshot.PROFILE_DATE), pNow, pTarget.days, pPolicy.keepSnapshots))
+				if (Retention.snapshotMayGo(rank, Retention.dateOf(row.get(pTarget.dateField)), pNow, pTarget.days, pPolicy.keepSnapshots))
 				{
 					doomed.add(row.getAdaptationName());
 				}
@@ -502,10 +575,32 @@ public final class Retention
 		return doomed;
 	}
 
+	/** The group of a ranked row; null when one of its fields is empty. */
+	static String groupKey(final Adaptation pRow, final Path[] pFields)
+	{
+		final StringBuilder b = new StringBuilder();
+		for (final Path f : pFields)
+		{
+			final Object v = pRow.get(f);
+			if (v == null || String.valueOf(v).isEmpty())
+			{
+				return null;
+			}
+			b.append(String.valueOf(v).length()).append(':').append(v).append('|');
+		}
+		return b.toString();
+	}
+
+	/** A date or dateTime value (a day field reads as a Date too). */
+	static Date dateOf(final Object pValue)
+	{
+		return pValue instanceof Date ? (Date) pValue : null;
+	}
+
 	/** At most {@code pMax} rows of the table that the target allows to delete. */
 	private static List<AdaptationName> select(final Adaptation pDataset, final AdaptationTable pTable, final Target pTarget, final Date pNow, final int pMax)
 	{
-		final Set<String> skip = pTarget.skipReferencedRuns ? Retention.referencedRuns(pDataset) : Collections.<String> emptySet();
+		final Set<String> skip = pTarget.refTable != null ? Retention.named(pDataset, pTarget.refTable, pTarget.refField) : Collections.<String> emptySet();
 		if (!Retention.predicateRefused)
 		{
 			try
@@ -562,21 +657,26 @@ public final class Retention
 		return doomed;
 	}
 
-	/** The runs a lineage edge still names as its last run; one read of the edges that have one. */
-	private static Set<String> referencedRuns(final Adaptation pDataset)
+	/** The keys that the rows of {@code pTable} name in {@code pField} (the runs an edge names as its last run, the tickets an alert names); one read of the rows that name one. */
+	private static Set<String> named(final Adaptation pDataset, final Path pTable, final Path pField)
 	{
 		final Set<String> keys = new HashSet<String>();
-		final Request request = pDataset.getTable(CatalogPaths.LINEAGE_EDGE).createRequest();
-		request.setXPathFilter("osd:is-not-null(./run)");
+		final com.orchestranetworks.schema.SchemaNode table = pDataset.getSchemaNode().getNode(pTable);
+		if (table == null || table.getTableOccurrenceRootNode().getNode(pField) == null)
+		{
+			return keys; // a model without that table or field: nothing names anything
+		}
+		final Request request = pDataset.getTable(pTable).createRequest();
+		request.setXPathFilter("osd:is-not-null(" + pField.format() + ")");
 		final RequestResult rows = request.execute();
 		try
 		{
-			for (Adaptation edge = rows.nextAdaptation(); edge != null; edge = rows.nextAdaptation())
+			for (Adaptation row = rows.nextAdaptation(); row != null; row = rows.nextAdaptation())
 			{
-				final String run = edge.getString(CatalogPaths.LineageEdge.RUN);
-				if (run != null)
+				final String key = row.getString(pField);
+				if (key != null)
 				{
-					keys.add(run);
+					keys.add(key);
 				}
 			}
 		}

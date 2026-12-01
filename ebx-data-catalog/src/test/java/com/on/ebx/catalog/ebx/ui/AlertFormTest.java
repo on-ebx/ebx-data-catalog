@@ -14,7 +14,7 @@ public final class AlertFormTest {
   if(!layout.readOnlyRecord())throw new AssertionError("The Other panel would be the one editable panel");
   Set<Path> expected=new HashSet<Path>();
   for(String field:Arrays.asList("kind","severity","asset","column","title","message","recipients","status",
-    "createdAt","sentAt","acknowledgedBy","acknowledgedAt","workflowInstance"))expected.add(Path.parse("./"+field));
+    "createdAt","sentAt","acknowledgedBy","acknowledgedAt","workflowInstance","feedback","dqIssue"))expected.add(Path.parse("./"+field));
   if(!actual.equals(expected))throw new AssertionError("Alert form fields "+actual);
   // a title of 255 and a message of 4000 characters need the full width, not half a card
   for(CatalogForm.Section section:layout.sections) {

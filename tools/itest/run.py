@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Integration suite of the data catalog module (audit D-17), run by tools/itest.sh against a DISPOSABLE or STAGING
+"""Integration suite of the data catalog module, run by tools/itest.sh against a DISPOSABLE or STAGING
 instance. See docs/OPERATIONS.md, section "Integration tests".
 
 Environment: EBX_AUTH (user:password of an EBX administrator, REQUIRED), EBX_AUTH_NOROLE (an account without any catalog
@@ -370,7 +370,7 @@ def s4_rights(ctx, rep):
         r = nr.get(L.CATALOG + "/v1/lineage/neighbors?asset=%s&direction=up" % q(e["a_out"], safe=""))
         if data_visible:
             rep.check(r.status == 200, "CONSUME: GET /lineage/neighbors answers 200", "CONSUME: neighbors answers %d: %s" % (r.status, r.excerpt()))
-        # audit D2-01: a column an EBX record rule hides from the account is neither named nor counted by the attribute view.
+        # A column an EBX record rule hides from the account is neither named nor counted by the attribute view.
         # The rule is the operator's (no REST route writes one): hide the scratch column "total amount" (key = <out asset key>.total amount)
         # from EBX_AUTH_NOROLE with a record rule on Column, then set EBX_ITEST_HIDDEN_COLUMN=1.
         if data_visible:

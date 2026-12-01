@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reads the pin file and the OSV answers for tools/deps_check.sh (audit X3-08). Standard library only; no network (curl does that)."""
+"""Reads the pin file and the OSV answers for tools/deps_check.sh Standard library only; no network (curl does that)."""
 import argparse
 import datetime
 import json

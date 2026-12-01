@@ -17,7 +17,7 @@
   'use strict';
   if (g.ftdcStore) return;
   // every prefix the module uses; a new screen adds its own here, and its keys are purged like the others
-  var PREFIXES = ['ftdcOrigin', 'ftcxFilter', 'ftServiceReturn', 'ftcxView', 'ftcxMoreOpen', 'ftcxRail', 'ftg'];
+  var PREFIXES = ['ftdcOrigin', 'ftcxFilter', 'ftServiceReturn', 'ftcxView', 'ftcxMoreOpen', 'ftcxRail', 'ftg', 'ftErdPos'];
   function area(kind) {
     try { return kind === 'local' ? g.localStorage : g.sessionStorage; } catch (e) { return null; }
   }

@@ -71,8 +71,8 @@ public final class Lineage
 		return Lineage.bounded(Lineage.downstream(pDataset, Collections.singletonList(pColumn), Collections.<Adaptation> emptyList(), Lineage.MAX_IMPACTS));
 	}
 
-	/** Everything fed, directly or transitively, by the asset (asset-level edges only), within the same bounds. */
-	public static List<Impact> downstreamOfAsset(final Adaptation pDataset, final Adaptation pAsset)
+	/** What the asset feeds through table-level edges only (a column change with no column-level lineage of its own), within the same bounds. */
+	public static List<Impact> downstreamOfAssetTableLevel(final Adaptation pDataset, final Adaptation pAsset)
 	{
 		return Lineage.bounded(Lineage.downstream(pDataset, Collections.<Adaptation> emptyList(), Collections.singletonList(pAsset), Lineage.MAX_IMPACTS));
 	}
@@ -94,6 +94,28 @@ public final class Lineage
 			}
 		}
 		return pImpacts;
+	}
+
+	public static List<Impact> downstreamOfAsset(final Adaptation pDataset, final Adaptation pAsset)
+	{
+		// 2026-11-26: a change to an asset reaches whatever its columns feed too; most lineage is column to column
+		// (Companies: 67 downstream edges, none at table level), so starting from the asset alone found nothing
+		final List<Adaptation> columns = new ArrayList<Adaptation>();
+		final com.onwbp.adaptation.Request q = pDataset.getTable(CatalogPaths.COLUMN).createRequest();
+		q.setXPathFilter("./asset='" + pAsset.getOccurrencePrimaryKey().format().replace("'", "''") + "'");
+		final com.onwbp.adaptation.RequestResult r = q.execute();
+		try
+		{
+			for (Adaptation c; (c = r.nextAdaptation()) != null;)
+			{
+				columns.add(c);
+			}
+		}
+		finally
+		{
+			r.close();
+		}
+		return Lineage.bounded(Lineage.downstream(pDataset, columns, Collections.singletonList(pAsset), Lineage.MAX_IMPACTS));
 	}
 
 	/**

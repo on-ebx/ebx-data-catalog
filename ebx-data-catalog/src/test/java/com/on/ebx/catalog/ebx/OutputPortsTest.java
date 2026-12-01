@@ -49,7 +49,7 @@ public final class OutputPortsTest
 		check(OutputPorts.problem("TABLE", "210", "SCHEMA") == null, "mapping and schema set: publishable");
 		check(OutputPorts.problem((com.onwbp.adaptation.Adaptation) null) != null, "an unknown port is never publishable");
 
-		// audit D-19: the cap of rows per table
+		// the cap of rows per table
 		check(OutputPorts.maxRecords(null, null) == 10000, "no setting at all: the historical 10,000");
 		check(OutputPorts.maxRecords(null, "") == 10000 && OutputPorts.maxRecords(Integer.valueOf(0), "  ") == 10000, "blank or zero is no setting");
 		check(OutputPorts.maxRecords(Integer.valueOf(50000), null) == 50000, "the port's own cap");

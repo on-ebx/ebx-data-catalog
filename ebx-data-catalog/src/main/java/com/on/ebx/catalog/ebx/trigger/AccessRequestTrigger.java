@@ -101,6 +101,7 @@ public final class AccessRequestTrigger extends TableTrigger
 	@Override
 	public void handleBeforeModify(final BeforeModifyOccurrenceContext pContext) throws OperationException
 	{
+		final ValueContextForUpdate row = pContext.getOccurrenceContextForUpdate();
 		final ValueChange account = pContext.getChanges().getChange(CatalogPaths.AccessRequest.DB_USER);
 		if (account != null && account.getValueAfter() != null)
 		{
@@ -116,7 +117,6 @@ public final class AccessRequestTrigger extends TableTrigger
 		{
 			return;
 		}
-		final ValueContextForUpdate row = pContext.getOccurrenceContextForUpdate();
 		final String status = String.valueOf(change.getValueAfter());
 		if ("GRANTED".equals(status) && row.getValue(CatalogPaths.AccessRequest.GRANTED_AT) == null
 			|| ("REVOKED".equals(status) || "EXPIRED".equals(status)) && row.getValue(CatalogPaths.AccessRequest.REVOKED_AT) == null)
@@ -148,6 +148,7 @@ public final class AccessRequestTrigger extends TableTrigger
 		{
 			return;
 		}
+		AccessRequestTrigger.closeDecisionAlerts(pContext);
 		final ValueChange status = pContext.getChanges().getChange(CatalogPaths.AccessRequest.STATUS);
 		if (status != null && AccessRequests.NOT_ROUTED.equals(status.getValueBefore()) && "PENDING".equals(status.getValueAfter()))
 		{
@@ -251,5 +252,49 @@ public final class AccessRequestTrigger extends TableTrigger
 	public void handleAfterModify(final AfterModifyOccurrenceContext pContext) throws OperationException
 	{
 		com.on.ebx.catalog.ebx.ModuleWrites.privileged(pContext.getProcedureContext(), () -> this.afterModify(pContext));
+	}
+
+	/**
+	 * 2026-11-26: once a request is decided, the alert that asked for the decision is closed (it went on saying the request
+	 * needed a decision, and the asset counted it as open).
+	 */
+	private static void closeDecisionAlerts(final AfterModifyOccurrenceContext pContext) throws OperationException
+	{
+		final ValueChange change = pContext.getChanges().getChange(CatalogPaths.AccessRequest.STATUS);
+		if (change == null || !"PENDING".equals(change.getValueBefore()) || "PENDING".equals(change.getValueAfter()))
+		{
+			return;
+		}
+		final com.onwbp.adaptation.Adaptation request = pContext.getAdaptationOccurrence();
+		final com.onwbp.adaptation.Adaptation dataset = request.getContainer();
+		final com.onwbp.adaptation.Request q = dataset.getTable(CatalogPaths.ALERT).createRequest();
+		q.setXPathFilter("./kind='ACCESS' and ./status!='ACKNOWLEDGED'");
+		// the alert key is ACCESS|subject|request <id>|<responsible>|<route> (Stewardship.notifyByAlert, audit D-07)
+		final String marker = "|request " + request.getOccurrencePrimaryKey().format() + "|";
+		final java.util.List<com.onwbp.adaptation.Adaptation> alerts = new java.util.ArrayList<com.onwbp.adaptation.Adaptation>();
+		final com.onwbp.adaptation.RequestResult r = q.execute();
+		try
+		{
+			for (com.onwbp.adaptation.Adaptation a; (a = r.nextAdaptation()) != null;)
+			{
+				if (String.valueOf(a.getString(CatalogPaths.Alert.ALERT_KEY)).contains(marker))
+				{
+					alerts.add(a);
+				}
+			}
+		}
+		finally
+		{
+			r.close();
+		}
+		final com.orchestranetworks.service.ProcedureContext ctx = pContext.getProcedureContext();
+		for (final com.onwbp.adaptation.Adaptation a : alerts)
+		{
+			final com.orchestranetworks.service.ValueContextForUpdate u = ctx.getContext(a.getAdaptationName());
+			u.setValue("ACKNOWLEDGED", CatalogPaths.Alert.STATUS);
+			u.setValue("decision: " + change.getValueAfter(), CatalogPaths.Alert.ACKNOWLEDGED_BY);
+			u.setValue(new java.util.Date(), CatalogPaths.Alert.ACKNOWLEDGED_AT);
+			ctx.doModifyContent(a, u);
+		}
 	}
 }

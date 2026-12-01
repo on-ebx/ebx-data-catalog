@@ -1,12 +1,14 @@
 // Runs a node-style test script (CommonJS, fs/path/vm/assert/process.argv) with macOS's JavaScriptCore, for a machine without `node`.
-// Audit D3-04: the offline checks of tools/test_*.cjs could not run on the workstation that builds the packages.
 //   osascript -l JavaScript tools/js_shim.js <script.cjs> [args...]       (tools/run_js.sh picks this or node)
 // It is NOT a node: it provides only what the checks use (require of fs, path, vm, assert and relative files; process.argv/exitCode/exit;
 // console; timers; URL and URLSearchParams; a vm whose "context" is the object handed in). A check that needs more fails with a
 // ReferenceError or a message, never with a silent pass. The exit status is the check's: 0 when it passes, 1 when it throws or sets
 // process.exitCode, process.exit(n) as written.
+// It uses NO direct eval: under osascript the global `eval` (and `Function`) may be functions of the host, not the engine's own, and a
+// call to such an `eval` runs in the global scope, whatever surrounds it (see the vm section).
 ObjC.import('Foundation');
 ObjC.import('stdlib');
+ObjC.import('JavaScriptCore');
 
 var G = (function () { return this; })() || globalThis;
 
@@ -61,13 +63,15 @@ function deepEq(a, b) {
 	}
 	return true;
 }
-function assertShim(value, message) { if (!value) throw AssertionError(message === undefined ? 'The expression evaluated to a falsy value' : (message instanceof Error ? message.message : message)); }
+// the value vm hands back for a script whose completion value it cannot give (see the vm section): an assertion on it is refused
+function given(a, b) { if (a === NO_VALUE || b === NO_VALUE) throw new Error(NO_VALUE_MESSAGE); }
+function assertShim(value, message) { given(value); if (!value) throw AssertionError(message === undefined ? 'The expression evaluated to a falsy value' : (message instanceof Error ? message.message : message)); }
 assertShim.ok = assertShim;
-assertShim.equal = function (a, b, message) { if (!(a == b)) throw AssertionError(message || ('Expected values to be loosely equal:\n' + show(a) + '\n\nshould equal\n\n' + show(b))); };
-assertShim.notEqual = function (a, b, message) { if (a == b) throw AssertionError(message || ('Expected "actual" to be loosely unequal to: ' + show(b))); };
-assertShim.strictEqual = function (a, b, message) { if (a !== b) throw AssertionError(message || ('Expected values to be strictly equal:\n' + show(a) + '\n\nshould equal\n\n' + show(b))); };
-assertShim.notStrictEqual = function (a, b, message) { if (a === b) throw AssertionError(message || ('Expected "actual" to be strictly unequal to: ' + show(b))); };
-assertShim.deepEqual = function (a, b, message) { if (!deepEq(a, b)) throw AssertionError(message || ('Expected values to be loosely deep-equal:\n' + show(a) + '\n\nshould loosely deep-equal\n\n' + show(b))); };
+assertShim.equal = function (a, b, message) { given(a, b); if (!(a == b)) throw AssertionError(message || ('Expected values to be loosely equal:\n' + show(a) + '\n\nshould equal\n\n' + show(b))); };
+assertShim.notEqual = function (a, b, message) { given(a, b); if (a == b) throw AssertionError(message || ('Expected "actual" to be loosely unequal to: ' + show(b))); };
+assertShim.strictEqual = function (a, b, message) { given(a, b); if (a !== b) throw AssertionError(message || ('Expected values to be strictly equal:\n' + show(a) + '\n\nshould equal\n\n' + show(b))); };
+assertShim.notStrictEqual = function (a, b, message) { given(a, b); if (a === b) throw AssertionError(message || ('Expected "actual" to be strictly unequal to: ' + show(b))); };
+assertShim.deepEqual = function (a, b, message) { given(a, b); if (!deepEq(a, b)) throw AssertionError(message || ('Expected values to be loosely deep-equal:\n' + show(a) + '\n\nshould loosely deep-equal\n\n' + show(b))); };
 assertShim.deepStrictEqual = assertShim.deepEqual;
 
 // ---- path ------------------------------------------------------------------------------------------------------------------
@@ -188,20 +192,148 @@ Object.defineProperty(URLShim.prototype, 'href', { get: function () { return thi
 URLShim.prototype.toString = function () { return this.href; };
 
 // ---- vm: a "context" is the object handed in; its properties are the globals of the code run in it -------------------------
-// The code runs in a direct eval inside with(context): free names resolve to the context, then to the real globals. `var` and function
-// declarations of the code are published on the context as live accessors (a check reads context.positions after the script ran);
-// `let`/`const`/`class` stay private to the evaluation, as in a module - a check that must reach them appends
+// The script is compiled as the body of a function that sits inside with(context): its free names resolve to its own declarations,
+// then to the context, then to the real globals. Its `var` and function declarations are published on the context as live accessors
+// once it has run (a check reads context.positions after the script ran); `let`/`const`/`class` stay private to the evaluation, as
+// in a module - a check that must reach them appends
 //   this.__evalIn = function (c) { return eval(c); };
 // to the script (the same line works under node's vm).
+//
+// Why no direct eval (until 2026-11 this was `with (context) { eval(code) }`): on macOS 27.2.1 the `eval` osascript gives a script
+// is a function of the host (eval.name is '', eval.length 0; the same for `Function`), so `eval(x)` is never the engine's direct
+// eval: it runs x in the global scope and sees neither the with(context) around it nor a local variable. What follows from that:
+//   - the line above is recognised as written (spaces and the parameter's name are free) and served by this file: the text it is
+//     given runs in the script's scope, through accessors on every name of the script. Any other eval() in a script run here throws;
+//   - the value returned is the script's when the script is ONE expression (`a + b`, a call); for a script of several statements
+//     the completion value cannot be had, and what is returned throws at any use (NO_VALUE) instead of reading as undefined;
+//   - the script is first parsed as a script, unrun, in a scratch JavaScriptCore context, so that what node refuses (a `return`
+//     outside a function, a redeclared `let`) is refused here too although a function body would take it.
+// Known differences, all on the loud side or as before: a name that this file itself defines globally (`run`, `show`, `timers`...)
+// is not published; a script's `var` left undefined is not published; a name of the script that holds nothing is a ReferenceError
+// under `typeof` inside __evalIn.
+var EngineFunction = (function () { }).constructor; // the engine's own Function constructor, whatever the global `Function` is
+var BLANK = '(?:\\s+|\\/\\/[^\\n]*(?:\\n|$)|\\/\\*[\\s\\S]*?\\*\\/)';
+var STRICT_SCRIPT = new RegExp('^' + BLANK + '*([\'"])use strict\\1');
+var LEADING_BLANK = new RegExp('^' + BLANK + '+');
+var NOT_AN_EXPRESSION = /^(?:\{|function\b|class\b|async\s+function\b|let\s*\[)/; // what an expression statement cannot start with
+var EVAL_IN_LINE = /\bthis\s*\.\s*__evalIn\s*=\s*function\s*\(\s*([A-Za-z_$][\w$]*)\s*\)\s*\{\s*return\s+eval\s*\(\s*\1\s*\)\s*;?\s*\}/;
+var SYNTAX_OK = 'js-shim-syntax-ok';
+var NO_VALUE_MESSAGE = 'js_shim.js: vm gives the value of a script only when the script is one expression. This one is several statements: '
+	+ 'its completion value cannot be had under osascript (no direct eval, see the vm section of tools/js_shim.js). Read a variable from the context, or run the check with node.';
+var NO_VALUE = (function () {
+	var refuse = function () { throw new Error(NO_VALUE_MESSAGE); }, traps = {};
+	['get', 'set', 'has', 'apply', 'construct', 'ownKeys', 'getOwnPropertyDescriptor', 'defineProperty', 'deleteProperty',
+		'getPrototypeOf', 'setPrototypeOf', 'isExtensible', 'preventExtensions'].forEach(function (trap) { traps[trap] = refuse; });
+	return new Proxy(function () { }, traps);
+})();
+function noEval() {
+	throw new Error('js_shim.js: eval() inside a script run through vm is not available under osascript (its eval is not the engine\'s direct eval). '
+		+ 'The one form served is the line   this.__evalIn = function (c) { return eval(c); };   appended to the script; or run the check with node.');
+}
+
+// Parses the text as a script without running it: in a context of its own, behind a throw. Declarations are instantiated there, nothing else.
+function checkScriptSyntax(code, strict) {
+	var scratch = $.JSContext.alloc.init;
+	scratch.evaluateScript((strict ? '"use strict";' : '') + 'throw "' + SYNTAX_OK + '";' + code);
+	var thrown = scratch.exception;
+	var text = thrown && !thrown.isNil() ? String(ObjC.unwrap(thrown.description)) : '(no answer from the scratch context)';
+	if (text === SYNTAX_OK) return;
+	if (!/^SyntaxError\b/.test(text)) throw new Error('js_shim.js: the script given to vm could not be parsed: ' + text);
+	var line = 0;
+	try { line = thrown.objectForKeyedSubscript('line').toInt32; } catch (e) { }
+	throw new SyntaxError(text.replace(/^SyntaxError:\s*/, '') + (line ? ' (line ' + line + ' of the script given to vm)' : ''));
+}
+
+// The three closures that reach one name from inside the script's scope: what typeof says, its value, an assignment.
+function closuresOf(name) {
+	return '["' + name + '",function(){return typeof ' + name + ';},function(){return ' + name + ';},function(__jsShimValue__){' + name + '=__jsShimValue__;}]';
+}
+var usableNames = { sloppy: Object.create(null), strict: Object.create(null) };
+function usableName(name, strict) {
+	var known = usableNames[strict ? 'strict' : 'sloppy'];
+	if (known[name] === undefined) {
+		// a reserved word (or `eval`, `arguments`, which mean something else inside a closure) is not a name of the script
+		if (name === 'eval' || name === 'arguments') known[name] = false;
+		else try { EngineFunction((strict ? '"use strict";' : '') + 'return ' + closuresOf(name) + ';'); known[name] = true; } catch (e) { known[name] = false; }
+	}
+	return known[name];
+}
+function namesOf(code, strict) {
+	var names = [], seen = Object.create(null);
+	code.replace(/[A-Za-z_$][\w$]*/g, function (n) { if (!seen[n]) { seen[n] = 1; if (usableName(n, strict)) names.push(n); } return n; });
+	return names;
+}
+// `body` becomes a function inside with(context) { with(scope) { ... } }: `this` is the context; `eval` is noEval for the code.
+function compileIn(body, strict) {
+	return EngineFunction('__jsShimWith__', '__jsShimScope__', '__jsShimHook__', 'eval', '__jsShimEvalIn__',
+		'with (__jsShimWith__) { with (__jsShimScope__) { return (function () { ' + (strict ? '"use strict"; ' : '') + body + '\n}).call(this); } }');
+}
+// The function that returns the value of the text when the text is one expression, null when it is statements.
+function compileExpression(code, strict) {
+	var text = code.replace(/;\s*$/, '');
+	if (NOT_AN_EXPRESSION.test(text.replace(LEADING_BLANK, ''))) return null;
+	try { return compileIn('return (\n' + text + '\n);', strict); } catch (e) { if (e instanceof SyntaxError) return null; throw e; }
+}
+
 function runInContext(code, context) {
-	var run = new Function('__ctx__', '__code__', '__names__',
-		'var __r__; with (__ctx__) { __r__ = eval(__code__); }\n'
-		+ '__names__.forEach(function (n) { if (n in __ctx__) return; try { eval("if (typeof " + n + " !== \\"undefined\\") Object.defineProperty(__ctx__, n, { configurable: true, enumerable: true, get: function () { return " + n + "; }, set: function (v) { " + n + " = v; } });"); } catch (e) { } });\n'
-		+ 'return __r__;');
-	// every identifier of the code is a candidate: only those that are a var/function of the evaluation (typeof says so) get published
-	var names = [], seen = {};
-	String(code).replace(/[A-Za-z_$][\w$]*/g, function (n) { if (!seen[n] && !(n in G)) { seen[n] = 1; names.push(n); } return n; });
-	return run.call(context, context, String(code), names);
+	code = String(code);
+	if (context === null || (typeof context !== 'object' && typeof context !== 'function')) throw new TypeError('js_shim.js: vm needs an object as its context');
+	var strict = STRICT_SCRIPT.test(code);
+	checkScriptSyntax(code, strict);
+	var source = code.replace(EVAL_IN_LINE, 'this.__evalIn = __jsShimEvalIn__');
+	// with(context), except while `hidden`: then a name resolves to the script's own declaration or to a real global, never to the context
+	var hidden = false;
+	var scoped = new Proxy(context, { has: function (target, key) { return !hidden && key in target; } });
+	var nothing = Object.create(null);
+
+	var expression = compileExpression(source, strict);
+	if (expression) return expression.call(context, scoped, nothing, null, noEval, noEval);
+
+	var all = namesOf(source, strict);
+	var candidates = all.filter(function (n) { return !(n in G); }); // as before: a name the real globals already have is never published
+	var scope = Object.create(null), lexical = Object.create(null), declared = Object.create(null), own = Object.prototype.hasOwnProperty;
+	// first statement of the script: its declarations exist (function declarations hold their function, `var`s undefined, let/const/class not yet)
+	function hook(entries) {
+		entries.forEach(function (e) { scope[e[0]] = e; });
+		hidden = true;
+		try {
+			all.forEach(function (n) {
+				var e = scope[n];
+				try { if (e[1]() !== 'undefined') return; } catch (notYet) { lexical[n] = true; return; } // typeof throws only on a let/const/class before its line
+				if (!(n in context) || n in G) return;
+				// The context already has a value under this name. If the script declares it (`var n;`), the declaration takes that value,
+				// as a `var` of a node script does with an existing global. Declared or not: an assignment tells (hidden, it cannot reach the context).
+				try { e[3](context[n]); } catch (undeclaredInStrictCode) { return; }
+				if (own.call(G, n)) delete G[n]; // undeclared: sloppy code just made a global of it
+				else declared[n] = true;
+			});
+		} finally { hidden = false; }
+	}
+	var inScope = null;
+	function evalIn(text) {
+		text = String(text);
+		var textStrict = strict || STRICT_SCRIPT.test(text);
+		checkScriptSyntax(text, textStrict);
+		if (inScope === null) {
+			inScope = Object.create(null);
+			all.forEach(function (n) { Object.defineProperty(inScope, n, { configurable: true, enumerable: true, get: scope[n][2], set: scope[n][3] }); });
+		}
+		var one = compileExpression(text, textStrict);
+		if (one) return one.call(context, scoped, inScope, null, noEval, noEval);
+		compileIn(text, textStrict).call(context, scoped, inScope, null, noEval, noEval);
+		return NO_VALUE;
+	}
+	compileIn('__jsShimHook__([' + all.map(closuresOf).join(',') + ']);' + source, strict).call(context, scoped, nothing, hook, noEval, evalIn);
+	// publish what the script declared with `var` or `function`: the accessors read and write the script's own variable
+	hidden = true;
+	try {
+		candidates.forEach(function (n) {
+			var e = scope[n];
+			if (lexical[n] || !(declared[n] || e[1]() !== 'undefined')) return;
+			Object.defineProperty(context, n, { configurable: true, enumerable: true, get: e[2], set: e[3] });
+		});
+	} finally { hidden = false; }
+	return NO_VALUE;
 }
 var vmShim = {
 	createContext: function (context) { return context || {}; },

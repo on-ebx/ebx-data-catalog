@@ -165,15 +165,10 @@ public final class Favorites
 
 	private static Adaptation find(final Adaptation pDataset, final String pLogin, final String pType, final String pKey)
 	{
-		final RequestResult result = pDataset.getTable(CatalogPaths.FAVORITE).createRequestResult(predicate(pLogin, pType, pKey));
-		try
-		{
-			return result.nextAdaptation();
-		}
-		finally
-		{
-			result.close();
-		}
+		final AdaptationTable table = pDataset.getTable(CatalogPaths.FAVORITE);
+		if (table == null) return null;
+		final PrimaryKey pk = table.computePrimaryKey(new Object[] { pLogin, pType, pKey });
+		return table.lookupAdaptationByPrimaryKey(pk);
 	}
 
 	private static boolean targetExists(final Adaptation pDataset, final String pType, final String pKey)

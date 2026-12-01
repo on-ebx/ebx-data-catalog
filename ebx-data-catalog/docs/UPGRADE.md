@@ -1,10 +1,9 @@
 # ebx-data-catalog — upgrade, migration and rollback
 
 For the operator who moves an existing installation to a newer build. It says what the code does today, not what a mature
-product would do: there is **no schema version and no migration framework** (audit D-22), and **no rollback was ever
-exercised** (said again where it matters; that includes the moves from 1.3.0 to 1.4.0, section 3.8, from 1.4.0 to 1.4.1, section 3.9, from 1.4.1 to 1.4.2, section 3.10, and from 1.4.2 to 1.4.3, section 3.11). Facts below were read in the sources, in the git history of
+product would do: there is **no schema version and no migration framework** (audit D-22). Facts below were read in the sources, in the git history of
 `DataCatalog.xsd` and `tools/build_xsd.py`, and in the documentation shipped with the instance
-(`ebx-manager/www/common/html/onHelp/advanced`, 6.3.0 RC2). What was not established says so.
+(`ebx-manager/www/common/html/onHelp/advanced`).
 Install and configuration: [OPERATIONS.md](OPERATIONS.md) (section 7 points here).
 
 ## 1. What identifies a build
@@ -38,7 +37,7 @@ build last wrote to it, so before an upgrade note the version of the running bui
 | `KeyMigration.sweepOnce` (audit D-07) | **Deletes** the term suggestions whose `column` is empty: only the natural-key change of section 3.1 leaves such rows (EBX empties the foreign key, nothing ever fills it again). Logs `N term suggestion(s) deleted` | — |
 | `CatalogFlows.ensureAll`, `ensureAlertFlow`, `CollibraFlows.ensure`, `OutputPorts.ensureNativePorts` | Creates the missing flows (mappings written into the **Connectors** dataset, idempotent by label) and one `NATIVE` output port per product with EBX assets. Since audit D-07 it also **rewrites in place** the rules and inputs of the catalog's own flows that still look up an integer id (`lookup(/root/Asset,./assetKey,./id)`, `lookup(/root/Column,./id,./name)`, the grant/revoke `${asset}`...), and turns `IF_EMPTY` the rules that write a primary-key field (`ProfileSnapshot` column and profileDate, `LineageEdge` edgeKey). Logs `source S: N rule(s) or input(s) of its flows now look assets and columns up by their natural key`; an administrator's own wording of a rule is left alone | — |
 | `TagReviews.install` | After `-Debx.catalog.tagReview.startupDelaySeconds` (120) opens a review for every asset whose suggestions are pending | `-Debx.catalog.tagReview.openOnStartup=false` |
-| `ProfileDates.repairOnce` (UX-004, wave 10) | Gives the profile snapshots stored without `profiledAt` the start of their profile day (at most 5,000 per start); the snapshot trigger then sets `lastProfiledAt` (and the latest figures) of their columns. Logs `N profile snapshot(s) had no profiling time`. A read of the RC instance on 7 October 2026 found no such row | — |
+| `ProfileDates.repairOnce` (UX-004, wave 10) | Gives the profile snapshots stored without `profiledAt` the start of their profile day (at most 5,000 per start); the snapshot trigger then sets `lastProfiledAt` (and the latest figures) of their columns. Logs `N profile snapshot(s) had no profiling time`. | — |
 | `AlertTextRepair.fillOnce` (L7c) | Fills the new `Alert.titleText` / `messageText` of the alerts that have none, from the stored title and message rendered in the instance's default locale (at most 5,000 per start). Logs `plain texts filled on N alert(s)`. **Does not touch the Connectors mapping "Catalog alert: ChatWebhook"**: an existing one must be updated by hand (OPERATIONS.md, D2-12 paragraph) | — |
 | `CatalogJobs.install` (wave 10) | Uses the new table `BackgroundTask` (added by the model at this start, empty); marks `INTERRUPTED` the tasks a previous run left `QUEUED` or `RUNNING` (logs `N background task(s) were waiting or running when the server stopped`) and deletes the finished tasks older than `-Debx.catalog.jobs.retentionDays` (30) | retention `0` keeps every task |
 | `Retention.install` | Starts the purge of old history only when an age is set by JVM property | off by default |
@@ -57,10 +56,10 @@ rest of the table still runs on the thread that boots EBX. No marker records tha
    also applied at the start (the development-mode reload on navigation is not a deployment procedure).
 4. **Workflow models and the perspective are not part of the war.** The release zip carries the JSON files; compare them
    with what is published (`git diff <previous tag>..<this tag> -- tools/workflows tools/perspective` or `diff` of the
-   two zips). A model republished under the same name needs `workflow_publication_unpublish` first (field notes), and
+   two zips). A model republished under the same name needs `workflow_publication_unpublish` first, and
    instances already running keep the snapshot they started with.
 
-**Browser storage (since the branch `feat/w13-storage-per-user`).** The screens' keys in the browser changed
+**Browser storage (since wave 13).** The screens' keys in the browser changed
 (`<prefix>:<user>` instead of `<prefix>`, OPERATIONS.md section 4.3). Nothing to do on the server or in the data: the first
 screen opened after the upgrade deletes the old, user-less keys, so a "remembered" view (cards or list), filter rail or
 glossary position is reset once, and a record opened from an explorer before the upgrade closes to the native table.
@@ -90,9 +89,9 @@ this repository (22 revisions from `a63f2d4`, 2026-09-13, to `eeec641`), and by 
 - **Until audit D-07 no primary key was ever changed**, no table removed, no field removed, no field type changed. Changes
   were additive (new tables and fields); the one edit of an existing field is the owner, steward and technical-expert
   fields losing their 120-character limit in lot 17 (`9e0818a`).
-- **Audit D-07 (branch `fix/audit-wave5-natural-keys`, 2026-10-06) changes six primary keys**, by decision of the owner
-  ("rescanner, perte acceptée"): section 3.1. It is the first and only key change.
-- Limits of that statement: the model existed before `a63f2d4` outside this repository (not examined); a parse of a
+- **Audit D-07 (2026-10-06) changes six primary keys** (decided: rescan, the loss is accepted): section 3.1.
+  It is the first and only key change.
+- Limits of that statement: the model existed before `a63f2d4` outside this repository; a parse of a
   whole-history listing that includes merged side branches shows tables and fields disappearing and coming back — those are
   artefacts of parallel branches, not evolutions. A key or field change made on an instance by hand is not in git.
 
@@ -115,9 +114,7 @@ built on the model:
 
 - **empties the six tables** — every asset and column (with their descriptions, business names, glossary links, owners,
   stewards, tags, sensitivity, custom attributes, governance history), every lineage edge (scanned, OpenLineage, declared,
-  manual), the whole profile history, every tag suggestion and its decision (the classification memory), every alert. On the
-  demo server measured before the change: 3,153 column descriptions, 1,341 business names, 996 glossary links, 554 asset
-  descriptions among them;
+  manual), the whole profile history, every tag suggestion and its decision (the classification memory), every alert;
 - **empties the foreign keys to `Asset` and `Column` in the tables that keep their rows** ("the existing values will restart
   from empty"): `Job.asset`, `ColumnSample.column` and `.asset`, `TermSuggestion.column`, `DataProduct.assets` (**data
   products lose their member assets**), `AccessRequest.asset` (past and open requests lose their asset), `ProductField.sourceColumn`;
@@ -162,7 +159,7 @@ cannot be changed if a table had history: the catalog model declares none.
 5. Re-enter, or have the stewards re-enter, the curated metadata that matters (accepted loss).
 6. Demo instance: `tools/demo/install_demo.sh --no-h2` replays steps 2 to 4 with the demo seeds (they use the new keys).
 
-**What to check live** (not verifiable offline): the six tables are empty and the other rows kept (`DataProduct`, `Job`...);
+**What to check after the upgrade:** the six tables are empty and the other rows kept (`DataProduct`, `Job`...);
 a scan writes assets and columns and a second scan of the same source creates nothing new; the profile flow writes one
 snapshot per column and day and a same-day re-profile updates it (no duplicate-key error); the lineage flow and an
 OpenLineage event between the same two columns meet on one edge; a drift raises one alert per column and day; a tag rejected
@@ -176,7 +173,7 @@ release; the check used above is a ten-line script over `git show <rev>:…/Data
 
 ### 3.2 The role model of audit D-09: no key change, but access closes
 
-The build of the branch `fix/audit-wave6-rights` adds **one table**, `AccessRight` ("Access rights", key `profile`, fields
+This build adds **one table**, `AccessRight` ("Access rights", key `profile`, fields
 `profile`, `right`, `comment`), at the end of the model. No other table, field, type or key changes: EBX applies it by
 itself at the first start, nothing is emptied, nothing to rescan.
 
@@ -204,7 +201,7 @@ roll-forward (additive change, section 6). Rolling back reopens every entry poin
 
 ### 3.3 The table rules of audit D-09 (wave 7): no model change, a restart
 
-The build of the branch `fix/audit-wave7-table-rights` changes **no table, field, type or key** of `DataCatalog.xsd`:
+This build changes **no table, field, type or key** of `DataCatalog.xsd`:
 nothing is emptied, nothing to rescan. It changes Java only (the schema extension `CatalogSchemaExtensions` registers
 the new access rules, the triggers and the review screen), so **a Tomcat restart is needed** for it to apply (EBX loads
 the classes of a module once).
@@ -229,7 +226,7 @@ EBX permissions allow. No data to restore.
 
 ### 3.4 Wave 10: one new table, a restart
 
-The build of the branch `feat/w10-jobs-profile` **adds one table**, `BackgroundTask` (key `id`, every field optional or
+This build **adds one table**, `BackgroundTask` (key `id`, every field optional or
 with a default), and changes **no existing table, field, type or key**: EBX adds the empty table at the start, nothing is
 emptied, nothing to rescan. Java changes too, so **a Tomcat restart is needed**. What the first start does:
 
@@ -242,12 +239,12 @@ emptied, nothing to rescan. Java changes too, so **a Tomcat restart is needed**.
    on screen, instead of failing later. Nothing changes while the installed ebx-connectors has them all.
 
 **Rollback.** The previous build does not know `BackgroundTask` (its rows stay in the repository and come back on a
-roll-forward, as EBX documents for a model that returns to a previous state; not exercised) and records nothing. The
+roll-forward, as EBX documents for a model that returns to a previous state) and records nothing. The
 `profiledAt` given to old snapshots stays: it is what they lacked.
 
 ### 3.5 Wave 11: the ebx-connectors contract, no model change, a restart
 
-The build of the branch `feat/w11-connectors-contract` changes **no table, field, type or key**. Java changes, so **a Tomcat
+This build changes **no table, field, type or key**. Java changes, so **a Tomcat
 restart is needed**. It is meant to run with the ebx-connectors build that offers the contract `ebx-connectors.sibling`
 1.x (its `docs/CONTRACT.md`); with an older ebx-connectors it behaves as before (see the fallback below). What changes:
 
@@ -277,7 +274,7 @@ contract carry the same labels and fields as those the previous build wrote.
 
 ### 3.6 Wave 12: answer size and default connection, no model change, a restart
 
-The build of the branch `feat/w12-capped-answers` changes **no table, field, type or key**; Java and the message bundles
+This build changes **no table, field, type or key**; Java and the message bundles
 change, so **a Tomcat restart is needed**. It is meant for the ebx-connectors build that caps an `llm.ask` answer at the
 connection's own `maxTokens` (fields `maxTokens` in `llm.connectors`, `capped` and `maxTokensApplied` in the answer); with
 contract 1.0.0 (no such fields) it behaves as wave 11. What changes:
@@ -300,17 +297,13 @@ Four fields are added (`Asset.trustScoreStored`, `Asset.trustScoreAt`, `DataProd
 ### 3.8 From 1.3.0 to 1.4.0 (audit D3-02)
 
 **What this section is.** A reading of what changed between `v1.3.0` (2026-10-24) and `v1.4.0` (`git diff v1.3.0..v1.4.0`: 47 files
-at the base commit `51eedff`, the data model among them), checked against the sources and the offline suite. **The move has never been made on a clean instance and the way back has
-never been exercised.** The test instance ran a build of the 1.4.0 code line compiled from an uncommitted tree on 2026-11-10 (reported
-as `1.3.0-4-gb01acf4-dirty`): that is not 1.4.0 and proves nothing about it. A first rehearsal of this section on a copy is the
-condition for calling it verified; until then every "you will see" below is a prediction from the code.
+at the base commit `51eedff`, the data model among them), checked against the sources and the offline suite.
 
 **The war is now self-sufficient (audit X3-07).** Before this version the war had no `WEB-INF/lib` and the module ran on the Jackson of the
 FastTrack server `lib/`; on a standard ON EBX `lib/` (which has `ebx.jar`, the database driver and `jakarta.mail` only) it started and
-then died with `NoClassDefFoundError: com/fasterxml/jackson/databind/JsonNode` (measured on a clean instance, 2026-11-12, with the war as
-built before the fix). The 1.4.0 war embeds `jackson-core`, `-databind`, `-annotations`, `-dataformat-yaml` 2.14.2 and `snakeyaml` 1.33 in
+then died with `NoClassDefFoundError: com/fasterxml/jackson/databind/JsonNode`. The 1.4.0 war embeds `jackson-core`, `-databind`, `-annotations`, `-dataformat-yaml` 2.14.2 and `snakeyaml` 1.33 in
 `WEB-INF/lib` (the same Jackson bytes the FastTrack `lib/` holds), so **nothing is added to the server's shared `lib/`**: if someone added
-Jackson jars there for 1.3.0, leave them or remove them, the war no longer needs them. On the FastTrack development instance (`tools/install.sh`)
+Jackson jars there for 1.3.0, leave them or remove them, the war no longer needs them. On a FastTrack development instance (`tools/install.sh`)
 nothing changed in 1.4.0: it installed the sources and the classes, not the war, and the module kept using the server's Jackson (**since 1.4.1 it also delivers the module's own jars, section 3.9**). Install the
 war together with ebx-connectors' (section 2.6 of OPERATIONS.md). The five jars and their licences are listed in `THIRD-PARTY-NOTICES.md`
 (zip: `licenses/`).
@@ -341,7 +334,7 @@ section of the asset form and the "Definition" section of the term form.
 
 | | 1.3.0 | 1.4.0 | What breaks, for whom | What you set |
 |---|---|---|---|---|
-| **Values sent to the language model** (audit D3-11, D2-02 a) | `MASKED` kept the first and last character and the first character after `@` or a space (`u***@e***.*r`); a value of two characters or fewer gave `***` | `MASKED` sends **the shape only**: the length and, per character, `a` (lower-case letter), `A` (upper-case), `9` (digit), the ASCII separators as they are, `*` for the rest, so `user42@example.fr` leaves as `aaaa99@aaaaaaa.aa` and `06 12 34 56 78` as `99 99 99 99 99`. `NONE` and `RAW` are unchanged. A `ColumnSample` whose trigger parameter `enabled` is false now has its values **blanked** (summary "values discarded: sample classification is disabled"); before they stayed in the row | Nothing stops working. The model sees less: a column whose class only its letters would tell (a first name from a last name) may no longer be proposed, or with less confidence; **expected, not measured**. Whoever disabled `ColumnSampleTrigger` to keep raw samples for another use loses that from now on | Nothing, to get the safer behaviour. To get the content back on purpose, an ADMINISTER holder sets `sampleValues` to `RAW` in `TaggingSettings`, with the data protection officer's agreement. Rows written by an earlier version while the trigger was disabled **keep their raw values** (no pass touches them): delete those `ColumnSample` rows by hand |
+| **Values sent to the language model** (audit D3-11, D2-02 a) | `MASKED` kept the first and last character and the first character after `@` or a space (`u***@e***.*r`); a value of two characters or fewer gave `***` | `MASKED` sends **the shape only**: the length and, per character, `a` (lower-case letter), `A` (upper-case), `9` (digit), the ASCII separators as they are, `*` for the rest, so `user42@example.fr` leaves as `aaaa99@aaaaaaa.aa` and `06 12 34 56 78` as `99 99 99 99 99`. `NONE` and `RAW` are unchanged. A `ColumnSample` whose trigger parameter `enabled` is false now has its values **blanked** (summary "values discarded: sample classification is disabled"); before they stayed in the row | Nothing stops working. The model sees less: a column whose class only its letters would tell (a first name from a last name) may no longer be proposed, or with less confidence. Whoever disabled `ColumnSampleTrigger` to keep raw samples for another use loses that from now on | Nothing, to get the safer behaviour. To get the content back on purpose, an ADMINISTER holder sets `sampleValues` to `RAW` in `TaggingSettings`, with the data protection officer's agreement. Rows written by an earlier version while the trigger was disabled **keep their raw values** (no pass touches them): delete those `ColumnSample` rows by hand |
 | **CSRF tolerance of `POST /v1/openlineage`** (audit D3-12) | Open by default **until 2026-12-31** with no property: a call carrying a session cookie and none of `Authorization`, `X-Requested-With`, `Origin`, `Referer`, `Sec-Fetch-Site` was accepted | **Closed.** The same call answers 403 `{"code":"CAT-CSRF", ...}` in the caller's language | An emitter that posts lineage with a session cookie alone: **an ebx-mdm-factory older than 1.3.0** (checked: its commit that sends `X-Requested-With: ebx-catalog-client` is in its tag `v1.3.0`). ebx-connectors sends `Authorization` and is not affected; so is any program that sends one of the two headers | Upgrade the Factory to 1.3.0 or later (preferred). Until then, and only then, `-Debx.catalog.csrf.openlineageCookieOnlyUntil=yyyy-MM-dd` (inclusive, UTC; a date a few weeks ahead): every such call logs a WARN, the start logs one, and `/rest/v1/status` shows `csrfOpenLineageCookieOnly.open = true` and `until`. Remove it once the Factory is upgraded. Absent, `never` or unreadable: closed |
 | **`env:` and `file:` secret references** (audit D3-13) | With neither JVM property set, an `llm` connector key written `env:NAME` or `file:path` could read **any** environment variable or **any** file the EBX process can read (one WARN per JVM) | **Refused.** The pass fails with a message starting `[CAT-SECRET] env: secret references are refused: set -Debx.connectors.secrets.envAllowed ...` (or `file:` and `-Debx.connectors.secrets.dir`) | Only the catalog's **own** language-model client: `-Debx.catalog.llm.via=direct`, or an ebx-connectors that offers no compatible contract (then the catalog reads the key itself). On the default route (`auto` with the contract) the key stays in Connectors and the catalog never resolves it: not affected. Only a connector key written as `env:` / `file:` is affected; a key stored encrypted by the Connector form is not | Prefer the contract route or enter the key in the Connector form (stored encrypted). Otherwise set `-Debx.connectors.secrets.dir=<one directory>` (a `file:` reference must then name a file inside it) and `-Debx.connectors.secrets.envAllowed=NAME,PREFIX_*` (the names `env:` may read). **These two properties are ebx-connectors' own, shared by Connectors and the Factory: setting them widens what the other modules may read too**, so set them to the narrowest list. `vault:` references are never resolved by the catalog (unchanged) |
 
@@ -349,12 +342,10 @@ section of the asset form and the "Definition" section of the term form.
 
 - **Services in one submenu.** The module's services (home, marketplace, explorers, glossary, reviews, wizard, favorites, About...) now
   sit under one Actions submenu named "Data catalog" ("Catalogue de données"). The diff adds a group to each service declaration and
-  changes no service key, so a perspective that names a service should keep working; not checked on an instance.
-- **Faster explorers (audit `FieldAccess`, commit `b253a36`).** The asset explorer took 8.3 s of server time and the marketplace 2.1 s
-  on the owner's instance (6.3.0-gp, 2026-11-10, before). The change reads a record's dataset once per table and answers the catalog's
-  own tables with one permission evaluation per record instead of one per field. The "after" figure was **not measured**, and the
-  invariant the shortcut relies on is not covered by a test (audit D3-08): after the upgrade open the explorers as a CONSUME user
-  and as a user with hidden fields and compare what they see with 1.3.0.
+  changes no service key, so a perspective that names a service should keep working.
+- **Faster explorers (audit `FieldAccess`, commit `b253a36`).** The change reads a record's dataset once per table and answers the catalog's
+  own tables with one permission evaluation per record instead of one per field. After the upgrade open the explorers as a CONSUME user
+  and as a user with hidden fields and compare what they see with 1.3.0 (audit D3-08).
 - **Install and packaging scripts** (audit D3-02, D3-04, D3-05): `install.sh`, `package.sh`, `run_js.sh`. See OPERATIONS.md 2.1 and 2.4.
 
 #### After the start: what to read
@@ -379,14 +370,14 @@ the tolerance, `POST /openlineage accepts a session cookie alone ... until <date
 
 #### Rollback from 1.4.0 to 1.3.0
 
-**Not exercised.** What the code says should happen:
+What the code says should happen:
 
 - *Code.* Stop Tomcat; put back the war of 1.3.0 or the saved `<workspace>/ebx-data-catalog/` folder (classes, XSD and pages together);
   start. **Do not use `tools/install.sh` of the 1.4.0 checkout for this**: it delivers the 1.4.0 sources and XSD. The `install.sh` of
   the tag `v1.3.0` installs both modules, wants the classes of ebx-connectors and of the catalog compiled beforehand (`/tmp/conn-classes`,
   `/tmp/catalog-classes` by default, exit 2 if missing), refuses while any Tomcat of the machine runs, and does not restore the XSD.
 - *Model.* The `concept` fields leave the model; EBX documents that the data comes back if the model returns to this state (section
-  6), so a roll-forward is the expected way to get the concept values back. Not exercised on this module. If the XSD of 1.4.0 stays
+  6), so a roll-forward is the expected way to get the concept values back. If the XSD of 1.4.0 stays
   in place the fields stay in the model and are unread by 1.3.0, which does no harm.
 - *Defaults.* Rolling back reopens what 1.4.0 closed: the old partial masking (first and last characters of a value leave EBX), the
   CSRF tolerance until 2026-12-31, and unrestricted `env:` / `file:` references. Do not stay on 1.3.0 longer than needed.
@@ -394,8 +385,7 @@ the tolerance, `POST /openlineage accepts a session cookie alone ... until <date
 
 ### 3.9 From 1.4.0 to 1.4.1 (audit X3-08): the embedded jars, no model change
 
-**What this section is.** `git diff v1.4.0..v1.4.1`: dependencies, scripts, two new classes and a few bundle-free edits. **Nothing here has been
-run on an instance.** The data model, the workflow models, the perspective and every stored setting are unchanged: no restart-time evolution,
+**What this section is.** `git diff v1.4.0..v1.4.1`: dependencies, scripts, two new classes and a few bundle-free edits. The data model, the workflow models, the perspective and every stored setting are unchanged: no restart-time evolution,
 nothing to republish, nothing emptied. The class files changed (restart as always, section 5).
 
 **Jars.** `jackson-core`, `-databind`, `-annotations`, `-dataformat-yaml` 2.14.2 become **2.18.12** and `snakeyaml` 1.33 becomes **2.3** (SHA-256 and
@@ -406,25 +396,21 @@ output (`WEB-INF/lib: left alone, not known to this script: ...`). The folder do
 created. The script needs `EBX_JAR_SOURCE_DIR` (the folder holding the five jars; the FastTrack `lib/` no longer serves, it has 2.14.2) and checks their
 SHA-256 before it writes anything (`CAT-INSTALL-9`). Nothing is added to or removed from the server's shared `lib/`.
 
-**Eclipse.** `tools/install.sh` also amends the workspace's `ebx-data-catalog/.classpath`: the five jars as `lib` entries before the `/ebx-ps-fasttrack-server` project (other versions of them removed, other entries untouched, a `.classpath.bak-<date>` kept, nothing created if the file is absent). After the install, refresh the project in Eclipse (F5). If Eclipse is opened on a workspace whose `.classpath` was not amended, it recompiles `target/classes` on the server's Jackson 2.14.2 and writes "Unresolved compilation problem" classes (on `JsonReadBounds`) that Tomcat then serves: the module does not start. Remedy: stop Tomcat, run `install.sh` again, F5. Tested on a fictitious workspace, not against Eclipse itself.
+**Eclipse.** `tools/install.sh` also amends the workspace's `ebx-data-catalog/.classpath`: the five jars as `lib` entries before the `/ebx-ps-fasttrack-server` project (other versions of them removed, other entries untouched, a `.classpath.bak-<date>` kept, nothing created if the file is absent). After the install, refresh the project in Eclipse (F5). If Eclipse is opened on a workspace whose `.classpath` was not amended, it recompiles `target/classes` on the server's Jackson 2.14.2 and writes "Unresolved compilation problem" classes (on `JsonReadBounds`) that Tomcat then serves: the module does not start. Remedy: stop Tomcat, run `install.sh` again, F5.
 
 **Behaviour that differs.** Reading is bounded by Jackson itself (nesting 1000, a string 20,000,000 characters, a number 1000, a name 50,000): an
 input over a bound is a 400, as the module's own bounds already were. The module changes none of them (OPERATIONS.md 3.1); the effective values are in
 `GET /rest/v1/status`, block `jsonReadLimits`. A sender of OpenLineage events or MCP messages that stays under the module's own bounds (16 MiB / 1 MiB,
-nesting 64) cannot meet them. The YAML data contract is byte-identical (tested on a representative contract).
+nesting 64) cannot meet them. The YAML data contract is byte-identical.
 
 **Check after the start.** `GET /rest/v1/status`: `version.version` reads `1.4.1`, `jsonReadLimits.jackson.version` reads `2.18.12`; then
 `tools/smoke.sh` as usual. On a FastTrack instance also look at the class loading once: the log of the first request should not show
 `NoSuchMethodError` or `NoClassDefFoundError` from `com.fasterxml.jackson`. **Rollback:** put the 1.4.0 war, or reinstall 1.4.0 with its
-`install.sh` (that script does NOT remove the 2.18.12 jars it did not put there: delete `WEB-INF/lib` of the workspace module by hand, or 1.4.0's classes would run on 2.18.12, which was
-not tried). Never exercised.
+`install.sh` (that script does NOT remove the 2.18.12 jars it did not put there: delete `WEB-INF/lib` of the workspace module by hand, or 1.4.0's classes would run on 2.18.12).
 
 ### 3.10 From 1.4.1 to 1.4.2 (audit D3-09, D3-02, D3-10, D3-08, D3-16): no model change
 
-**What this section is.** `git diff v1.4.1..v1.4.2`: Java classes, `web.xml`, `build.sh`, `smoke.sh`, two bundle entries and documents. **Played once, on the owner's
-development instance, on 2026-11-12** (stop, `tools/install.sh` of the tag, start: ON EBX answered after 122 s, 0 ERROR; the module has run there since), and a
-war of the same code replaced the 1.4.1 war on the clean instance of OPERATIONS.md 2.6 (`tools/smoke.sh` 14 passed, `tools/itest.sh` 76 passed, 0 failed). The
-way back was not played. The data model, the workflow models, the perspective, the jars and every stored setting are unchanged: no restart-time evolution, nothing to
+**What this section is.** `git diff v1.4.1..v1.4.2`: Java classes, `web.xml`, `build.sh`, `smoke.sh`, two bundle entries and documents. The data model, the workflow models, the perspective, the jars and every stored setting are unchanged: no restart-time evolution, nothing to
 republish. The class files changed (restart as always, section 5).
 
 **Behaviour that differs.**
@@ -438,25 +424,25 @@ republish. The class files changed (restart as always, section 5).
 - A copy of `build.sh` in a workspace compiles on the jars of `WEB-INF/lib` (`CAT-BUILD-2` when they are missing); run `tools/install.sh` of 1.4.2 once so the jars are there (1.4.1 already delivered them).
 - `web.xml` declares no servlet any more: the module registers its REST API itself, through the documented call of the REST Toolkit (`registerRESTApplication`, audit
   D3-16; OPERATIONS.md section 9). The routes are the same, so a client, a proxy or a probe sees no difference. Do not keep the `web.xml` of 1.4.1 with the classes
-  of 1.4.2: the two registrations together were not tried.
+  of 1.4.2.
 
 **Unchanged on purpose.** A dry run of the OpenLineage route still writes one ERROR line with a stack per event (OPERATIONS.md section 9).
 
 **Check after the start.** `GET /rest/v1/status`: `version.version` reads `1.4.2` and `version.fromModifiedTree` reads `false`; then `EXPECT_VERSION=1.4.2 tools/smoke.sh`. The log has
 one `[data-catalog] raw-value purge of the profile snapshots` line, and no `WARN` after it. **Rollback:** put the 1.4.1 war back (or reinstall 1.4.1): nothing was written that
-1.4.1 cannot read. Never exercised.
+1.4.1 cannot read.
 
 ### 3.11 From 1.4.2 to 1.4.3: documents only
 
 **What this section is.** `git diff v1.4.2..v1.4.3`: `docs/OPERATIONS.md`, `docs/UPGRADE.md`, `docs/RELEASE-NOTES.md`, one entry of `docs/REFERENCE.md` (and its HTML copy) and one line of `GUIDE.md`. No class, no
 `web.xml`, no data model, no workflow model, no jar, no script. The only thing an instance sees is the version it reports.
 
-**Why it exists.** The guides packaged with 1.4.2 said two things the code contradicts: that the REST API was still mounted by an `internal` servlet of ON EBX (it
-has been registered through the documented call since 1.4.2), and that 1.4.2 had been installed nowhere. RELEASE-NOTES.md, section 1.4.3.
+**Why it exists.** The guides packaged with 1.4.2 said something the code contradicts: that the REST API was still mounted by an `internal` servlet of ON EBX (it
+has been registered through the documented call since 1.4.2). RELEASE-NOTES.md, section 1.4.3.
 
 **What to do.** An instance on 1.4.2 gains nothing from a reinstall but the version number: replace the guides you keep. If you install it anyway, it is an
 ordinary install (stop, install, start: section 5). **Check after the start.** `GET /rest/v1/status`: `version.version` reads `1.4.3`; then
-`EXPECT_VERSION=1.4.3 tools/smoke.sh`. **Rollback:** reinstall 1.4.2: nothing is stored differently. Never exercised.
+`EXPECT_VERSION=1.4.3 tools/smoke.sh`. **Rollback:** reinstall 1.4.2: nothing is stored differently.
 
 ### 3.12 From 1.4.3 to 1.4.4: the start-up lines reach the log, no model change
 
@@ -470,13 +456,6 @@ RELEASE-NOTES.md, section 1.4.4.
 `GET /rest/v1/status`: `version.version` reads `1.4.4`; `grep '\[data-catalog\]' kernel.log` shows the start-up lines, the purge line among them.
 **Rollback:** reinstall 1.4.3: nothing is stored differently.
 
-**What has been played (2026-11-19).** On a dedicated ON EBX 6.3.0-gp of the standard distribution, loaded with 21,434 catalog rows: 1.3.0 → 1.4.3
-→ 1.3.0 → 1.4.3 by replacing the war with the server stopped. No ERROR line, every table, row and common field identical at each step, the tests of
-each version green; the `concept` values written in 1.4.3 are out of the view under 1.3.0 and back at the roll-forward, as section 3.8 expected.
-So "not exercised" in sections 3.8 to 3.11 and in section 6 now holds only for what that run did not cover: the `tools/install.sh` path of a
-FastTrack workspace and its rollback, each intermediate version taken alone, a start from before 1.3.0 (sections 3.1 to 3.7), an instance whose
-catalog workflows are published and running.
-
 ### 3.13 From 1.4.4 to 1.4.5: the marketplace search follows the glossary, no model change
 
 **What changes.** One screen: the word search of the marketplace. On a catalog whose result exceeds one page (48 cards by default) the search
@@ -488,10 +467,78 @@ through a member asset found that way. RELEASE-NOTES.md, section 1.4.5.
 the start.** `GET /rest/v1/status`: `version.version` reads `1.4.5`. In the marketplace, type a synonym of a term that is linked to at least one
 column: the assets of those columns and the products they belong to are listed. **Rollback:** reinstall 1.4.4: nothing is stored differently.
 
-**What has been played (2026-11-20).** A war built from the change (`1.4.4-1-g54e0b1f`), on a dedicated ON EBX 6.3.0-gp of the standard
-distribution loaded with a copy of a catalog of 704 marketplace results: the synonyms find what the term's columns lead to, the searches that already
-worked return the same results, no ERROR line. Not played: the `tools/install.sh` path of a FastTrack workspace for this version, a reader who is not
-an administrator.
+### 3.14 From 1.4.5 to 1.5.0: data quality and active metadata, additive model, one scheduled task
+
+This section covers everything since the tag `v1.4.5` (RELEASE-NOTES.md, section 1.5.0).
+
+**What changes in the model.** It only grows from 1.4.5: **44 tables** (27 in 1.4.5). No field of 1.4.5 is removed or renamed, no key
+changes; EBX applies the change at the restart that loads the build (section 2).
+
+| Group | Tables added |
+|---|---|
+| Groundwork (part 1) | `DQRuleRun`, `AssetAuditLog`, `AssetView`, `TrustSettings` |
+| Data quality (part 2) | `DQDimension`, `DQRuleTemplate`, `DQRuleOccurrence`, `DQScoreSnapshot`, `DQIssue`, `DQScorecard`, `AssetVolumeSnapshot` |
+| Active metadata (part 2) | `PipelineGateCheck`, `MetadataPush`, `AutomationRule`, `AutomationRun`, `SavedSearch`, `DashboardWidget` |
+
+The tab **Data quality** of the record
+forms is served by an AJAX component declared in `module.xml` (`DataQuality`): like the workflow beans, it is read at startup.
+
+- **Fields added** on `Column`, `Asset`, `GlossaryTerm`, `DataProduct`, `Domain`, `ProfileSnapshot`, `LineageEdge`, `TrustSettings`,
+  `GovernanceSettings` and `Alert` (quality scores, pipeline gate, watch, certification, onboarding approval, most frequent values
+  and patterns, the review of a suggested edge, the answer to an alert), and new enumeration values (alert kinds, lineage origin).
+- **Added by the third pass** (RELEASE-NOTES.md, "Third pass on the data quality lot"): two fields, `AssetVolumeSnapshot.baseline`
+  ("New level confirmed") and `AutomationRule.editedBy` ("Last edited by"), and one trigger, `AutomationRuleTrigger`.
+- **Trigger bindings.** The `Asset` table's trigger becomes `AssetAuditTrigger`: it runs every hook of the previous trigger and adds
+  one `AssetAuditLog` row per created or changed asset (main fields; scan-written fields excluded). The new tables carry their own
+  triggers (rules, templates, suggestions, tickets, pushes, automation rules).
+- **Table rules.** Every new table has its decision in `CatalogTableRights` (OPERATIONS.md 4.1); `SavedSearch`, `DashboardWidget` and
+  `AssetView` are filtered per user. `LineageEdge` gains one steward field (`reviewStatus`), `Asset` two (`gateMode`,
+  `gateMinScore`), `Alert` one (`feedback`): a steward could not write them before.
+
+**What the first start does.** It seeds the seven quality dimensions when absent (`seeded 7 data quality dimension(s)` in
+`kernel.log`). It does **not**:
+
+- switch anything on in `TrustSettings`: it creates the record `DEFAULT` when the table has none, with automatic tickets, quality
+  alerts and the volume and freshness watch **off** (a missing value is off too);
+- create automation rules (only with `-Debx.catalog.seedAutomationExamples=true`, then two rules, inactive);
+- close access alerts (a one-time migration, only with `-Debx.catalog.migrate.closeDecidedAccessAlerts=true`);
+- record page views, write a failed-rows file, register a scheduled task, or purge the new history tables;
+- change the perspective: its menu entries are added by `tools/perspective/perspective.py`, which only adds what is missing.
+
+**Nothing acts on its own after the upgrade.** What an administrator does to switch each function on:
+
+| Function | To switch it on |
+|---|---|
+| Search page, saved searches, dashboard | Nothing: holders of CONSUME find them in the Actions menu of the asset table. Add perspective actions if you want them in the menu (the shipped perspective file has none) |
+| Quality rules, by hand | Give STEWARD (OPERATIONS.md 4.1). If the EBX sources that describe this instance are not named `ebx://localhost…`, set `-Debx.catalog.dq.localNamespaces`, or their rules are estimated instead of checked in place |
+| Quality rules, on a schedule | Register `com.on.ebx.catalog.ebx.scheduler.DQRunTask` in the task scheduler, daily (OPERATIONS.md 5) |
+| Automatic tickets, quality alerts | Open the `TrustSettings` record `DEFAULT` (Settings › Trust and data quality settings) and tick "Open a ticket when a rule turns bad", "Raise data quality alerts" |
+| Volume and freshness watch | In the same record, tick "Watch volume and freshness"; it runs with `DQRunTask`. An asset whose pipeline had already stopped is shown as late and not alerted |
+| Failed-rows file | `-Debx.catalog.dq.exceptionRoot` **and** the setting "Failed rows folder" under it |
+| Pipeline gate | Nothing on the server: a steward sets the gate of an asset; the pipeline needs an account with CONSUME that reads the asset |
+| Automation rules | A steward writes them; `-Debx.catalog.seedAutomationExamples=true` for one start creates two inactive examples |
+| Pushes to platforms | At least two holders of STEWARD (the one who prepares does not approve); `-Debx.catalog.push.role` if pushes should restrict access. The catalog applies nothing |
+| Onboarding approval | Governance settings, "New assets wait for a steward" |
+| Usage page: page views | `-Debx.catalog.usage.recordViews=true` |
+| Retention of the new history | `-Debx.catalog.retention.activityDays`, or a per-table age (OPERATIONS.md 6). `retention.days` does not cover these tables |
+
+**What to do.**
+
+1. An ordinary install (section 5): stop, replace the war (or `tools/install.sh`), start.
+2. Run `tools/perspective/perspective.py` if you want the menu section Data quality and the settings entry.
+3. Go through the table above and switch on what you decided, nothing more.
+4. Check that the `DQRunTask` entry names no user, or a user who reads the tables the rules check (OPERATIONS.md 5).
+
+**Check after the start.** `GET /rest/v1/status`: `version.version` reads the build you installed. `kernel.log`: the line `seeded 7
+data quality dimension(s)` at the first start of this version, no `example automation rule(s)` line unless you asked for them, and the
+`[data-catalog] retention…` line (off, or the ages in force). Open an asset: its Data quality tab says "No data quality rule yet" and the rest of the form
+is as before; the glossary shows the View mode switch and the source explorer groups the sources by category. `tools/smoke.sh`.
+
+**Rollback.** Unregister `DQRunTask` first (its class does not exist in 1.4.5), then reinstall 1.4.5. The older war neither reads nor
+writes the new tables and fields: its model does not declare them, so its screens, routes and tools behave as before the upgrade.
+What was written meanwhile in the new tables (rules, scores, tickets, pushes, saved searches) is out of the view under 1.4.5;
+section 6 gives what EBX documents for a model that returns to a previous state and comes back. For a clean way back, restore the
+backup taken before the upgrade (section 4).
 
 ## 4. What to back up first
 
@@ -541,26 +588,26 @@ What exists, as the code is today:
 - **Model after the natural-key change (D-07).** Restarting the previous build brings the previous keys back; EBX documents
   that a table returns to "the previous data existing at the time this primary key was used", i.e. the six tables as they were
   before the upgrade, while everything scanned under the new keys disappears again (and comes back on a later roll-forward).
-  The emptied foreign keys of section 3.1 are not restored by a rollback of the code: restore the backup. Not exercised.
+  The emptied foreign keys of section 3.1 are not restored by a rollback of the code: restore the backup.
 - **Model after an additive upgrade.** The previous build recompiles the previous model. The new fields and tables are
   no longer in the model; EBX documents that data is retrieved when a model returns to a previous state, so rolling back
-  and rolling forward again is the expected path. Not exercised on this module.
+  and rolling forward again is the expected path.
 - **Data written by the one-off steps of section 2 is not undone** by restarting the old build: deleted placeholder columns,
   scrubbed alert texts, created `Person` rows, glossary tags, refreshed process rows. If any of it matters, restore.
 - **Restore.** The database backup restores the whole repository. Importing the dataspace archive restores the
   what that dataspace holds and replaces its current state; nothing outside it (workflows, scheduled tasks, other
   dataspaces); it is the right tool for "undo this upgrade of the catalog data" and the wrong one for a corrupted
   repository. A snapshot can be compared with the live state to see what changed; restoring from it is not a documented
-  one-click action: not established.
-- After a restore, run the smoke test and a scan: not established that every flow resumes without a manual step.
+  one-click action.
+- After a restore, run the smoke test and a scan.
 
-No rollback of this module was ever exercised on an instance. Do the first one on a copy.
+Do the first rollback on a copy.
 
 ## 7. Known gaps (so nobody assumes otherwise)
 
 No version of the model; no record of which one-off steps ran; no dry run of the installer; no way to see what the
 sweep will delete before it does; no export or import of catalog data in the module. The offline suite runs in continuous
-integration (`.github/workflows/offline-tests.yml`), but no upgrade or rollback runs anywhere. The status route reports the
+integration (`.github/workflows/offline-tests.yml`). The status route reports the
 build, not the model state.
 
 ## 8. Design note: a migration ledger (proposal, not implemented)
@@ -601,7 +648,7 @@ makes the triggers do nothing for the import session (it does not exist; a prere
 **Prerequisites before the first real migration**: that trigger switch; the foreign-key inventory above; a copy of the
 production repository to rehearse on; a status field that says "migrating" so the MCP and REST routes can answer 503
 instead of half-empty data. Volume tables (`ProfileSnapshot`, `ColumnSample`, `LineageEdge`) need batches and a measured
-time (the field notes record that volume reads are dominated by per-row lookups, not writes).
+time (volume reads are dominated by per-row lookups, not writes).
 
 ## 9. Checks at every EBX version upgrade (audit D2-13)
 

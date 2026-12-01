@@ -53,7 +53,7 @@ public final class CatalogInstaller
 	/**
 	 * Installs when nothing has been installed since the server started. The REST resource calls it on
 	 * each request; rerunning the whole installation there (flows, Collibra, sweeps) cost ~0.4 s per
-	 * OpenLineage event (seen 2026-09-14: 58 events of one profile run = 30 s).
+	 * OpenLineage event.
 	 * <p>
 	 * Only for the system user or an administrator: the installation creates the dataspace and writes with all
 	 * privileges, which an ordinary caller's session must never trigger. When the startup installation has not
@@ -425,6 +425,26 @@ public final class CatalogInstaller
 				}
 				// lot 23: one catalog-wide row per process, naming the publication the process runs today
 				counts[4] += ProcessWorkflows.seed(pContext, pDataset, pSession);
+				// data quality (2026-11-25): the seven dimensions of data quality, missing ones only
+				final int closed = DQSeed.closeDecidedAccessAlerts(pContext, pDataset);
+				final int automations = DQSeed.automationRules(pContext, pDataset);
+				if (automations > 0)
+				{
+					pLog.info("[data-catalog] seeded " + automations + " example automation rule(s)");
+				}
+				if (closed > 0)
+				{
+					pLog.info("[data-catalog] closed " + closed + " alert(s) about access requests decided since");
+				}
+				if (DQSeed.trustSettings(pContext, pDataset) > 0)
+				{
+					pLog.info("[data-catalog] created the data quality settings row DEFAULT, with tickets, alerts and the volume and freshness watch off");
+				}
+				final int dims = DQSeed.dimensions(pContext, pDataset);
+				if (dims > 0)
+				{
+					pLog.info("[data-catalog] seeded " + dims + " data quality dimension(s)");
+				}
 			}
 		});
 		if (result.hasFailed())

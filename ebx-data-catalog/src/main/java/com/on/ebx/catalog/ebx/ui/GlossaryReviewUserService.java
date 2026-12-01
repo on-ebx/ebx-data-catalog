@@ -14,6 +14,7 @@ import com.onwbp.adaptation.PrimaryKey;
 import com.orchestranetworks.service.Procedure;
 import com.orchestranetworks.service.ProcedureContext;
 import com.orchestranetworks.service.ProcedureResult;
+import com.orchestranetworks.service.Session;
 import com.orchestranetworks.service.ProgrammaticService;
 import com.orchestranetworks.ui.ResourceType;
 import com.orchestranetworks.ui.UIButtonSpecNavigation;
@@ -97,7 +98,7 @@ public final class GlossaryReviewUserService implements UserService<TableViewEnt
 				// second pass of 2026-10-14: suggestions, columns, assets and terms as the reader may see them
 				try (com.on.ebx.catalog.ebx.FieldAccess.Scope scope = com.on.ebx.catalog.ebx.FieldAccess.open(pPaneContext.getSession()))
 				{
-					GlossaryReviewUserService.this.write(pWriter);
+					GlossaryReviewUserService.this.write(pWriter, pPaneContext.getSession());
 				}
 			}
 		});
@@ -172,7 +173,7 @@ public final class GlossaryReviewUserService implements UserService<TableViewEnt
 
 	// ------------------------------------------------------------------ the page
 
-	void write(final UserServicePaneWriter pWriter)
+	void write(final UserServicePaneWriter pWriter, final Session pSession)
 	{
 		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/record-form.css")).add("?v=16\"/>");
 		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/tag-review.css")).add("?v=4\"/>");
@@ -257,6 +258,7 @@ public final class GlossaryReviewUserService implements UserService<TableViewEnt
 		pWriter.add("</div>");
 		pWriter.addJS_cr(TagReviewUserService.SELECTION_JS);
 		pWriter.addJS_cr(GlossaryReviewUserService.ONE_TERM_JS);
+		pWriter.addJS_cr(FormHtml.perspectiveLinks(pSession)); // the column, asset and term links stay in the perspective
 		pWriter.addJS_cr("(function(){var b=document.getElementById('fgrApply');if(!b)return;b.addEventListener('click',function(e){e.preventDefault();"
 			+ "document.getElementById('ftrvAction').value='FILTER';var s=document.getElementById('ftrvSubmit');if(s)s.click();});})();");
 	}

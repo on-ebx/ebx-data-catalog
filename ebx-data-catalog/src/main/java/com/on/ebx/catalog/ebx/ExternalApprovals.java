@@ -102,8 +102,8 @@ public final class ExternalApprovals
 	 */
 	static String alertMessage(final String pDescription, final String pRequestId, final String pGovernanceProfile, final String pUntil)
 	{
-		return pDescription + "\n\nThis request waits for your decision (request #" + pRequestId + " in the ON EBX Data catalog, valid until " + pUntil
-			+ "). Your personal approval link, which needs no ON EBX login, is sent to you by the data governance team (" + pGovernanceProfile + ").";
+		return pDescription + "\n\nThis request waits for your decision (request #" + pRequestId + " in the EBX Data catalog, valid until " + pUntil
+			+ "). Your personal approval link, which needs no EBX login, is sent to you by the data governance team (" + pGovernanceProfile + ").";
 	}
 
 	/** The link for a pending request, rebuilt from the secret and the request; null when none is usable (setting off, answered, no secret). */

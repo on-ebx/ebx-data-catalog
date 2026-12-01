@@ -23,6 +23,7 @@ import com.on.ebx.catalog.core.CatalogPaths.OutputPort;
 import com.on.ebx.catalog.core.CatalogPaths.ProductField;
 import com.on.ebx.catalog.core.CatalogPaths.ProfileSnapshot;
 import com.on.ebx.catalog.core.CatalogPaths.Run;
+import com.on.ebx.catalog.core.CatalogPaths.DQRuleRun;
 import com.on.ebx.catalog.core.CatalogPaths.Source;
 import com.on.ebx.catalog.core.CatalogPaths.Tag;
 import com.on.ebx.catalog.core.CatalogPaths.TagSuggestion;
@@ -250,6 +251,22 @@ public final class CatalogForm extends UIForm
 	static final Path[] RUN_COLUMNS = { Run.EXTERNAL_RUN_ID, Run.STATUS, Run.STARTED_AT, Run.ENDED_AT, Run.PRODUCER, Run.MESSAGE };
 	static final Path[] EDGE_COLUMNS = { LineageEdge.FROM_ASSET, LineageEdge.FROM_COLUMN, LineageEdge.TO_ASSET, LineageEdge.TO_COLUMN, LineageEdge.TRANSFORMATION_TYPE, LineageEdge.JOB, LineageEdge.ORIGIN, LineageEdge.ACTIVE, LineageEdge.LAST_SEEN };
 	static final Path[] SAMPLE_COLUMNS = { ColumnSample.SAMPLED_AT, ColumnSample.SAMPLE_SIZE, ColumnSample.PROCESSED, ColumnSample.SUMMARY };
+	static final Path[] DQ_RUN_COLUMNS = { DQRuleRun.RULE_LABEL, DQRuleRun.RULE_TYPE, DQRuleRun.STATUS, DQRuleRun.PASS_RATE, DQRuleRun.RECORDS_EVALUATED, DQRuleRun.RECORDS_FAILED, DQRuleRun.EXECUTED_AT };
+	/** Round 2: the columns of a list of tickets. */
+	/** Active metadata: lists of pushes, gate checks and automation firings. */
+	static final Path[] PUSH_COLUMNS = { CatalogPaths.MetadataPush.TITLE, CatalogPaths.MetadataPush.STATUS, CatalogPaths.MetadataPush.ORIGIN,
+		CatalogPaths.MetadataPush.STATEMENTS, CatalogPaths.MetadataPush.PREPARED_AT, CatalogPaths.MetadataPush.APPROVED_BY, CatalogPaths.MetadataPush.APPLIED_AT };
+	static final Path[] GATE_CHECK_COLUMNS = { CatalogPaths.PipelineGateCheck.CHECKED_AT, CatalogPaths.PipelineGateCheck.VERDICT, CatalogPaths.PipelineGateCheck.MODE,
+		CatalogPaths.PipelineGateCheck.JOB, CatalogPaths.PipelineGateCheck.CALLER, CatalogPaths.PipelineGateCheck.SCORE };
+	static final Path[] AUTOMATION_RUN_COLUMNS = { CatalogPaths.AutomationRun.FIRED_AT, CatalogPaths.AutomationRun.EVENT, CatalogPaths.AutomationRun.SUBJECT,
+		CatalogPaths.AutomationRun.OUTCOME, CatalogPaths.AutomationRun.ACTIONS };
+
+	static final Path[] DQ_ISSUE_COLUMNS = { CatalogPaths.DQIssue.TITLE, CatalogPaths.DQIssue.STATUS, CatalogPaths.DQIssue.PRIORITY, CatalogPaths.DQIssue.ASSIGNEE,
+		CatalogPaths.DQIssue.DUE_DATE, CatalogPaths.DQIssue.LATEST_SCORE };
+
+	/** Data quality: the columns of a list of rule occurrences. */
+	static final Path[] DQ_OCCURRENCE_COLUMNS = { CatalogPaths.DQRuleOccurrence.NAME, CatalogPaths.DQRuleOccurrence.COLUMN, CatalogPaths.DQRuleOccurrence.DIMENSION,
+		CatalogPaths.DQRuleOccurrence.SCORE, CatalogPaths.DQRuleOccurrence.STATUS, CatalogPaths.DQRuleOccurrence.FAILED_ROWS, CatalogPaths.DQRuleOccurrence.LAST_RUN_AT };
 	static final Path[] FIELD_COLUMNS = { ProductField.TABLE_NAME, ProductField.NAME, ProductField.TYPE, ProductField.KEY, ProductField.GLOSSARY_TERM, ProductField.SOURCE_PATH, ProductField.POSITION };
 	static final Path[] TERM_SUGGESTION_COLUMNS = { TermSuggestion.TERM, TermSuggestion.COLUMN, TermSuggestion.ORIGIN, TermSuggestion.CONFIDENCE, TermSuggestion.STATUS, TermSuggestion.SUGGESTED_AT, TermSuggestion.DECIDED_BY };
 
@@ -334,6 +351,7 @@ public final class CatalogForm extends UIForm
 				.section("people", Asset.OWNER, Asset.STEWARD, Asset.TECHNICAL_EXPERT)
 				.section("service", Asset.REFRESH_FREQUENCY, Asset.SLA_DESCRIPTION, Asset.LAST_REFRESHED_AT)
 				.section("health", Asset.TRUST_SCORE, Asset.SENSITIVITY, Asset.TAGS, Asset.STATUS)
+				.section("pipelineGate", Asset.GATE_MODE, Asset.GATE_MIN_SCORE, Asset.GATE_VERDICT, Asset.GATE_CHECKED_AT)
 				.section("technical", Asset.ROW_COUNT, Asset.QUERY_COUNT_30D, Asset.ASSET_KEY, Asset.FIRST_SEEN, Asset.LAST_SEEN)
                 .readOnly("operational", Path.parse("./lastLoadAt"), Path.parse("./lastLoadRowsWritten"), Path.parse("./lastLoadEventAt"), Path.parse("./lastLoadStatus"), Path.parse("./lastLoadRun"))
                 .readOnly("sourceGovernance", Path.parse("./sourceRetention"), Path.parse("./sourceRetentionStatus"), Path.parse("./sourceSensitivity"), Path.parse("./sourceSensitivityStatus"), Path.parse("./sourceMetadataObservedAt"), Path.parse("./sourceRetentionDetails"), Path.parse("./sourceSensitivityDetails"))
@@ -343,7 +361,11 @@ public final class CatalogForm extends UIForm
                 .tab("policies",new PolicyAssociationsPane())
                 .tab("lineageJourney",new LineageJourneyPane())
 				.tab("requests", CatalogForm.related("requests", CatalogPaths.ACCESS_REQUEST, "./asset={key}", CatalogForm.REQUEST_COLUMNS).sort(AccessRequest.REQUESTED_AT, true))
-				.tab("alerts", CatalogForm.related("alerts", CatalogPaths.ALERT, "./asset={key}", CatalogForm.ALERT_COLUMNS).sort(Alert.CREATED_AT, true));
+				.tab("alerts", CatalogForm.related("alerts", CatalogPaths.ALERT, "./asset={key}", CatalogForm.ALERT_COLUMNS).sort(Alert.CREATED_AT, true))
+				.tab("dataQuality", new DataQualityPane())
+				.tab("gateChecks", CatalogForm.related("gateChecks", CatalogPaths.PIPELINE_GATE_CHECK, "./asset={key}", CatalogForm.GATE_CHECK_COLUMNS)
+					.sort(CatalogPaths.PipelineGateCheck.CHECKED_AT, true))
+				.tab("pushes", CatalogForm.related("pushes", CatalogPaths.METADATA_PUSH, "./asset={key}", CatalogForm.PUSH_COLUMNS).sort(CatalogPaths.MetadataPush.PREPARED_AT, true));
 		}
 		else if (pTable.equals(CatalogPaths.SOURCE))
 		{
@@ -371,7 +393,8 @@ public final class CatalogForm extends UIForm
 				.tab("suggestions", CatalogForm.related("suggestions", CatalogPaths.TAG_SUGGESTION, "./column={key}", CatalogForm.SUGGESTION_COLUMNS).sort(TagSuggestion.SUGGESTED_AT, true))
 				.tab("termSuggestions", CatalogForm.related("termSuggestions", CatalogPaths.TERM_SUGGESTION, "./column={key}", CatalogForm.TERM_SUGGESTION_COLUMNS).sort(TermSuggestion.SUGGESTED_AT, true))
 				.tab("alerts", CatalogForm.related("alerts", CatalogPaths.ALERT, "./column={key}", CatalogForm.ALERT_COLUMNS).sort(Alert.CREATED_AT, true))
-				.tab("samples", CatalogForm.related("samples", CatalogPaths.COLUMN_SAMPLE, "./column={key}", CatalogForm.SAMPLE_COLUMNS).sort(ColumnSample.SAMPLED_AT, true));
+				.tab("samples", CatalogForm.related("samples", CatalogPaths.COLUMN_SAMPLE, "./column={key}", CatalogForm.SAMPLE_COLUMNS).sort(ColumnSample.SAMPLED_AT, true))
+				.tab("dataQuality", new DataQualityPane());
 		}
 		else if (pTable.equals(CatalogPaths.DOMAIN))
 		{
@@ -379,7 +402,8 @@ public final class CatalogForm extends UIForm
 				.section("identity", Domain.CODE, Domain.LABEL, Domain.DESCRIPTION).section("governance", Domain.OWNER, Domain.STEWARD, Domain.DISPLAY_ORDER)
 				.tab("assets", CatalogForm.related("assets", CatalogPaths.ASSET, "./domain={key}", CatalogForm.ASSET_COLUMNS).sort(Asset.QUALIFIED_NAME, false))
 				.tab("products", CatalogForm.related("products", CatalogPaths.DATA_PRODUCT, "./domain={key}", CatalogForm.PRODUCT_COLUMNS).sort(DataProduct.NAME, false))
-				.tab("terms", CatalogForm.related("terms", CatalogPaths.GLOSSARY_TERM, "./domain={key}", CatalogForm.TERM_COLUMNS).sort(GlossaryTerm.LABEL, false));
+				.tab("terms", CatalogForm.related("terms", CatalogPaths.GLOSSARY_TERM, "./domain={key}", CatalogForm.TERM_COLUMNS).sort(GlossaryTerm.LABEL, false))
+				.tab("dataQuality", new DataQualityPane());
 		}
 		else if (pTable.equals(Path.parse("/root/CustomAttributeDefinition")))
 		{
@@ -411,7 +435,8 @@ public final class CatalogForm extends UIForm
 				.section("governance", GlossaryTerm.DOMAIN, Path.parse("./owner"), GlossaryTerm.STATUS, Path.parse("./relatedTerms"))
 				.section("classification", GlossaryTerm.TAGS)
 				.tab("columns", CatalogForm.related("linkedColumns", CatalogPaths.COLUMN, "./glossaryTerm={key}", CatalogForm.COLUMN_COLUMNS).sort(Column.NAME, false))
-				.tab("termSuggestions", CatalogForm.related("termSuggestions", CatalogPaths.TERM_SUGGESTION, "./term={key}", CatalogForm.TERM_SUGGESTION_COLUMNS).sort(TermSuggestion.SUGGESTED_AT, true));
+				.tab("termSuggestions", CatalogForm.related("termSuggestions", CatalogPaths.TERM_SUGGESTION, "./term={key}", CatalogForm.TERM_SUGGESTION_COLUMNS).sort(TermSuggestion.SUGGESTED_AT, true))
+				.tab("dataQuality", new DataQualityPane());
 		}
 		else if (pTable.equals(CatalogPaths.JOB))
 		{
@@ -465,6 +490,8 @@ public final class CatalogForm extends UIForm
 				.facts("subject", Alert.KIND, Alert.SEVERITY, Alert.ASSET, Alert.COLUMN)
 				.facts("dispatch", Alert.RECIPIENTS, Alert.STATUS, Alert.CREATED_AT, Alert.SENT_AT, Alert.WORKFLOW_INSTANCE)
 				.facts("acknowledgement", Alert.ACKNOWLEDGED_BY, Alert.ACKNOWLEDGED_AT);
+			// round 2: the one thing a steward answers on an alert: is this volume or freshness anomaly expected?
+			l.facts("anomalyAnswer", Alert.FEEDBACK, Alert.DQ_ISSUE);
 		}
 		else if (pTable.equals(CatalogPaths.COLUMN_SAMPLE))
 		{
@@ -483,7 +510,8 @@ public final class CatalogForm extends UIForm
 				.tab("members", new RelatedPane("form.rel.members", "form.rel.members.help", CatalogPaths.ASSET, null, CatalogForm.listedIn(DataProduct.ASSETS), CatalogForm.ASSET_COLUMNS).sort(Asset.QUALIFIED_NAME, false))
 				.tab("requests", CatalogForm.related("requests", CatalogPaths.ACCESS_REQUEST, "./dataProduct={key}", CatalogForm.REQUEST_COLUMNS).sort(AccessRequest.REQUESTED_AT, true))
 				// lot 25: the channels that publish this product as a whole (Publish / Simulate per row)
-				.tab("outputPorts", new OutputPortsPane.ProductPorts());
+				.tab("outputPorts", new OutputPortsPane.ProductPorts())
+				.tab("dataQuality", new DataQualityPane());
 		}
 		else if (pTable.equals(CatalogPaths.OUTPUT_PORT))
 		{
@@ -534,6 +562,122 @@ public final class CatalogForm extends UIForm
 				.section("workflow", CatalogPaths.ProcessWorkflow.PROCESS, CatalogPaths.ProcessWorkflow.PUBLICATION, CatalogPaths.ProcessWorkflow.ACTIVE)
 				.section("scope", CatalogPaths.ProcessWorkflow.DOMAIN, CatalogPaths.ProcessWorkflow.SOURCE)
 				.readOnly("contract", CatalogPaths.ProcessWorkflow.CONTRACT_CHECK, CatalogPaths.ProcessWorkflow.SHIPPED).wide("documentation", CatalogPaths.ProcessWorkflow.NOTES);
+		}
+		else if (pTable.equals(CatalogPaths.DQ_RULE_TEMPLATE))
+		{
+			// data quality (2026-11-25): a business rule, applied to the columns of its glossary terms
+			l.title(CatalogPaths.DQRuleTemplate.NAME, CatalogPaths.DQRuleTemplate.CODE).subtitle(CatalogPaths.DQRuleTemplate.CODE)
+				.chips(CatalogPaths.DQRuleTemplate.STATUS, CatalogPaths.DQRuleTemplate.DIMENSION, CatalogPaths.DQRuleTemplate.CRITICALITY)
+				.section("rule", CatalogPaths.DQRuleTemplate.CODE, CatalogPaths.DQRuleTemplate.NAME, CatalogPaths.DQRuleTemplate.DIMENSION, CatalogPaths.DQRuleTemplate.RULE_TYPE,
+					CatalogPaths.DQRuleTemplate.EXPRESSION, CatalogPaths.DQRuleTemplate.MIN_VALUE, CatalogPaths.DQRuleTemplate.MAX_VALUE)
+				.section("dqScope", CatalogPaths.DQRuleTemplate.GLOSSARY_TERMS, CatalogPaths.DQRuleTemplate.SECONDARY_TERM, CatalogPaths.DQRuleTemplate.TAGS,
+					CatalogPaths.DQRuleTemplate.AUTOMATION, CatalogPaths.DQRuleTemplate.POLICY, CatalogPaths.DQRuleTemplate.OWNER, CatalogPaths.DQRuleTemplate.FOLLOWERS)
+				.section("dqTargets", CatalogPaths.DQRuleTemplate.CRITICALITY, CatalogPaths.DQRuleTemplate.TARGET, CatalogPaths.DQRuleTemplate.ACCEPTABLE,
+					CatalogPaths.DQRuleTemplate.FREQUENCY, CatalogPaths.DQRuleTemplate.METHOD, CatalogPaths.DQRuleTemplate.STATUS)
+				.wide("documentation", CatalogPaths.DQRuleTemplate.DESCRIPTION, CatalogPaths.DQRuleTemplate.PARSED_FROM)
+				.tab("dqOccurrences", CatalogForm.related("dqOccurrences", CatalogPaths.DQ_RULE_OCCURRENCE, "./template={key}", CatalogForm.DQ_OCCURRENCE_COLUMNS)
+					.sort(CatalogPaths.DQRuleOccurrence.SCORE, false));
+		}
+		else if (pTable.equals(CatalogPaths.DQ_RULE_OCCURRENCE))
+		{
+			// data quality: a rule on one column with its latest score (rule occurrence)
+			l.title(CatalogPaths.DQRuleOccurrence.NAME).subtitle(CatalogPaths.DQRuleOccurrence.COLUMN)
+				.chips(CatalogPaths.DQRuleOccurrence.STATUS, CatalogPaths.DQRuleOccurrence.DIMENSION, CatalogPaths.DQRuleOccurrence.METHOD)
+				.tab("dqScore", new RuleScorePane())
+				.section("dqLatest", CatalogPaths.DQRuleOccurrence.SCORE, CatalogPaths.DQRuleOccurrence.STATUS, CatalogPaths.DQRuleOccurrence.FAILED_ROWS,
+					CatalogPaths.DQRuleOccurrence.TOTAL_ROWS, CatalogPaths.DQRuleOccurrence.PREVIOUS_SCORE, CatalogPaths.DQRuleOccurrence.LAST_RUN_AT)
+				.section("rule", CatalogPaths.DQRuleOccurrence.NAME, CatalogPaths.DQRuleOccurrence.COLUMN, CatalogPaths.DQRuleOccurrence.ASSET, CatalogPaths.DQRuleOccurrence.SECONDARY_COLUMN,
+					CatalogPaths.DQRuleOccurrence.TEMPLATE, CatalogPaths.DQRuleOccurrence.DIMENSION, CatalogPaths.DQRuleOccurrence.RULE_TYPE,
+					CatalogPaths.DQRuleOccurrence.EXPRESSION, CatalogPaths.DQRuleOccurrence.MIN_VALUE, CatalogPaths.DQRuleOccurrence.MAX_VALUE)
+				.section("dqTargets", CatalogPaths.DQRuleOccurrence.CRITICALITY, CatalogPaths.DQRuleOccurrence.TARGET, CatalogPaths.DQRuleOccurrence.ACCEPTABLE,
+					CatalogPaths.DQRuleOccurrence.FREQUENCY, CatalogPaths.DQRuleOccurrence.METHOD, CatalogPaths.DQRuleOccurrence.ENABLED, CatalogPaths.DQRuleOccurrence.ORIGIN)
+				.section("externalGovernance", CatalogPaths.DQRuleOccurrence.EXTERNAL_PROVIDER, CatalogPaths.DQRuleOccurrence.TECHNICAL_REFERENCE)
+				.section("dqFollow", CatalogPaths.DQRuleOccurrence.FOLLOWERS, CatalogPaths.DQRuleOccurrence.EXCEPTION_FILE)
+				.wide("dqMessage", CatalogPaths.DQRuleOccurrence.MESSAGE)
+				.tab("dqIssues", CatalogForm.related("dqIssues", CatalogPaths.DQ_ISSUE, "./occurrence={key}", CatalogForm.DQ_ISSUE_COLUMNS).sort(CatalogPaths.DQIssue.OPENED_AT, true))
+				.tab("dqRuns", CatalogForm.related("dqRuns", CatalogPaths.DQ_RULE_RUN, "./occurrence={key}", CatalogForm.DQ_RUN_COLUMNS).sort(DQRuleRun.EXECUTED_AT, true));
+		}
+		else if (pTable.equals(CatalogPaths.DQ_ISSUE))
+		{
+			// round 2: a remediation ticket (data quality failure ticket)
+			l.title(CatalogPaths.DQIssue.TITLE).subtitle(CatalogPaths.DQIssue.OCCURRENCE).chips(CatalogPaths.DQIssue.STATUS, CatalogPaths.DQIssue.PRIORITY, CatalogPaths.DQIssue.ORIGIN)
+				.section("dqIssueWork", CatalogPaths.DQIssue.TITLE, CatalogPaths.DQIssue.STATUS, CatalogPaths.DQIssue.PRIORITY, CatalogPaths.DQIssue.ASSIGNEE, CatalogPaths.DQIssue.DUE_DATE)
+				.section("dqIssueSubject", CatalogPaths.DQIssue.OCCURRENCE, CatalogPaths.DQIssue.ASSET, CatalogPaths.DQIssue.COLUMN, CatalogPaths.DQIssue.SCORE_AT_OPEN,
+					CatalogPaths.DQIssue.FAILED_AT_OPEN, CatalogPaths.DQIssue.LATEST_SCORE)
+				.section("dqIssueHistory", CatalogPaths.DQIssue.ORIGIN, CatalogPaths.DQIssue.OPENED_BY, CatalogPaths.DQIssue.OPENED_AT, CatalogPaths.DQIssue.RESOLVED_AT)
+				.wide("dqIssueText", CatalogPaths.DQIssue.DESCRIPTION, CatalogPaths.DQIssue.RESOLUTION);
+		}
+		else if (pTable.equals(CatalogPaths.DQ_SCORECARD))
+		{
+			l.title(CatalogPaths.DQScorecard.NAME, CatalogPaths.DQScorecard.CODE).subtitle(CatalogPaths.DQScorecard.CODE).chips(CatalogPaths.DQScorecard.DQ_STATUS)
+				.tab("dataQuality", new DataQualityPane())
+				.section("identity", CatalogPaths.DQScorecard.CODE, CatalogPaths.DQScorecard.NAME, CatalogPaths.DQScorecard.OWNER)
+				.section("dqScope", CatalogPaths.DQScorecard.ASSETS, CatalogPaths.DQScorecard.GLOSSARY_TERMS, CatalogPaths.DQScorecard.RULES)
+				.wide("documentation", CatalogPaths.DQScorecard.DESCRIPTION);
+		}
+		else if (pTable.equals(CatalogPaths.ASSET_VOLUME_SNAPSHOT))
+		{
+			l.title(CatalogPaths.AssetVolumeSnapshot.ASSET).subtitle(CatalogPaths.AssetVolumeSnapshot.DAY).chips(CatalogPaths.AssetVolumeSnapshot.ORIGIN, CatalogPaths.AssetVolumeSnapshot.ANOMALY)
+				.section("identity", CatalogPaths.AssetVolumeSnapshot.ASSET, CatalogPaths.AssetVolumeSnapshot.DAY, CatalogPaths.AssetVolumeSnapshot.ROW_COUNT,
+					CatalogPaths.AssetVolumeSnapshot.LAST_UPDATED_AT, CatalogPaths.AssetVolumeSnapshot.ORIGIN, CatalogPaths.AssetVolumeSnapshot.ANOMALY);
+		}
+		else if (pTable.equals(CatalogPaths.METADATA_PUSH))
+		{
+			// active metadata: catalog metadata written back to a platform, after a steward's approval
+			final Path[] m = { CatalogPaths.MetadataPush.TITLE, CatalogPaths.MetadataPush.SOURCE };
+			l.title(m).subtitle(CatalogPaths.MetadataPush.SOURCE).chips(CatalogPaths.MetadataPush.STATUS, CatalogPaths.MetadataPush.ORIGIN)
+				.section("pushWhat", CatalogPaths.MetadataPush.TITLE, CatalogPaths.MetadataPush.SOURCE, CatalogPaths.MetadataPush.ASSET, CatalogPaths.MetadataPush.KINDS,
+					CatalogPaths.MetadataPush.ROLE, CatalogPaths.MetadataPush.STATEMENTS)
+				.section("pushApproval", CatalogPaths.MetadataPush.STATUS, CatalogPaths.MetadataPush.ORIGIN, CatalogPaths.MetadataPush.AUTOMATION_RULE,
+					CatalogPaths.MetadataPush.PREPARED_BY, CatalogPaths.MetadataPush.PREPARED_AT, CatalogPaths.MetadataPush.APPROVED_BY, CatalogPaths.MetadataPush.APPROVED_AT,
+					CatalogPaths.MetadataPush.APPLIED_AT)
+				.wide("pushSql", CatalogPaths.MetadataPush.SQL_TEXT, CatalogPaths.MetadataPush.RESULT);
+		}
+		else if (pTable.equals(CatalogPaths.PIPELINE_GATE_CHECK))
+		{
+			l.title(CatalogPaths.PipelineGateCheck.ASSET).subtitle(CatalogPaths.PipelineGateCheck.CHECKED_AT).chips(CatalogPaths.PipelineGateCheck.VERDICT, CatalogPaths.PipelineGateCheck.MODE)
+				.section("identity", CatalogPaths.PipelineGateCheck.ASSET, CatalogPaths.PipelineGateCheck.JOB, CatalogPaths.PipelineGateCheck.CALLER,
+					CatalogPaths.PipelineGateCheck.CHECKED_AT, CatalogPaths.PipelineGateCheck.VERDICT, CatalogPaths.PipelineGateCheck.MODE, CatalogPaths.PipelineGateCheck.SCORE)
+				.wide("gateReasons", CatalogPaths.PipelineGateCheck.REASONS);
+		}
+		else if (pTable.equals(CatalogPaths.AUTOMATION_RULE))
+		{
+			l.title(CatalogPaths.AutomationRule.NAME, CatalogPaths.AutomationRule.CODE).subtitle(CatalogPaths.AutomationRule.CODE).chips(CatalogPaths.AutomationRule.EVENT,
+				CatalogPaths.AutomationRule.ACTIVE)
+				.section("autoWhen", CatalogPaths.AutomationRule.CODE, CatalogPaths.AutomationRule.NAME, CatalogPaths.AutomationRule.ACTIVE, CatalogPaths.AutomationRule.EVENT,
+					CatalogPaths.AutomationRule.OWNER)
+				.section("autoIf", CatalogPaths.AutomationRule.IF_SENSITIVITY, CatalogPaths.AutomationRule.IF_GLOSSARY_TERMS, CatalogPaths.AutomationRule.IF_DOMAIN,
+					CatalogPaths.AutomationRule.IF_MIN_CRITICALITY)
+				.section("autoThen", CatalogPaths.AutomationRule.NOTIFY, CatalogPaths.AutomationRule.NOTIFY_OWNERS, CatalogPaths.AutomationRule.OPEN_TICKET,
+					CatalogPaths.AutomationRule.SET_GATE, CatalogPaths.AutomationRule.PREPARE_PUSH, CatalogPaths.AutomationRule.PUSH_ROLE)
+				.section("autoStats", CatalogPaths.AutomationRule.FIRE_COUNT, CatalogPaths.AutomationRule.LAST_FIRED_AT)
+				.wide("documentation", CatalogPaths.AutomationRule.DESCRIPTION)
+				.tab("autoRuns", CatalogForm.related("autoRuns", CatalogPaths.AUTOMATION_RUN, "./rule={key}", CatalogForm.AUTOMATION_RUN_COLUMNS)
+					.sort(CatalogPaths.AutomationRun.FIRED_AT, true));
+		}
+		else if (pTable.equals(CatalogPaths.AUTOMATION_RUN))
+		{
+			l.title(CatalogPaths.AutomationRun.RULE).subtitle(CatalogPaths.AutomationRun.FIRED_AT).chips(CatalogPaths.AutomationRun.EVENT, CatalogPaths.AutomationRun.OUTCOME)
+				.section("identity", CatalogPaths.AutomationRun.RULE, CatalogPaths.AutomationRun.EVENT, CatalogPaths.AutomationRun.FIRED_AT, CatalogPaths.AutomationRun.ASSET,
+					CatalogPaths.AutomationRun.COLUMN, CatalogPaths.AutomationRun.SUBJECT, CatalogPaths.AutomationRun.OUTCOME)
+				.wide("autoActions", CatalogPaths.AutomationRun.ACTIONS);
+		}
+		else if (pTable.equals(CatalogPaths.DQ_DIMENSION))
+		{
+			l.title(CatalogPaths.DQDimension.LABEL, CatalogPaths.DQDimension.CODE).subtitle(CatalogPaths.DQDimension.CODE)
+				.section("identity", CatalogPaths.DQDimension.CODE, CatalogPaths.DQDimension.LABEL, CatalogPaths.DQDimension.POSITION)
+				.wide("documentation", CatalogPaths.DQDimension.DESCRIPTION)
+				.tab("dqOccurrences", CatalogForm.related("dqOccurrences", CatalogPaths.DQ_RULE_OCCURRENCE, "./dimension={key}", CatalogForm.DQ_OCCURRENCE_COLUMNS)
+					.sort(CatalogPaths.DQRuleOccurrence.SCORE, false));
+		}
+		else if (pTable.equals(CatalogPaths.DQ_RULE_RUN))
+		{
+			l.title(DQRuleRun.RULE_LABEL).subtitle(DQRuleRun.ASSET).chips(DQRuleRun.RULE_TYPE, DQRuleRun.SCORE_STATUS, DQRuleRun.METHOD)
+				.section("identity", DQRuleRun.RULE_LABEL, DQRuleRun.OCCURRENCE, DQRuleRun.RULE_TYPE, DQRuleRun.DIMENSION, DQRuleRun.ASSET, DQRuleRun.COLUMN)
+				.section("execution", DQRuleRun.EXECUTED_AT, DQRuleRun.METHOD, DQRuleRun.SCORE, DQRuleRun.SCORE_STATUS, DQRuleRun.STATUS, DQRuleRun.RECORDS_EVALUATED, DQRuleRun.RECORDS_FAILED, DQRuleRun.PASS_RATE)
+				// the raw keys of the failing records are not printed here; the Data quality tab lists the records the reader may open
+				.wide("samples", DQRuleRun.EXECUTION_MESSAGE, DQRuleRun.TRIGGERED_ALERT)
+				.tab("runDetails", new DQRunPane());
 		}
 		return l;
 	}
@@ -744,6 +888,11 @@ public final class CatalogForm extends UIForm
 			if (existing)
 			{
 				FormHtml.contextualReturn(pWriter, pContext.getSession(), record);
+				// 2026-11-26: opening an asset is a page view (one per person, asset and day), read by usage analytics
+				if (CatalogPaths.ASSET.equals(pContext.getCurrentTable().getTablePath()))
+				{
+					com.on.ebx.catalog.ebx.UsageEvents.recordView(record, pContext.getSession());
+				}
 				final Object idValue = FormHtml.value(record, CatalogForm.ID);
 				pWriter.add("<div class=\"ftdc-hero ftdc-hero-").add(this.layout.name).add("\"><div class=\"ftdc-hero-main\"><span class=\"ftdc-kind\">")
 					.add(FormHtml.esc(pContext.getCurrentTable().getTableNode().getLabel(locale))).add(idValue instanceof Number ? " #" + idValue : "").add("</span><h2>")
@@ -751,7 +900,7 @@ public final class CatalogForm extends UIForm
 				final String subtitle = CatalogForm.subtitle(this.layout, record, locale);
 				if (!subtitle.isEmpty()) pWriter.add("<div class=\"ftdc-sub\">").add(subtitle).add("</div>");
 				pWriter.add("<div class=\"ftdc-hero-chips\">");
-				for (final Path chip : this.layout.chips) pWriter.add(FormHtml.enumChip(record, chip, locale));
+				for (final Path chip : this.layout.chips) pWriter.add(CatalogForm.chip(record, chip, locale));
 				pWriter.add("</div></div><div class=\"ftdc-hero-right\">");
 				if (this.layout.score != null && FormHtml.value(record, this.layout.score) instanceof Number)
 				{
@@ -893,6 +1042,36 @@ public final class CatalogForm extends UIForm
 	}
 
 	/** The permissions of the session, or null when they cannot be read (the native rows then apply them). */
+	/**
+	 * A chip of the hero. 2026-12-01: the dimension of a quality rule or of a rule template is named as the Data quality tab names it
+	 * ({@link DataQualityPane#dimensionOf}: the bundles for a shipped dimension, in the reader's language), not by the stored label of the
+	 * dimension record, which is the English one it was shipped with.
+	 */
+	static String chip(final Adaptation pRecord, final Path pPath, final Locale pLocale)
+	{
+		if (pRecord != null && CatalogPaths.DQRuleOccurrence.DIMENSION.equals(pPath) && CatalogForm.hasDimension(pRecord.getContainerTable().getTablePath()))
+		{
+			final String code = FormHtml.str(pRecord, pPath);
+			if (code == null) return "";
+			DQText.set(pLocale);
+			try
+			{
+				return FormHtml.chip("ftdc-v-dimension-" + code.toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9]", "_"), DataQualityPane.dimensionOf(pRecord, null));
+			}
+			finally
+			{
+				DQText.clear();
+			}
+		}
+		return FormHtml.enumChip(pRecord, pPath, pLocale);
+	}
+
+	/** The tables whose {@code dimension} field points to a data quality dimension. */
+	static boolean hasDimension(final Path pTable)
+	{
+		return CatalogPaths.DQ_RULE_OCCURRENCE.equals(pTable) || CatalogPaths.DQ_RULE_TEMPLATE.equals(pTable);
+	}
+
 	static SessionPermissions permissions(final UIFormContext pContext)
 	{
 		try

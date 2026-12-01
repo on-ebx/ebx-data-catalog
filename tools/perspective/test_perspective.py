@@ -15,19 +15,28 @@ IMAGES = ROOT / "ebx-data-catalog/src/main/webapp"
 
 class PerspectiveDefinitionTest(unittest.TestCase):
     def test_home_and_preserved_groups(self):
-        home, favorites, *groups = DEFINITION["items"]
+        # 2026-12-01: Home and My favorites are the first entries of Marketplace. At the root, next to the sections, a 6.3.0 perspective
+        # does not draw an action (seen on two instances): both entries existed and nobody could click them.
+        groups = DEFINITION["items"]
+        self.assertTrue(all(g["type"] == "section" for g in groups))
+        home, favorites = groups[1]["children"][:2]
         self.assertEqual(favorites["labelEn"], "My favorites")
         self.assertTrue(favorites["serviceKey"].endswith("@MyFavorites"))
         self.assertEqual(home["labelEn"], "Home")
         self.assertTrue(home["serviceKey"].endswith("@CatalogHome"))
         self.assertEqual(dict((p["name"], p["value"]) for p in home["parameters"]),
                          dict(service="CatalogHome", branch="DataCatalog", instance="DataCatalog", xpath="/root/Asset"))
-        self.assertEqual([g["labelEn"] for g in groups], ["Workflow", "Marketplace", "Catalog", "Quality and observability", "Governance", "Pipelines", "Settings"])
-        self.assertEqual([len(g["children"]) for g in groups], [4, 4, 7, 3, 5, 5, 5])
-        definitions = [n for n in groups[6]["children"] if n.get("xpath") == "/root/CustomAttributeDefinition"]
+        self.assertEqual([g["labelEn"] for g in groups], ["Workflow", "Marketplace", "Catalog", "Quality and observability", "Data quality", "Governance", "Pipelines", "Settings"])
+        self.assertEqual([len(g["children"]) for g in groups], [4, 8, 8, 3, 12, 5, 5, 6])
+        self.assertEqual([n["labelEn"] for n in groups[1]["children"][2:5]], ["Data marketplace", "Search", "My dashboard"])
+        self.assertTrue(groups[1]["children"][3]["serviceKey"].endswith("@CatalogSearch") and groups[1]["children"][4]["serviceKey"].endswith("@CatalogDashboard"))
+        definitions = [n for n in groups[7]["children"] if n.get("xpath") == "/root/CustomAttributeDefinition"]
         self.assertEqual(len(definitions), 1)
         self.assertEqual(definitions[0]["labelEn"], "Custom attribute definitions")
-        policies = [n for n in groups[4]["children"] if n.get("xpath") == "/root/Policy"]
+        trust_settings = [n for n in groups[7]["children"] if n.get("xpath") == "/root/TrustSettings"]
+        self.assertEqual(len(trust_settings), 1)
+        self.assertEqual(trust_settings[0]["labelEn"], "Trust and data quality settings")
+        policies = [n for n in groups[5]["children"] if n.get("xpath") == "/root/Policy"]
         self.assertEqual(len(policies), 1)
         self.assertEqual(policies[0]["labelEn"], "Policies (catalog only)")
         workflow = groups[0]["children"]
@@ -60,7 +69,7 @@ class PerspectiveDefinitionTest(unittest.TestCase):
                     self.assertIn(params.get("instance", item.get("dataset")), ("DataCatalog","Connectors"))
 
     def test_existing_icons_reported_without_mutation(self):
-        wanted = DEFINITION["items"][0]
+        wanted = DEFINITION["items"][1]["children"][0]
         live = dict(id=10, type="action", parent=None, order=0, labelEn="Home",
                     serviceKey=wanted["serviceKey"], params=[(p["name"], p["value"]) for p in wanted["parameters"]],
                     iconType="url", icon="/old.svg")

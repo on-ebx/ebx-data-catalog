@@ -2,7 +2,7 @@ package com.on.ebx.catalog.ebx;
 
 import java.util.Date;
 
-/** Audit D-32: the pure parts of the status answer (the repository reads are not exercised here). */
+/** Audit D-32: the pure parts of the status answer. */
 public final class CatalogStatusTest
 {
 	public static void main(final String[] pArgs)

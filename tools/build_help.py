@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Audit D-25: the user guide as the module's help page.
+"""The user guide as the module's help page.
 
 docs/USER-GUIDE.md (English, the full guide) and docs/USER-GUIDE.fr.md (French summary) become
 www/common/help/user-guide.html and www/common/help/guide-utilisateur.html, served by the module and linked from the
 Home page and the marketplace (the session's language picks the page). The pages are static: one script of the module
-(ebx-theme.js: the perspective's colours, from the link's theme parameter - audit D-26 - and the module version, from the
+(ebx-theme.js: the perspective's colours, from the link's theme parameter, and the module version, from the
 link's version parameter, shown in the top bar: the static pages stay identical from one build to the next, so --check is deterministic), a Content-Security-Policy that
 loads nothing from elsewhere, no screenshot (the images stay in docs/img, out of the war);
 links to other documents of the repository become plain text.
@@ -35,7 +35,7 @@ STYLE = (
     'a{color:var(--ebx-main-ink,#0e6f8f)}a:focus-visible{outline:3px solid var(--ebx-focus,#0e6f8f);outline-offset:2px}.help-top{display:flex;justify-content:'
     'space-between;gap:12px;flex-wrap:wrap;font-size:14px;color:#555;border-bottom:1px solid #eee;padding-bottom:8px}'
 )
-# audit D-26: the only script of the pages, the module's own (applies the theme parameter of the link)
+# the only script of the pages, the module's own (applies the theme parameter of the link)
 THEME_SCRIPT = '<script src="../jscripts/catalog/ebx-theme.js?v=1"></script>'
 POLICY = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
 

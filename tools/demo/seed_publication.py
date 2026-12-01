@@ -3,8 +3,7 @@
 data flows declared in Connectors. Through Data Services, idempotent (existing rows are updated):
 
   1. the `EBX` connector (type ebx, this instance's own Data Services) gets a dev account so that the
-     catalog operations (catalog / profile / sample / lineage, ebx-connectors build of 2026-09-13 or
-     later) can run; the source EBX_TEST created by seed_ebx.py is attached to it, which makes
+     catalog operations (catalog / profile / sample / lineage) can run; the source EBX_TEST created by seed_ebx.py is attached to it, which makes
      SourceTrigger generate the flows "Catalog scan: EBX_TEST", columns, profile, sample and lineage;
   2. the connector `CatalogOpenLineage` (type openlineage) pointing at the catalog's own OpenLineage
      endpoint: from then on every outbound run of Connectors is described in the catalog (job, run,
@@ -15,7 +14,7 @@ data flows declared in Connectors. Through Data Services, idempotent (existing r
 
 Then: run_flow.sh scan EBX_TEST (inventory refreshed from the models), run_flow.sh lineage EBX_TEST
 (foreign keys), and POST /ebx-connectors/rest/v1/sync/<mapping id>?scope=changed&max=50 to publish.
-The openlineage type needs the ebx-connectors build of 2026-09-13 (restart): step 2 is skipped with
+The openlineage type must be registered in ebx-connectors (restart): step 2 is skipped with
 a message until then."""
 import json, base64, urllib.request, urllib.parse, sys, os
 

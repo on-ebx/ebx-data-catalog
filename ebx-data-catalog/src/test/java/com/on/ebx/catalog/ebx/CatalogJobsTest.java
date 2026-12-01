@@ -6,7 +6,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Audit D-24: the background jobs of the language-model passes. Offline: the jobs run on a runner the test drives, never
+ * The background jobs of the language-model passes. Offline: the jobs run on a runner the test drives, never
  * on the module's thread, and call no model.
  */
 public final class CatalogJobsTest
