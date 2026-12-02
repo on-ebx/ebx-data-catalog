@@ -75,12 +75,16 @@ deletion plus a creation. The same page says that if the model is rolled back to
 is retrieved — which is the only built-in way back from a mistaken key change, and holds only while the old data has not
 been cleaned.
 
-**Current keys** (from `DataCatalog.xsd`, 27 tables): `Domain`, `Tag`, `TaggingSettings`, `Person`,
-`GovernanceSettings`, `GlossaryTerm`, `DataProduct`: `code`; `Source`, `Job`, `Run`, `TermSuggestion`, `ColumnSample`,
-`AccessRequest`, `ProcessWorkflow`, `OutputPort`, `ProductField`: `id`; `Asset`: `assetKey`; `Column`: `columnKey`;
+**Current keys** (from `DataCatalog.xsd` of 1.6.0, 44 tables): `Domain`, `Tag`, `TaggingSettings`, `Person`,
+`GovernanceSettings`, `TrustSettings`, `GlossaryTerm`, `DataProduct`, `DQDimension`, `DQRuleTemplate`, `DQScorecard`,
+`AutomationRule`: `code`; `Source`, `Job`, `Run`, `TermSuggestion`, `ColumnSample`, `AccessRequest`, `ProcessWorkflow`,
+`OutputPort`, `ProductField`, `AssetView`, `AssetAuditLog`, `DQRuleRun`, `DQRuleOccurrence`, `DQIssue`, `PipelineGateCheck`,
+`MetadataPush`, `AutomationRun`, `SavedSearch`, `DashboardWidget`: `id`; `Asset`: `assetKey`; `Column`: `columnKey`;
 `LineageEdge`: `edgeKey`; `ProfileSnapshot`: `column`, `profileDate`; `TagSuggestion`: `column`, `tag`; `Alert`: `alertKey`;
 `CustomAttributeDefinition`: `key`; `Policy`: `id`, `version`; `Favorite`: `userLogin`, `targetType`, `targetKey`;
-`AccessRight`: `profile`; `BackgroundTask` (wave 10): `id`.
+`AccessRight`: `profile`; `BackgroundTask` (wave 10): `id`; `DQScoreSnapshot`: `scope`, `scopeKey`, `day`;
+`AssetVolumeSnapshot`: `asset`, `day`. The 17 tables after `BackgroundTask` came with 1.5.0, all new, so no key of an
+existing table changed.
 
 **History.** Checked on 2026-10-06 by parsing every revision of `DataCatalog.xsd` along the first-parent history of
 this repository (22 revisions from `a63f2d4`, 2026-09-13, to `eeec641`), and by reading `git log -p` of

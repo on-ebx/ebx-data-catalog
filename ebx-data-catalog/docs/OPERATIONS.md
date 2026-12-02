@@ -33,7 +33,7 @@ Install and start ebx-connectors first, then the catalog; upgrade the two togeth
 `ebx-data-catalog` (Java package `com.on.ebx.catalog`, module name `ebx-data-catalog`, web context
 `/ebx-data-catalog`) inventories the tables, columns, jobs and lineage of the systems around EBX, profiles and
 classifies them, publishes data products, and runs an access-request approval workflow. Its data is in the dataspace
-and dataset `DataCatalog` (27 tables, `DataCatalog.xsd`). **The module pulls nothing by itself**: scans, profiles and
+and dataset `DataCatalog` (44 tables, `DataCatalog.xsd`). **The module pulls nothing by itself**: scans, profiles and
 samples run as Connectors flows that the catalog writes into the Connectors dataset and that someone or something
 starts (GUIDE §3.15).
 

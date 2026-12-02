@@ -1,7 +1,8 @@
 # ON EBX Data Catalog — Functional and Data Model Reference
 
-*Module `ebx-data-catalog` · source revision `34913fb 2026-09-14` · generated 2026-09-14 from the source code and the `DataCatalog.xsd` data model.*
+*Module `ebx-data-catalog` · updated for version 1.6.0 (source revision `da2ccc9`, 2026-12-02) from the source code and the `DataCatalog.xsd` data model. First written on revision `34913fb` (2026-09-14).*
 
+*What was checked again for 1.6.0: chapter 4 (all 44 tables, regenerated from `tools/build_xsd.py`), sections 2.9, 2.13 (additions), 2.14, 3.1.1 to 3.1.4, 3.3.1 (note), 3.5 (note), 3.6, 3.7.1, 3.8 (process table and start-up rows), 3.9, 3.10, 3.14 to 3.16 and the notes of chapter 5. The other sections of chapters 1 to 3 describe the code as of `34913fb` and were not re-read line by line: where they disagree with the sections above or with the code, the sections above and the code win.*
 
 ## 1. Overview
 
@@ -18,14 +19,19 @@ principles:
    profiling, sampling and usage collection are Connectors flows on the source's connector; alerts,
    access grants and revocations are Connectors outbound mappings. The catalog module holds the domain
    logic (what a type change or a drift means, who must be told, what trust is, who decides) and the
-   screens. It never calls Connectors Java code: each module is a separate web application with its
-   own class loader, and the catalog reaches Connectors through EBX data (it writes the mappings it
-   needs into the `Connectors` dataset), its workflow bean, its REST API and its scheduled task.
+   screens. It never calls Connectors Java classes: each module is a separate web application with its
+   own class loader. The catalog reaches Connectors through the versioned in-JVM contract that
+   Connectors registers as the platform MBean `com.on.ebx.connectors:type=Contract` (JSON text, client
+   `ConnectorsContractClient`; properties `ebx.catalog.llm.via` and `ebx.catalog.flows.via`, default
+   `auto`), through EBX data (the `Connectors` dataset, read as data and, without the contract, written
+   as mapping rows; every table and field it uses is named in `ConnectorsContract`), its workflow bean,
+   its REST API and its scheduled task.
 
 Functional coverage: inventory and scanning of heterogeneous sources, daily column profiling and data
 drift detection, type-change impact analysis, column-level lineage (OpenLineage runs and declared
 lineage), alerts, automatic classification (patterns, column-name vocabulary, language model) with
-human review, trust scores, business glossary, domains and data products, a marketplace with access
+human review, trust scores, business glossary, domains and data products with output ports, data quality rules
+and scorecards (section 3.14), a source wizard (section 3.15), a marketplace with access
 requests, approval routing to EBX users, roles, governance delegates or external owners through signed
 links, and freshness tracking.
 
@@ -63,7 +69,8 @@ illustrated user guide (`docs/USER-GUIDE.md`) remain the task-oriented companion
 | Scheduler | `com.on.ebx.catalog.ebx.scheduler` | Scheduled catalog tasks. |
 | User interface | `com.on.ebx.catalog.ebx.ui` | Record forms, marketplace, explorers, tag review, lineage graph. |
 | Workflow | `com.on.ebx.catalog.ebx.workflow` | Workflow beans for access requests, approvals and tag review. |
-| REST | `com.on.ebx.catalog.rest` | OpenLineage receiver, approval links and other endpoints. |
+| REST | `com.on.ebx.catalog.rest` | OpenLineage receiver, approval links, the MCP endpoint and other endpoints. |
+| MCP tools | `com.on.ebx.catalog.ebx.mcp` | The read-only tools of the MCP endpoint (section 3.6). |
 
 The module is a Tomcat web application deployed under the `/ebx-data-catalog` context, declared as the
 ON EBX module `ebx-data-catalog`. Its data lives in the **`DataCatalog` dataspace (child of the
@@ -180,7 +187,6 @@ Each tag also gets a description, taken from the array as written. An empty patt
 - **Source `DEMO_H2` is created** with `label=Demo warehouse (H2)`, `platform=H2`, `environment=DEV`, `connector=CatalogDemoH2`, `schemaFilter=SALES,FINANCE,HR,PRODUCT,MARKETING,REFERENCE`, the namespace and grant/revoke SQL above, `lastScanStatus=NEVER` and `active=true`. `SourceTrigger` then creates its flows.
 
 ---
-
 
 ### 2.2 Sources and the Connectors flows (`CatalogFlows`, `CollibraFlows`, `SourceTrigger`)
 
@@ -331,7 +337,6 @@ The outbound flows are never triggered automatically. They run on demand. Column
 
 ---
 
-
 ### 2.3 Profiling and drift (`ProfileSnapshotTrigger` on `/root/ProfileSnapshot`)
 
 Each run of the profile flow writes one snapshot per column per calendar day. The primary key is (`column`, `profileDate`); the flow finds the day's row by `columnKey` + `profileDate`. A same-day re-run modifies that day's snapshot.
@@ -395,7 +400,6 @@ Drift is computed only against earlier days. A same-day re-profile recomputes it
 
 ---
 
-
 ### 2.4 Type-change impact (`ColumnTrigger` on `/root/Column`)
 
 Both handlers act only when `enabled` is true and `dataType` changed with non-null before and after values that differ. A first scan that sets the type from null does nothing.
@@ -407,7 +411,6 @@ Both handlers act only when `enabled` is true and `dataType` changed with non-nu
   - Alert: kind `TYPE_CHANGE`, severity `CRITICAL` when there are impacts and `WARNING` otherwise, title `Type change on <label>: <before> → <after>`, recipients = owners, stewards and experts of the impacted assets. With no impacts there are no recipients. Occurrence `<before>><after>|<day>`: a scan replayed the same day raises the change once.
 
 ---
-
 
 ### 2.5 Lineage
 
@@ -554,7 +557,6 @@ Constants: `MAX_DEPTH = 4` and `BATCH = 40` frontier keys per XPath request.
 
 ---
 
-
 ### 2.6 Alerts
 
 #### 2.6.1 Creation (`CatalogAlerts.create`, inside the calling transaction)
@@ -595,7 +597,6 @@ The label is `Alert: <title>`. On success, the alert's `status` becomes `DISPATC
 
 ---
 
-
 ### 2.7 Freshness (`Freshness`, `JobTrigger`)
 
 - `refreshed(context, asset, when)`:
@@ -615,7 +616,6 @@ The label is `Alert: <title>`. On success, the alert's `status` becomes `DISPATC
 - A scan never refreshes anything. START, FAIL, ABORT and declarations refresh nothing.
 
 ---
-
 
 ### 2.8 Classification
 
@@ -933,10 +933,23 @@ The before-modify handler and the ACCEPTED / REJECTED branches of the after-modi
 
 ---
 
-
 ### 2.9 Trust score
 
-#### 2.9.1 `TrustScoreFunction` (`osd:function` on `Asset.trustScore`, computed on every read)
+Since audit D2-03 the trust scores are **stored**, not computed on read. `TrustScoreFunction` (`Asset.trustScore`) and
+`ProductTrustScoreFunction` (`DataProduct.trustScore`) are still `osd:function` fields, but they return the stored figure
+(`trustScoreStored`, written with `trustScoreAt`); a record with no stored figure shows an empty score until the first
+computation. `TrustScoreStore` computes the figure where the data changes:
+
+- when a column changes a field the score reads (`ColumnTrigger` → `TrustScoreStore.columnChanged`), for its asset and then
+  the products that hold the asset; `-Debx.catalog.trust.recomputeOnWrite=false` switches this off for a bulk load;
+- when an asset changes a field the score reads (the asset trigger → `TrustScoreStore.assetChanged`);
+- in the scheduled task `TrustScoreRefreshTask` (properties `maxAgeHours`, default 24, and `limit`, default
+  `-Debx.catalog.trust.refreshLimit`): rows with no score, and scores older than `maxAgeHours`, because the score compares
+  dates with the clock. A write is made only when the figure changed or none was stored.
+
+The `TrustSettings` weights and thresholds are not read: the points below are fixed in the code.
+
+#### 2.9.1 Asset score (`TrustScoreFunction.score`, called by `TrustScoreStore`)
 
 One request reads the asset's columns. The score is capped at 100.
 
@@ -958,15 +971,17 @@ One request reads the asset's columns. The score is capped at 100.
 Periods (`periodMs`): REALTIME = 1 h, HOURLY = 1 h, DAILY = 1 day, WEEKLY = 7 days, MONTHLY = 31 days. ON_DEMAND, UNKNOWN and null give 0.
 An asset refreshed with a known frequency but older than 2P gets 0 freshness points for the refresh criterion. The 5-point fallback does not apply to it.
 
-#### 2.9.2 `ProductTrustScoreFunction` (`DataProduct.trustScore`)
+The data quality score of an asset (`dqScore`, 3.14) is a separate figure and does not enter the trust score.
+
+#### 2.9.2 Product score (`ProductTrustScoreFunction.score`)
 
 - The score is 0 when `assets` is empty or not a list.
-- Otherwise it is the integer average of `TrustScoreFunction.score` over the member assets that still exist. It is 0 if none exists.
-- 10 is subtracted when `description` is blank, and 10 more when `owner` is blank.
+- Otherwise it is the integer average of the stored scores of the member assets that still exist. It is 0 if none exists.
+- 10 is subtracted when `description` is blank, 10 more when `owner` is blank, and 10 more when the product has an
+  `ACTIVE` output port that is not `NATIVE` and is late or never run (`OutputPorts.lateByProduct`).
 - The result is clamped to 0..100.
 
 ---
-
 
 ### 2.10 People, stewardship and routing
 
@@ -1053,7 +1068,6 @@ An asset refreshed with a known frequency but older than 2P gets 0 freshness poi
 
 ---
 
-
 ### 2.11 Access requests (backend part)
 
 #### 2.11.1 `AccessRequests`
@@ -1131,7 +1145,6 @@ An asset refreshed with a known frequency but older than 2P gets 0 freshness poi
 
 ---
 
-
 ### 2.12 Identifiers and keys
 
 | Kind | Rule |
@@ -1149,7 +1162,6 @@ An asset refreshed with a known frequency but older than 2P gets 0 freshness poi
 No ULID or UUID is generated in this scope.
 
 ---
-
 
 ### 2.13 Consolidated system properties and bean properties
 
@@ -1173,6 +1185,32 @@ No ULID or UUID is generated in this scope.
 | `ebx.catalog.drift.historyDays` | 400 (0 = the whole history, by request) | ProfileSnapshotTrigger (days of history read by key) |
 | Trigger bean property `enabled` (XSD `<enabled>`) | "true" | every trigger |
 | `AccessRevocationTask.publication` | CatalogAccessRevoke | scheduler |
+| `AccessRevocationTask.retryMinutes` | one day (`AccessRequests.DEFAULT_REVOCATION_RETRY_MINUTES`) | scheduler: a request still GRANTED after a launch (`AccessRequest.revocationLaunchedAt`) is launched again only after this delay |
+
+Since September the module reads many more system properties (about seventy in 1.6.0). The operations guide lists them all with their defaults (`docs/OPERATIONS.md`, *Configuration reference › JVM properties*). The rows below are the ones this reference relies on in chapters 3 and 4.
+
+| Property | Default | Read by |
+|---|---|---|
+| `ebx.catalog.portPublishWorkflow` | CatalogPortPublish | ProcessWorkflows (PORT_PUBLISH), where no ProcessWorkflow row matches |
+| `ebx.catalog.portMaxRecords` | 10000 (at most 200,000) | OutputPorts (rows per table of a publication, when the port sets no cap) |
+| `ebx.catalog.perspective` | true | PerspectiveInstaller: `false` installs nothing, `replace` installs the packaged perspective again at this start (3.9) |
+| `ebx.catalog.mcp` | true | CatalogMcpEndpoint: `false` turns the MCP endpoint off (3.6) |
+| `ebx.catalog.role.consumer` / `.steward` / `.owner` / `.admin` | CatalogConsumer / CatalogSteward / CatalogOwner / CatalogAdmin | CatalogRights (names of the default roles) |
+| `ebx.catalog.trust.recomputeOnWrite` | true | TrustScoreStore (recompute on a column write) |
+| `ebx.catalog.trust.refreshLimit` | (code default) | TrustScoreStore (assets per refresh pass) |
+| `ebx.catalog.dq.maxRecords` | 2000000 | DQEngine (records read at most per exact run; above it the run is partial) |
+| `ebx.catalog.dq.localNamespaces` | (none) | DQEngine (lineage namespaces, besides localhost, that name this EBX instance) |
+| `ebx.catalog.dq.exceptionRoot` | (none: no failed-rows file) | DQOperations (root folder of the failed-rows files) |
+| `ebx.catalog.dq.exceptionDays` | 7 | DQOperations (age after which failed-rows files are deleted) |
+| `ebx.catalog.gate.recordMinutes` | 15 | PipelineGate (minimum interval between two logged checks with the same answer) |
+| `ebx.catalog.seedAutomationExamples` | false | DQSeed (creates the two example automation rules, inactive) |
+| `ebx.catalog.push.role` | (none) | MetadataPushes, DQSeed (platform role of an ACCESS push) |
+| `ebx.catalog.migrate.closeDecidedAccessAlerts` | false | DQSeed (one-time acknowledgement of ACCESS alerts of decided requests) |
+| `ebx.catalog.usage.recordViews` | false | UsageEvents (AssetView rows) |
+| `ebx.catalog.jobs.retentionDays` | 30 | CatalogJobs (finished BackgroundTask rows; 0 keeps them) |
+| `ebx.catalog.retention.days` / `.activityDays` / `.<table>Days` / `.keepProfileSnapshots` | 0 (off) / 0 (off) / the group age / 90 (never below 30) | Retention (purge of history tables, see chapter 4 per table) |
+| `ebx.catalog.search.engineText` / `.narrowNames` | true / true | CatalogSearch (free text and names given to the EBX request instead of a scan in Java) |
+| `ebx.catalog.locale` / `.searchLocales` | (deployment locale) / (none) | CatalogLocales (language of texts written without a reader; languages searched) |
 
 Connector properties read by `LlmTagging` from `ConnectorProperty`: `provider`, `model`, `language`, `maxTokens`,
 `temperature`, `jsonMode`, `google.project`, `google.location`, `google.apiVersion`, `anthropic.version`,
@@ -1192,6 +1230,30 @@ Other hard-coded constants:
 - Connector connect timeout 10 s.
 - `warnOnce` interval 1 h.
 
+### 2.14 Columns gone at the source (`ColumnPresence`)
+
+A scan only upserts, so a column the source no longer has used to stay in `/root/Column` as if present (for instance a CSV first
+scanned with the wrong separator: the merged column `card_number,civilite,...` stayed next to the 13 real ones, and the MDM
+Factory planned it as an empty landing field).
+
+- **Asset.columnsComplete** (boolean) and **Asset.columnsScannedAt** (dateTime): written by two rules of the scan flow from the
+  `columnsComplete` and `scannedAt` of the connector's table document. `columnsComplete` is true only when that scan re-read ALL
+  the columns of the asset (today: the file connectors, for a file really read, without error, below the 200-field cap and
+  within `columnsMax`). Empty or false: the columns of the asset are never marked gone.
+- **Column.goneSince** (dateTime): empty = present. Set by `ColumnPresence.sweep`, called by `SourceTrigger` when the source's
+  `lastScanAt` changes (Connectors writes `lastScanAt` / `lastScanStatus` once the whole run is over) and `lastScanStatus` is
+  `OK` (PARTIAL and ERROR never mark). For each asset of the source with `columnsComplete = true`, a column whose `lastSeen` is
+  older than `columnsScannedAt` gets `goneSince = columnsScannedAt` and `status = DELETED` ("Deleted at source", which
+  `describe_asset`, the data contract and the MDM Factory's `CatalogReader` already skip). Nothing is deleted: glossary term,
+  tags, description and lineage stay on the row. A column without any `lastSeen` is not judged.
+- **Come back**: `ColumnTrigger` clears `goneSince` (and restores `status = ACTIVE` when it was DELETED) when a scan writes a
+  `lastSeen` later than the mark; the scan flow writes `status = ACTIVE` on every pass anyway.
+- **Consumers**: skip a column when `status = DELETED` (already the rule) or `goneSince` is not empty; Java: `ColumnPresence.isGone(row)`.
+- **Model change, restart** (when this was added, 2026-10-17): `Asset.columnsComplete`, `Asset.columnsScannedAt` and `Column.goneSince` are new fields of the
+  module XSD `DataCatalog.xsd` (additive evolution): they need a Tomcat restart. The two scan rules are added to existing scan flows
+  by the same start (flow edit) or by saving the source.
+- Test: `ColumnPresenceTest`, and the flow assertions of `ConnectorsContractClientTest`.
+
 ---
 
 ## 3. User interface, workflows, REST API and tooling
@@ -1203,8 +1265,9 @@ Other hard-coded constants:
 | Item | Value |
 |---|---|
 | Module name / public path | `ebx-data-catalog` / `ebx-data-catalog` |
-| `<services>` | empty — no module-level service; all user services are schema-level (see 1.3) |
-| Declared beans | `AccessRequestStatusBean`, `AccessRouteBean`, `ExternalApprovalWaitTask`, `TagReviewBean` (with en-US and fr-FR labels and property documentation) |
+| `<services>` | empty — no module-level service; all user services are schema-level (3.1.3) |
+| Declared beans | `AccessRequestStatusBean`, `AccessRouteBean`, `ExternalApprovalWaitTask`, `TagReviewBean`, `PortPublishedBean` (with en-US and fr-FR labels and property documentation) |
+| Ajax component | `DataQuality` = `com.on.ebx.catalog.ebx.ui.DataQualityAjax`: draws the Data quality tab of a record when the tab is opened (3.14) |
 
 Bean properties declared in `module.xml`:
 
@@ -1214,10 +1277,11 @@ Bean properties declared in `module.xml`:
 | `AccessRouteBean` | `requestId` | `route`, `approver` |
 | `ExternalApprovalWaitTask` | none (reads data-context variable `requestId`) | none as properties; writes context variables `externalDecision`, `externalDecidedBy`, `externalComment` on resume |
 | `TagReviewBean` | `assetId`, `close` | `pending` |
+| `PortPublishedBean` | `portId`, `runId`, `status`, `message`, `rowCount` | none (writes the outcome on the `OutputPort` and the `ProductField` rows) |
 
 The two `UserTask` extensions (`AccessApprovalUserTask`, `TagReviewUserTask`) are not declared in `module.xml`; they
 are referenced by the workflow models' `userTaskBean.osdClass`. The wait-task bean must be declared there and
-referenced with the module prefix `ebx-data-catalog@…` (README lot 17).
+referenced with the module prefix `ebx-data-catalog@…`.
 
 #### 3.1.2 `web.xml`
 
@@ -1225,27 +1289,43 @@ referenced with the module prefix `ebx-data-catalog@…` (README lot 17).
 - No servlet since 1.4.2: `CatalogModuleRegistration.handleContextInitialized` registers the REST API with
   `ModuleInitializedContext.registerRESTApplication(CatalogRestApplication.class)`, the documented call of the EBX REST
   Toolkit. Until 1.4.1 a servlet `JAX-RS-REST` named an internal class of EBX here.
-- `CatalogRestApplication` is `@ApplicationPath("/rest")` and registers `CatalogResource` and `ApprovalResource`;
+- `CatalogRestApplication` is `@ApplicationPath("/rest")` and registers `CatalogResource`, `ApprovalResource`, the MCP endpoint
+  `CatalogMcpEndpoint` (section 3.6) and the request filter `CsrfGuard` (section 3.7.1);
   resulting base URL `/ebx-data-catalog/rest/v1/...`. Authentication is EBX's (HTTP Basic, token, SSO) except the
   two `@AnonymousAccessEnabled` approval-link endpoints.
 
 #### 3.1.3 Service registration
 
-`CatalogSchemaExtensions` (declared by `osd:extensions` in `DataCatalog.xsd`) registers four user services with
-`ServiceKey.forName(...)`:
+`CatalogSchemaExtensions` (declared by `osd:extensions` in `DataCatalog.xsd`) registers 19 user services, each from its own `*ServiceDeclaration` class of `com.on.ebx.catalog.ebx.ui`. The right is the catalog right the service asks (`CatalogRights`); without it the service is not offered.
 
-| Service name | Declaration class | Kind | Activated on | Toolbar action | Perspective action | Label key / description key |
-|---|---|---|---|---|---|---|
-| `DataMarketplace` | `MarketplaceServiceDeclaration` | `OnTableView` | `/root/Asset`, `/root/DataProduct` | yes | yes | `marketplace.label` / `marketplace.description` |
-| `AssetExplorer` | `AssetExplorerServiceDeclaration` | `OnTableView` | `/root/Asset` | yes | yes | `explorer.assets.label` / `explorer.assets.description` |
-| `SourceExplorer` | `SourceExplorerServiceDeclaration` | `OnTableView` | `/root/Source` | yes | yes | `explorer.sources.label` / `explorer.sources.description` |
-| `TagReview` | `TagReviewServiceDeclaration` | `OnRecord` | `/root/Asset` records | yes | no | `review.label` / `review.description` |
+| Service key | Kind | Activated on | Right | What it opens |
+|---|---|---|---|---|
+| `CatalogHome` | `OnTableView` | /root/Asset | CONSUME | Home page of the catalog |
+| `CatalogSearch` | `OnTableView` | /root/Asset | CONSUME | Search page (3.16) |
+| `CatalogDashboard` | `OnTableView` | /root/Asset | CONSUME | Personal dashboard (3.16) |
+| `DataMarketplace` | `OnTableView` | /root/Asset, /root/DataProduct | CONSUME | Data marketplace (3.2) |
+| `AssetExplorer` | `OnTableView` | /root/Asset | CONSUME | Asset explorer (3.5) |
+| `SourceExplorer` | `OnTableView` | /root/Source | CONSUME | Source explorer (3.5) |
+| `ProductExplorer` | `OnTableView` | /root/DataProduct | CONSUME | Data product explorer |
+| `BusinessGlossary` | `OnTableView` | /root/GlossaryTerm | CONSUME | Glossary page (3.16) |
+| `MyFavorites` | `OnTableView` | /root/Favorite | CONSUME | The reader's favorites |
+| `About` | `OnTableView` | /root/Asset | CONSUME | Version and documentation of the module |
+| `TagReview` | `OnRecord` | /root/Asset | STEWARD | Tag and term review of one asset (3.4) |
+| `GlossaryReview` | `OnTableView` | /root/TermSuggestion, /root/GlossaryTerm | STEWARD | Catalog-wide review of term suggestions |
+| `GlossaryEdit` | `OnRecord` | /root/GlossaryTerm | STEWARD | Request to edit a term |
+| `DataQuality` | `OnTableView` | /root/Asset, /root/Column, /root/DQRuleTemplate, /root/DQRuleOccurrence, /root/DQScorecard, /root/Alert | STEWARD | Data quality actions on the selected records (3.14) |
+| `CatalogTools` | `OnTableView` | /root/Asset, /root/LineageEdge, /root/Source, /root/MetadataPush | STEWARD | Curation, lineage suggestions, gate check, pushes (3.14) |
+| `CatalogUsage` | `OnTableView` | /root/Asset | STEWARD | Usage analytics (3.16) |
+| `ProductWizard` | `OnTableView` | /root/DataProduct | OWN | Creation of a data product with its output port |
+| `SourceWizard` | `OnTableView` | /root/Source | ADMINISTER | Creation of a source (3.15) |
+| `BulkGovernance` | `OnTableView` | /root/Asset, /root/Column, /root/LineageEdge, /root/Tag | ADMINISTER | Custom attributes, annotations and policy bindings on the selected records |
 
 In a perspective, their service key is `ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@<ServiceName>` (see
 `DataMarketplace.json`).
 
-Record form: every table in `DataCatalog.xsd` declares `<recordForm osd:class="com.on.ebx.catalog.ebx.ui.CatalogForm"/>`
-(18 declarations; set generically by `build_xsd.py`, constant `RECORD_FORM`).
+The same class also registers the record-level access rules `ProcessWorkflowAccessRule`, `FavoriteAccessRule`, `AlertAccessRule` and `BackgroundTaskAccessRule`, on top of the table rights of `CatalogTableRights` (chapter 4).
+
+Record form: 41 of the 44 tables of `DataCatalog.xsd` declare `<recordForm osd:class="com.on.ebx.catalog.ebx.ui.CatalogForm"/>` (set by `build_xsd.py`); `AccessRight`, `BackgroundTask` and `DQScoreSnapshot` declare none.
 
 #### 3.1.4 Localisation (`Messages`)
 
@@ -1253,8 +1333,8 @@ Record form: every table in `DataCatalog.xsd` declares `<recordForm osd:class="c
   classloader, falls back to English, then to the key itself; arguments are formatted with `MessageFormat` (on a
   formatting error the raw pattern is returned).
 - `Messages.getInfo(...)` returns a `UserMessage` resolved lazily in the viewer's locale (used for service labels).
-- Bundles: `Messages_en.properties` and `Messages_fr.properties` (same 441 lines, identical key sets, no duplicates;
-  every key referenced by the UI classes, including dynamically built ones, exists). ASCII with `\uXXXX` escapes.
+- Bundles: `Messages_en.properties` and `Messages_fr.properties` (2,374 keys each in 1.6.0, the same key set in both).
+  ASCII with `\uXXXX` escapes.
 
 #### 3.1.5 Shared HTML helpers (`FormHtml`)
 
@@ -1275,7 +1355,6 @@ Record form: every table in `DataCatalog.xsd` declares `<recordForm osd:class="c
 | `contextualReturn(writer, session, record)` | If the sessionStorage key `ftdcOrigin:<user>` holds `{id: "<tablePath>|<pk>", url}` matching this record and a same-origin `/ebx-ui/` URL, intercepts the last button of `.ebx_ActionsBack` (the form's Close) and navigates the top window back to that URL (binding retried with a `MutationObserver`). |
 
 ---
-
 
 ### 3.2 Data marketplace (`MarketplaceUserService`)
 
@@ -1386,7 +1465,6 @@ The request is written with the user's own permissions (no `setAllPrivileges`). 
 
 ---
 
-
 ### 3.3 Record forms (`CatalogForm`, `RelatedPane`, `AssetPanes`, `SourcePanes`)
 
 #### 3.3.1 General structure
@@ -1411,8 +1489,16 @@ The request is written with the user's own permissions (no `setAllPrivileges`). 
     (whose `id` is typed by the user).
 - **Related tabs**: one tab per layout tab, title `form.tab.<key>`.
 
-A table without a layout (currently `TaggingSettings`) gets no hero content beyond the table label and shows all its
-fields in the "Other fields" panel.
+A table without a layout gets no hero content beyond the table label and shows all its fields in the "Other fields"
+panel.
+
+*Updated for 1.6.0:* 41 of the 44 tables declare `CatalogForm` (`AccessRight`, `BackgroundTask` and `DQScoreSnapshot`
+have no record form); ten of them have no layout (`TaggingSettings`, `TrustSettings`, `Favorite`, `AssetView`,
+`AssetAuditLog`, `CustomAttributeDefinition`, `Policy`, `ProductField`, `SavedSearch`, `DashboardWidget`). The tabs of
+each table are listed in its section of chapter 4. The *Data quality* tab of an asset, column, glossary term, domain,
+data product and scorecard is computed only when it is opened: the tab writes an empty box, and its script asks the AJAX
+component `ebx-data-catalog@DataQuality` (`DataQualityAjax`, declared in `module.xml`) once the box is displayed. The
+subsections 3.3.2 to 3.3.7 describe the layouts as of September and were not re-checked.
 
 #### 3.3.2 Layouts per table
 
@@ -1589,7 +1675,6 @@ then shows everything unfiltered):
 
 ---
 
-
 ### 3.4 Tag review service (`TagReviewUserService`)
 
 Record service `TagReview` on an `Asset` record. Stylesheets `record-form.css?v=14`, `tag-review.css?v=2`.
@@ -1740,10 +1825,11 @@ chars, `confidence` clamped 0–100, `suggestedAt` now. Result `review.llm.saved
 
 ---
 
-
 ### 3.5 Explorers (`CatalogExplorerUserService`)
 
-One class, two modes (`assets`, `sources`), services `AssetExplorer` and `SourceExplorer`. Stylesheets
+One class, two modes (`assets`, `sources`), services `AssetExplorer` and `SourceExplorer`. *Updated for 1.6.0:* a third
+mode, `products`, serves the service `ProductExplorer` on `/root/DataProduct`, and the source explorer has a *+ New source*
+button (section 3.15); the subsections below describe the first two modes as of September. Stylesheets
 `marketplace.css?v=3` + `explorer.css?v=2`. Read-only (no submit button; Close only). Title
 `explorer.<mode>.label`.
 
@@ -1803,29 +1889,81 @@ One class, two modes (`assets`, `sources`), services `AssetExplorer` and `Source
 
 ---
 
+### 3.6 MCP endpoint (`CatalogMcpEndpoint`)
 
-### 3.6 Copilot
+`POST /ebx-data-catalog/rest/mcp`: MCP over streamable HTTP (JSON-RPC 2.0, one JSON answer per request, no server-sent
+events), authenticated like any EBX REST call (Basic, token, session). A custom module cannot register a native EBX MCP
+server, hence this endpoint. `GET` and `DELETE` answer 405. Turned off with `-Debx.catalog.mcp=false`.
 
-No code in this scope. GUIDE §3.12: the existing `data-access` MCP server (`/ebx-assistant/mcp/v1/data-access`,
-`describe_table`, `execute_query`) is used against the `DataCatalog` dataset.
+The tools are read-only, return metadata and never data values, and answer with the caller's permissions;
+`tools/list` shows only the tools the caller may call (`CatalogRights` TOOLS):
+
+| Tool | Right | Answers |
+|---|---|---|
+| `catalog_search` | CONSUME | data products, assets, columns and glossary terms that match words; a term or one of its synonyms also finds the columns linked to it (`query`, `kinds`, `limit`) |
+| `describe_product` | CONSUME | a data product and its contract: owner, status, trust score, SLA, member tables, output ports and their contract fields |
+| `describe_asset` | CONSUME | a table, view, file or report: owner, steward, domain, sensitivity, tags, trust score, products, and its columns with business name, term, sensitivity, tags and profile |
+| `explain_term` | CONSUME | a glossary term: definition, synonyms, domain, owner, status, tags, the columns that hold it and the products that publish it |
+| `get_lineage` | CONSUME | upstream and downstream links of a table or column, with transformation and job (`direction`, `depth` default 2, at most 5) |
+| `check_freshness` | CONSUME | a verdict on a product or table: freshness of each table and output port against its frequency, trust score, open data-health alerts |
+| `get_contract` | CONSUME | the data contract of an output port, or of every port of a product, in ODCS v3 |
+
+Bounds: `-Debx.catalog.mcp.maxBodyBytes`, `.maxBatch`, `.searchScanRows`.
 
 ---
-
 
 ### 3.7 REST API
 
 Base: `/ebx-data-catalog/rest/v1`. Default media type JSON. Errors from `CatalogResource.fail` and
 `ApprovalResource.json` are `{"error": "<message>"}`.
 
-#### 3.7.1 `CatalogResource` (authenticated)
+#### 3.7.1 `CatalogResource` and the right of each route
 
-| Method + path | Parameters / body | Behaviour | Responses |
+Every route asks a catalog right (`CatalogRights.ROUTES`); some ask more on top (the EBX permission on the record, the asset's reviewer, the governance profile), as the code comments of that map say. A state-changing request must also pass `CsrfGuard`: an `X-Requested-With` header (the module's screens send `X-Requested-With: ebx-catalog-client`), an `Origin` or `Referer` naming this server, or an `Authorization` header without a foreign origin.
+
+| Method + path | Right | Query parameters | What it does |
 |---|---|---|---|
-| `GET /openlineage` | — | Health check | 200 `{"ready":true,"accepts":"OpenLineage RunEvent (object) or array of RunEvents, JSON","user":"<user id>"}` |
-| `POST /openlineage` | query `dryRun` (default false); body = one RunEvent or JobEvent object, or an array; any content type | `CatalogInstaller.ensure` then `OpenLineageImporter.importEvents(body, dryRun)` | 400 body not JSON / empty; 200 report JSON; 207 report when it contains errors |
-| `GET /tagging/llm` | query `connector` (default: configured connector) | `LlmTagging.status(repository, connector)` | 200 status JSON |
-| `POST /tagging/llm` | query `asset` (required, asset key `source:qualifiedName`: not blank, at most 560 characters, no control character, `CatalogKeys.plausible`), `connector` (default configured), `dryRun` (default false) | `CatalogInstaller.ensure` then `LlmTagging.runAsset` on the asset's active untagged columns | 400 missing asset; 200 / 207 report JSON (`connector, provider, model, values, dryRun, columnsSent, columnsWithValues, calls, suggested, keptRejected, proposals[{column,tag,confidence,reason}], errors[], summary`) |
-| `POST /tagging/reviews` | — | `TagReviews.openAll`: opens `CatalogTagReview` for each asset with pending suggestions and no running review | 200 `{"assetsWithPending":N,"reviewsOpened":M}` |
+| `GET /v1/lineage/neighbors` | CONSUME | `asset`, `direction` (default down), `offset` (default 0), `limit` (default 25) | upstream or downstream assets of an asset, one page at a time (lineage screens) |
+| `GET /v1/lineage/links` | CONSUME | `asset`, `other`, `column`, `limit` (default 300) | the column links between two assets |
+| `GET /v1/lineage/attributes` | CONSUME | `asset` | the columns of an asset as the lineage screens show them |
+| `GET /v1/ports/{id}/contract` | CONSUME | `format` (default yaml) | the data contract of an output port (`format`, default `yaml`) |
+| `GET /v1/tagging/llm` | STEWARD | `connector` | state of the language-model tagging (connector, provider, model) |
+| `POST /v1/tagging/llm` | STEWARD | `asset`, `connector`, `dryRun` (default false), `async` (default false) | language-model tagging of the active untagged columns of one asset; `async=true` answers 202 with a background job |
+| `POST /v1/glossary/suggestions` | STEWARD | `asset`, `llm` (default false), `connector`, `dryRun` (default false), `all` (default false), `async` (default false) | term suggestions for one asset (`asset`) or the whole catalog (`all`), optionally with the language model (`llm`) |
+| `POST /v1/approvals/requests/{id}/decision` | STEWARD | — | answer on an approver's behalf while the request waits on its link |
+| `GET /v1/approvals/requests/{id}/link` | STEWARD | — | the approval link of a waiting request |
+| `POST /v1/products/{code}/usage/draft` | OWN | `dryRun` (default false), `connector`, `async` (default false) | language-model draft of the usage questions and limits of a product |
+| `POST /v1/ports/{id}/publish` | OWN | `dryRun` (default false) | launches the publication of a port (`dryRun=true`: a simulation) |
+| `POST /v1/openlineage` | ADMINISTER | `dryRun` (default false) | imports OpenLineage RunEvents and JobEvents (one object or an array; `dryRun`) |
+| `POST /v1/tagging/reviews` | ADMINISTER | — | opens the tag review of every asset with pending suggestions |
+| `GET /v1/status` | ADMINISTER | — | version, build, routes, bounds and settings of the module |
+| `GET /v1/jobs/{id}` | CONSUME | — | state of a background job (its owner or a catalog administrator only) |
+| `POST /v1/jobs/{id}/cancel` | CONSUME | — | cancels a background job |
+| `GET /v1/dq/rules/{id}/failing.csv` | CONSUME | — | the failing records of a rule, as CSV, values masked as on the rule page |
+| `POST /v1/preview` | CONSUME | `asset` | a data preview of a table of this EBX instance, sensitive values masked |
+| `GET /v1/policies/sources/{id}.sql` | STEWARD | `role` | the classification of a source as Snowflake or Databricks policy SQL (`role`), to review |
+| `GET /v1/gate` | CONSUME | `asset`, `job`, `strict` | the pipeline gate of an asset (3.14) |
+| `GET /v1/search` | CONSUME | `q`, `offset`, `limit` | catalog search with the search syntax (`q`, `offset`, `limit`) |
+| `GET /v1/searches` | CONSUME | — | the reader's saved searches and the shared ones |
+| `POST /v1/searches` | CONSUME | — | saves a search |
+| `DELETE /v1/searches/{id}` | CONSUME | — | deletes one of the reader's saved searches |
+| `GET /v1/dashboard` | CONSUME | — | the reader's dashboard, computed |
+| `POST /v1/dashboard/widgets` | CONSUME | — | adds a widget to the reader's dashboard |
+| `DELETE /v1/dashboard/widgets/{id}` | CONSUME | — | removes one of the reader's widgets |
+
+Routes that ask no catalog right (`CatalogRights.OPEN_ROUTES`):
+
+| Route | Why |
+|---|---|
+| `GET /v1/openlineage` | health check of an OpenLineage emitter: the module's contract and the caller's login, no catalog content |
+| `GET /v1/approvals/{token}` | the approval page of a person without EBX access: the signed, single-use link is the authorization |
+| `POST /v1/approvals/{token}` | the answer of that page: the signed, single-use link is the authorization |
+| `POST /mcp` | MCP transport: each tool asks its own right and tools/list shows only the tools the caller may call |
+| `GET /mcp` | MCP transport probe answered 405, no content |
+| `DELETE /mcp` | MCP transport probe answered 405, no content |
+| `OPTIONS /mcp` | MCP transport probe, no content |
+
+The two approval-link routes are described in 3.7.2; `/mcp` in 3.6.
 
 #### 3.7.2 `ApprovalResource` — approval links (lot 17)
 
@@ -1865,7 +2003,6 @@ stand-in for the Slack / Teams incoming webhook.
 
 ---
 
-
 ### 3.8 Workflows
 
 All models in `tools/workflows/*.json` (workflow-modeling MCP import format). Every model: owner `Badministrator`,
@@ -1879,6 +2016,7 @@ All models in `tools/workflows/*.json` (workflow-modeling MCP import format). Ev
 | `CatalogAlertDispatch` | ebx-connectors | yes | `AlertTrigger` after create of a NEW alert | `ebx.catalog.alertWorkflow` | import + publish required (README lot 3) |
 | `CatalogSample` | ebx-connectors | yes | `TagReviews.launchSample` (tag review panel) | `ebx.catalog.sampleWorkflow` | — |
 | `CatalogTagReview` | ebx-data-catalog | no | `TagReviews.ensureReview` (first pending suggestion), startup sweep, `POST /tagging/reviews` | `ebx.catalog.tagReviewWorkflow` | — |
+| `CatalogPortPublish` | ebx-data-catalog | yes | `OutputPorts.launchPublication`: the *Publish* and *Simulate* buttons of an output port, `POST /v1/ports/{id}/publish` | `ebx.catalog.portPublishWorkflow` | — |
 
 **Choosing another publication (lot 23).** Every launch point resolves its publication through `ProcessWorkflows`:
 the active `ProcessWorkflow` row of the process whose scope matches the subject with the most precision (domain and
@@ -1896,6 +2034,7 @@ undeclared input ("This variable 'requester' name is not declared in the process
 | `TAG_REVIEW` | `dataspace`, `dataset`, `assetId`, `xpath`, `assetLabel`, `reviewer` | `assetId`, `xpath` |
 | `SAMPLE` | `dataspace`, `dataset`, `tablePath`, `mappings`, `inputs` | `inputs` |
 | `ALERT_DISPATCH` | `mappings`, `dataspace`, `dataset`, `xpath` | `xpath` |
+| `PORT_PUBLISH` | `portId`, `mappings`, `schema`, `product`, `contractVersion`, `dryRun`, `recreate`, `maxRecords`, `title`, `description`, `owner`, `domain` | `portId` |
 
 `ProcessWorkflowTrigger` (before create / modify) trims the publication, writes `contractCheck` ("Checked on
 yyyy-MM-dd HH:mm", label, declared inputs, inputs passed but not declared, "Can run <process>" or the problem) and,
@@ -1903,9 +2042,10 @@ for an active row only, throws: publication not found ("…does not exist on thi
 this row inactive."), no identifying input declared ("…declares none of the input variables requestId or xpath…"),
 another active row with the same process, domain and source ("Row N already chooses the workflow of <process> for
 <scope>…"). `WorkflowPublicationEnumeration` lists `WorkflowEngine.getPublishedKeys()` (no session), skips disabled
-keys, displays "<label> (<name>)", never blocks. `ProcessWorkflows.seed` (startup, inside `CatalogInstaller.seed`)
-creates one active catalog-wide row per process that has no row at all, with the currently resolved publication,
-when its check has no problem; notes "Created at startup with the publication this process ran until then (…)".
+keys, displays "<label> (<name>)", never blocks. At each start (`ebx.catalog.seedConfig`), `ProcessWorkflows.seed` creates the shipped row of each process when its
+publication is published, or refreshes it (catalog-wide, active, publication = the system property or the shipped model,
+notes, contract check), and recomputes the contract check of every other row. Shipped rows are read only (see the table
+`ProcessWorkflow`); a row of one's own with a narrower scope chooses another publication.
 Launch failures log `(publication 'X', <origin>)`, origin = `process workflow row N, <scope>`, `system property …`,
 `publication property of the scheduled task` or `shipped default`.
 
@@ -2092,41 +2232,81 @@ specific role that exists and has members, or the built-in administrator.
 
 ---
 
-
 ### 3.9 Perspective `DataMarketplace`
 
-#### 3.9.1 Menu (`tools/perspective/DataMarketplace.json`)
+#### 3.9.1 Created by the module at start-up (`PerspectiveInstaller`)
 
-Key `DataMarketplace`, label "Data marketplace" (en/fr), `activated: true`.
+Since 1.6.0 the module creates its advanced perspective itself. `CatalogModuleRegistration` calls `PerspectiveInstaller.install` at each start, with the system session `data-catalog-perspective`. The definition is packaged with the module (`com/on/ebx/catalog/ebx/perspective/DataMarketplace.json`, an identical copy of `tools/perspective/DataMarketplace.json`; the test `PerspectiveDefinitionTest` keeps the two equal).
 
-| Section | Item (en / fr) | What it opens | Icon |
+- `-Debx.catalog.perspective=true` (default): the perspective is created when no perspective with the key `DataMarketplace` exists. One that exists is never read nor written: what an administrator changed, moved or removed stays. Deleting it is how to get the packaged one back, at the next start.
+- `false`: nothing is installed.
+- `replace`: the existing perspective is deleted (in a separate transaction) and installed again at this start; the property must then be set back, or each start replaces it.
+- What is written, with the public procedure API: a child dataset of ON EBX's `ebx-manager` dataset with key `DataMarketplace`, its name in English and French, the menu rows (sections, actions, separators, icons), `activated`, the perspective type, the default entry (the action whose English label is the `defaultSelection` of the file) and the theme (the `customCSS` settings, Atlas icon included). Settings that this ON EBX version does not have are left out with a WARN.
+- An action placed at the root of the menu, next to sections, is not drawn on 6.3.0: the installer refuses such a definition.
+- `allowedProfiles` is not set: a new perspective inherits the value of the `ebx-manager` root.
+- Kernel log lines: `perspective DataMarketplace installed (N menu items, M theme settings)`, `… already there, left as it is`, `… replaced (…)`, `… not installed: …`.
+
+#### 3.9.2 Menu (`DataMarketplace.json`)
+
+Key `DataMarketplace`, name "Data Catalog" (French "Data Catalogue"), type `Simplified`, `activated: true`, default entry "Data marketplace". 8 sections and 51 actions (59 menu items). Service keys of the module are written `ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@<Service>` with the parameters `service`, `branch` (`DataCatalog`), `instance` (`DataCatalog`) and `xpath`; table entries use `ebx-root-1.0@default` (`service=@default`) on the table path, and EBX shows the table label when the entry has none. Every icon is a colour SVG served by the module at `/ebx-data-catalog/www/common/images/catalog/<name>.svg`.
+
+| Section | Entry (en / fr) | What it opens | Icon |
 |---|---|---|---|
-| Workflow | To-do list / Liste de tâches | `ebx-root-1.0@workflow`, `workflowView=inbox` | `fa-inbox` |
-| | Ongoing workflows / Workflows en cours | `ebx-root-1.0@workflow`, `workflowView=monitoringWorkItems` | `fa-tasks` |
-| Marketplace | Data marketplace / Marketplace de données | `DataMarketplace` service on `DataCatalog/DataCatalog/root/Asset` | `marketplace.svg` |
-| | (table label) | `/root/DataProduct` table | `dataproduct.svg` |
-| | (table label) | `/root/GlossaryTerm` table | `glossary.svg` |
-| Catalog | Assets / Actifs | `AssetExplorer` service on `/root/Asset` | `asset.svg` |
-| | (table label) | `/root/Column` | `column.svg` |
-| | (table label) | `/root/LineageEdge` | `lineage.svg` |
-| | Sources | `SourceExplorer` service on `/root/Source` | `source.svg` |
-| | (table label) | `/root/Domain` | `domain.svg` |
-| Governance | (table label) | `/root/AccessRequest` | `accessrequest.svg` |
-| | (table label) | `/root/TagSuggestion` | `tagsuggestion.svg` |
-| | (table label) | `/root/Alert` | `alert.svg` |
-| | (table label) | `/root/Tag` | `tag.svg` |
-| | (table label) | `/root/ProfileSnapshot` | `profile.svg` |
-| | (table label) | `/root/TaggingSettings` | `settings.svg` |
-| | People / Personnes | `ebx-root-1.0@default` on `/root/Person`, top separator | `person.svg` |
-| | Governance settings / Paramètres de gouvernance | `ebx-root-1.0@default` on `/root/GovernanceSettings`, top separator | `settings.svg` |
-| Pipelines | (table label) | `/root/Job` | `job.svg` |
-| | (table label) | `/root/Run` | `run.svg` |
+| Workflow | To-do list / Liste de tâches | `ebx-root-1.0@workflow`, `workflowView=inbox` | `inbox.svg` |
+|  | Launch a workflow / Lancer un workflow | `ebx-root-1.0@workflow`, `workflowView=launcher` | `workflowlaunch.svg` |
+|  | Ongoing workflows / Workflows en cours | `ebx-root-1.0@workflow`, `workflowView=monitoringWorkItems` | `workflows.svg` |
+|  | Completed workflows / Workflows terminés | `ebx-root-1.0@workflow`, `workflowView=completedWorkflows` | `workflowdone.svg` |
+| Marketplace | Home / Accueil | `CatalogHome` on `/root/Asset` | `home.svg` |
+|  | My favorites / Mes favoris | `MyFavorites` on `/root/Favorite` | `favorite.svg` |
+|  | Data marketplace / Marketplace de données | `DataMarketplace` on `/root/Asset` | `marketplace.svg` |
+|  | Search / Recherche | `CatalogSearch` on `/root/Asset` | `search.svg` |
+|  | My dashboard / Mon tableau de bord | `CatalogDashboard` on `/root/Asset` | `dashboard.svg` |
+|  | Data products / Produits de données | `ProductExplorer` on `/root/DataProduct` | `dataproduct.svg` |
+|  | Glossary terms / Termes du glossaire | `BusinessGlossary` on `/root/GlossaryTerm` | `glossary.svg` |
+|  | Glossary review / Revue du glossaire | `GlossaryReview` on `/root/GlossaryTerm` | `glossaryreview.svg` |
+| Catalog | Sources / Sources | `SourceExplorer` on `/root/Source` | `source.svg` |
+|  | New source / Nouvelle source | `SourceWizard` on `/root/Source` | `sourcenew.svg` |
+|  | Assets / Actifs | `AssetExplorer` on `/root/Asset` | `asset.svg` |
+|  | (table label) | table `/root/Domain` | `domain.svg` |
+|  | Asset table / Table des actifs | table `/root/Asset`, separator above | `assettable.svg` |
+|  | (table label) | table `/root/Column` | `column.svg` |
+|  | (table label) | table `/root/LineageEdge` | `lineage.svg` |
+|  | Source table / Table des sources | table `/root/Source` | `sourcetable.svg` |
+| Quality and observability | (table label) | table `/root/Alert` | `alert.svg` |
+|  | (table label) | table `/root/ProfileSnapshot` | `profile.svg` |
+|  | (table label) | table `/root/ColumnSample` | `columnsample.svg` |
+| Data quality | (table label) | table `/root/DQRuleOccurrence` | `dqrule.svg` |
+|  | (table label) | table `/root/DQIssue` | `dqissue.svg` |
+|  | (table label) | table `/root/DQScorecard` | `dqscorecard.svg` |
+|  | (table label) | table `/root/DQRuleTemplate` | `dqtemplate.svg` |
+|  | (table label) | table `/root/DQDimension` | `dqdimension.svg` |
+|  | (table label) | table `/root/DQRuleRun` | `dqrun.svg` |
+|  | (table label) | table `/root/AssetVolumeSnapshot` | `dqvolume.svg` |
+|  | Usage analytics / Usage du catalogue | `CatalogUsage` on `/root/Asset` | `usage.svg` |
+|  | (table label) | table `/root/AutomationRule` | `automationrule.svg` |
+|  | (table label) | table `/root/AutomationRun` | `automationrun.svg` |
+|  | (table label) | table `/root/MetadataPush` | `metadatapush.svg` |
+|  | (table label) | table `/root/PipelineGateCheck` | `gatecheck.svg` |
+| Governance | (table label) | table `/root/AccessRequest` | `accessrequest.svg` |
+|  | (table label) | table `/root/TagSuggestion` | `tagsuggestion.svg` |
+|  | (table label) | table `/root/Tag` | `tag.svg` |
+|  | People / Personnes | table `/root/Person` | `person.svg` |
+|  | Policies (catalog only) / Politiques (catalogue uniquement) | table `/root/Policy` | `settings.svg` |
+| Pipelines | (table label) | table `/root/Job` | `job.svg` |
+|  | (table label) | table `/root/Run` | `run.svg` |
+|  | Connectors / Connecteurs | `ebx-connectors@/WEB-INF/ebx/schemas/Connectors.xsd@ConnectorCatalog`, separator above | `connector.svg` |
+|  | (table label) | table `/root/Mapping` | `mapping.svg` |
+|  | (table label) | table `/root/SyncLog` | `synclog.svg` |
+| Settings | Governance settings / Paramètres de gouvernance | table `/root/GovernanceSettings` | `governancesettings.svg` |
+|  | (table label) | table `/root/TaggingSettings` | `taggingsettings.svg` |
+|  | Process workflows / Workflows des processus | table `/root/ProcessWorkflow` | `processworkflow.svg` |
+|  | Custom attribute definitions / Définitions des attributs personnalisés | table `/root/CustomAttributeDefinition` | `customattribute.svg` |
+|  | Trust and data quality settings / Paramètres de confiance et de qualité | table `/root/TrustSettings` | `trustsettings.svg` |
+|  | About / À propos | `About` on `/root/Asset` | `about.svg` |
 
-Icon URLs are `/ebx-data-catalog/www/common/images/catalog/<name>.svg`. Items without a label use the shorthand
-`{dataspace, dataset, xpath}` (= "Access data" `ebx-root-1.0@default`), labelled by EBX with the table label.
+#### 3.9.3 `perspective.py`
 
-#### 3.9.2 `perspective.py`
-
+Still shipped in `tools/perspective/`, for an instance where the perspective must be completed without a restart:
 - Environment `EBX_URL` (default `http://localhost:8080`), `EBX_AUTH` (default `admin:admin`).
 - Reads the live menu via Data Services `GET /ebx-dataservices/rest/data/v1/Bebx-manager/<key>/domain/menuItem?pageSize=10000`
   (404 = perspective absent).
@@ -2140,54 +2320,84 @@ Icon URLs are `/ebx-data-catalog/www/common/images/catalog/<name>.svg`. Items wi
 - `--export [file]`: rewrites the definition (default `DataMarketplace.json`) from the live menu, using the shorthand for
   unlabelled Access-data actions.
 - `--key OtherKey`: same menu under another dataset key.
-- Not covered: per-profile permissions and the default item.
+- Not covered: per-profile permissions and the default item. Unlike `PerspectiveInstaller`, it does not write the theme.
 
 ---
-
 
 ### 3.10 Configuration kit (`tools/config`)
 
 #### 3.10.1 `catalog-config.json`
 
-Holds only `Tag` (16 rows) and `Domain` (11 rows); `Person` and `GlossaryTerm` sections are supported by the loader but
-absent from the file.
+The file is packaged with the module: `ebx-data-catalog/src/main/resources/com/on/ebx/catalog/catalog-config.json` (there is no copy under `tools/config` any more). It holds three sections: `Tag` (58 rows), `Domain` (11 rows) and `GlossaryTerm` (5 rows). At startup `CatalogInstaller.seed` reads the `Tag` and `GlossaryTerm` sections (missing rows created, nothing overwritten); the `Domain` section is read only by `load_config.py` (the startup seed creates its own six domains, see the table Domain). All tags are `active: true`.
 
-Tags:
+| Code | Family | Sensitivity | Detection pattern | Threshold | Auto apply | Name hints |
+|---|---|---|---|---|---|---|
+| ANONYMISED | OTHER | INTERNAL | — | 80 | no | — |
+| BANK_ACCOUNT | PAYMENT | CONFIDENTIAL | — | 80 | no | yes |
+| BIC | PAYMENT | INTERNAL | — | 80 | no | yes |
+| BIOMETRIC | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| CARD_EXPIRY | PAYMENT | CONFIDENTIAL | — | 80 | no | yes |
+| CARD_NUMBER | PAYMENT | RESTRICTED | yes | 80 | no | yes |
+| CARD_SECURITY_CODE | PAYMENT | RESTRICTED | — | 80 | no | yes |
+| CERTIFIED | QUALITY | INTERNAL | — | 80 | no | — |
+| CHILD_DATA | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| COMPANY_REGISTRATION | BUSINESS | PUBLIC | — | 80 | no | yes |
+| CONTRACT_TERMS | CONFIDENTIAL | CONFIDENTIAL | — | 80 | no | yes |
+| COST_AND_MARGIN | CONFIDENTIAL | CONFIDENTIAL | — | 80 | no | yes |
+| CRIMINAL_RECORD | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| DATE_OF_BIRTH | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| DEPRECATED | QUALITY | INTERNAL | — | 80 | no | — |
+| DRIVING_LICENCE | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| EMAIL | PERSONAL_DATA | CONFIDENTIAL | yes | 80 | **yes** | yes |
+| ETHNIC_ORIGIN | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| EXTERNAL_DATA | BUSINESS | INTERNAL | — | 80 | no | — |
+| GENDER | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| GENETIC | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| GEOLOCATION | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| GOLDEN_SOURCE | QUALITY | INTERNAL | — | 80 | no | — |
+| GTIN | BUSINESS | PUBLIC | — | 80 | no | yes |
+| HEALTH | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| IBAN | PAYMENT | CONFIDENTIAL | yes | 80 | no | yes |
+| IP_ADDRESS | PERSONAL_DATA | INTERNAL | yes | 90 | **yes** | yes |
+| KNOWN_ISSUE | QUALITY | INTERNAL | — | 80 | no | — |
+| KPI | BUSINESS | INTERNAL | — | 80 | no | — |
+| LEGAL_HOLD | OTHER | CONFIDENTIAL | — | 80 | no | — |
+| LEI | BUSINESS | PUBLIC | yes | 90 | no | yes |
+| MASTER_DATA | BUSINESS | INTERNAL | — | 80 | no | — |
+| NATIONALITY | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| NATIONAL_ID | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| NIR | PERSONAL_DATA | RESTRICTED | yes | 80 | no | yes |
+| ONLINE_IDENTIFIER | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| OPEN_DATA | BUSINESS | PUBLIC | — | 80 | no | — |
+| PASSPORT_NUMBER | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| PERSONAL_DATA | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | — |
+| PERSONAL_TAX_ID | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| PERSON_IDENTIFIER | PERSONAL_DATA | INTERNAL | — | 80 | no | yes |
+| PERSON_NAME | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| PHONE | PERSONAL_DATA | CONFIDENTIAL | yes | 90 | no | yes |
+| POLITICAL_OPINION | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| POSTAL_ADDRESS | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| PSEUDONYMISED | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no | yes |
+| REFERENCE_DATA | BUSINESS | INTERNAL | — | 80 | no | — |
+| REGULATORY_REPORTING | OTHER | INTERNAL | — | 80 | no | — |
+| RELIGIOUS_BELIEF | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| SALARY | CONFIDENTIAL | RESTRICTED | — | 80 | no | yes |
+| SECRET | CONFIDENTIAL | RESTRICTED | — | 80 | no | yes |
+| SEX_LIFE_ORIENTATION | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| TRADE_SECRET | CONFIDENTIAL | RESTRICTED | — | 80 | no | yes |
+| TRADE_UNION | PERSONAL_DATA | RESTRICTED | — | 80 | no | yes |
+| TRANSACTIONAL_DATA | BUSINESS | INTERNAL | — | 80 | no | — |
+| UDI | BUSINESS | PUBLIC | — | 80 | no | yes |
+| UNPUBLISHED_FINANCIALS | CONFIDENTIAL | RESTRICTED | — | 80 | no | — |
+| VAT_NUMBER | BUSINESS | PUBLIC | yes | 80 | no | yes |
 
-| Code | Family | Sensitivity | Detection pattern | Threshold | Auto apply |
-|---|---|---|---|---|---|
-| CARD_NUMBER | PAYMENT | RESTRICTED | 16 digits, optional space/dash every 4 | 80 | no |
-| CERTIFIED | QUALITY | INTERNAL | — | 80 | no |
-| DATE_OF_BIRTH | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no |
-| DEPRECATED | QUALITY | INTERNAL | — | 80 | no |
-| EMAIL | PERSONAL_DATA | CONFIDENTIAL | `[^@\s]+@[^@\s]+\.[A-Za-z]{2,}` | 80 | **yes** |
-| GOLDEN_SOURCE | QUALITY | INTERNAL | — | 80 | no |
-| HEALTH | PERSONAL_DATA | RESTRICTED | — | 80 | no |
-| IBAN | PAYMENT | CONFIDENTIAL | `[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}` | 80 | no |
-| IP_ADDRESS | PERSONAL_DATA | INTERNAL | IPv4 | 90 | **yes** |
-| NIR | PERSONAL_DATA | RESTRICTED | French 15-digit NIR | 80 | no |
-| PERSONAL_DATA | PERSONAL_DATA | CONFIDENTIAL | — (umbrella) | 80 | no |
-| PERSON_NAME | PERSONAL_DATA | CONFIDENTIAL | — (name / LLM only) | 80 | no |
-| PHONE | PERSONAL_DATA | CONFIDENTIAL | optional +country, 2+ separated groups | 90 | no |
-| POSTAL_ADDRESS | PERSONAL_DATA | CONFIDENTIAL | — | 80 | no |
-| SALARY | CONFIDENTIAL | RESTRICTED | — | 80 | no |
-| SECRET | CONFIDENTIAL | RESTRICTED | — | 80 | no |
-
-All tags `active: true`.
-
-Domains (code, label, owner, display order): CUSTOMER Customer crm-team@corp.example 10; SALES Sales
-sales-ops@corp.example 20; FINANCE Finance finance-bi@corp.example 30; PRODUCT Product & supply
-product-data@corp.example 40; MARKETING Marketing marketing-ops@corp.example 50; HR Human resources hr-data@corp.example
-60; PARTY Parties & legal entities party-data@corp.example 70; LOCATION Locations & sites retail-network@corp.example 80;
-REFERENCE Reference data data-office@corp.example 90; MEDICAL_DEVICES Medical devices (EUDAMED)
-regulatory-affairs@corp.example 100; GOVERNANCE Data governance & privacy data-office@corp.example 110. Each has a long
-description mapping it to ON EBX datasets and BusinessMetadata domains.
+Glossary terms: VAT_NUMBER (VAT number, carries VAT_NUMBER); GTIN (GTIN, carries GTIN); LEI (Legal Entity Identifier, carries LEI); REGISTRATION_NUMBER (Registration number, carries COMPANY_REGISTRATION); UDI_DI (UDI-DI, carries UDI). Domains (code, owner Person, display order): CUSTOMER crm-team@corp.example 10; SALES sales-ops@corp.example 20; FINANCE finance-bi@corp.example 30; PRODUCT product-data@corp.example 40; MARKETING marketing-ops@corp.example 50; HR hr-data@corp.example 60; PARTY party-data@corp.example 70; LOCATION retail-network@corp.example 80; REFERENCE data-office@corp.example 90; MEDICAL_DEVICES regulatory-affairs@corp.example 100; GOVERNANCE data-office@corp.example 110.
 
 #### 3.10.2 `load_config.py`
 
 | Option | Effect |
 |---|---|
-| (none) | loads `catalog-config.json` next to the script |
+| (none) | loads the module's packaged file, `ebx-data-catalog/src/main/resources/com/on/ebx/catalog/catalog-config.json`, found under `EBX_WORKSPACE` (default: two folders above the script) |
 | `<file>` | loads another file |
 | `--update` | also overwrites existing rows with `PUT` (default: create missing only, existing ones "kept") |
 | `--export [file]` | writes the instance's `Person`, `Tag`, `Domain`, `GlossaryTerm` rows (non-empty values, associations skipped) to the file (default `catalog-config.json`) |
@@ -2206,7 +2416,7 @@ description mapping it to ON EBX datasets and BusinessMetadata domains.
 
 | Property | Default | Effect |
 |---|---|---|
-| `ebx.catalog.seedConfig` | true | seed tags and domains at startup |
+| `ebx.catalog.seedConfig` | true | seed the tags and glossary terms of `catalog-config.json`, the six domains of `CatalogInstaller.DOMAINS`, the settings rows and the shipped process-workflow rows at startup |
 | `ebx.catalog.seedDemo` | false | opt-in: create connector `CatalogDemoH2` and source `DEMO_H2` at startup |
 | `ebx.catalog.accessWorkflow` | `CatalogAccessRequest` | publication launched per PENDING request |
 | `ebx.catalog.alertWorkflow` | `CatalogAlertDispatch` | publication launched per NEW alert |
@@ -2218,7 +2428,6 @@ description mapping it to ON EBX datasets and BusinessMetadata domains.
 | `ebx.catalog.llm.connector` / `values` / `maxValues` / `batchSize` / `minConfidence` | "" / masked / 5 / 20 / 50 | LLM settings used only when no `TaggingSettings DEFAULT` record exists |
 
 ---
-
 
 ### 3.11 Demo kit (`tools/demo`)
 
@@ -2267,7 +2476,6 @@ the Connectors REST API or the catalog REST API.
 
 ---
 
-
 ### 3.12 Other tools
 
 | File | Role |
@@ -2277,7 +2485,6 @@ the Connectors REST API or the catalog REST API.
 | `tools/extend_xsd.py` | Emitter library imported by `build_xsd.py` (`F`, `T`, `table`, `esc`, `XS`). Its own `__main__` is a one-off patch of a Companies.xsd at the path given by `COMPANIES_XSD` (Companies rev 2, 2026-09-04), unrelated to the catalog. |
 
 ---
-
 
 ### 3.13 Defaults and constants (by name)
 
@@ -2314,45 +2521,217 @@ the Connectors REST API or the catalog REST API.
 | `dbUser` derivation | local part before `@`, non-alphanumerics → `_`, trimmed, upper-cased | `AccessRequests.defaultDbUser` |
 | LLM settings defaults | values masked, maxValues 5 (0–20), batchSize 20, minConfidence 50 | `LlmTagging.Settings` |
 
+### 3.14 Data quality and automation (since 1.5.0)
+
+#### 3.14.1 Rules, runs and scores
+
+- **Model.** A *dimension* (`DQDimension`, seven shipped by `DQSeed`), a reusable *template* (`DQRuleTemplate`: a business rule
+  for the columns of some glossary terms or classifications), a *rule* on one column (`DQRuleOccurrence`), its *runs*
+  (`DQRuleRun`), *tickets* (`DQIssue`), *scorecards* (`DQScorecard`) and the daily score history (`DQScoreSnapshot`).
+  Chapter 4 describes each table.
+- **Rule types.** NOT_NULL, UNIQUE, RANGE_CHECK, FORMAT_REGEX, ENUM_WHITELIST, STRING_MAX_LENGTH, STRING_MIN_LENGTH,
+  REFERENCE_CHECK, CROSS_FIELD, FRESHNESS, XPATH_PREDICATE (an EBX XPath condition, created or changed by a catalog
+  administrator only) and EXTERNAL. `DQRuleParser` reads a type and its parameters from a sentence in English or French
+  (the *Build the rule from its description* action).
+- **Templates.** An APPROVED template with automation on applies itself (`DQAutomation.applyTemplate`, from
+  `DQRuleTemplateTrigger`) to every column that carries one of its glossary terms or tags, and to a column that later gets
+  one (`ColumnTrigger` → `DQAutomation.columnClassified`). Rules a template no longer applies to are switched off, never
+  deleted. `DQAutomation.importModelConstraints` turns the constraints of an EBX data model into rules (origin EBX_MODEL).
+- **Running** (`DQEngine`). Methods: EBX_EXACT reads every record of a table of this EBX instance and keeps up to 50 failing
+  keys; above `-Debx.catalog.dq.maxRecords` (default 2,000,000) with no profile the run is EBX_PARTIAL; PROFILE_ESTIMATE
+  estimates from the latest profile (also the fallback of an exact rule on a column outside this instance); EXTERNAL and
+  MANUAL take a score sent by a tool or typed by a person (DQRuleOccurrenceTrigger records it as a run). A local table is
+  recognised by the lineage namespace of its source (localhost, or `-Debx.catalog.dq.localNamespaces`). The rules of one
+  table share one read. A run is made with the runner's rights; a run refused for lack of rights is not recorded.
+- **Status.** A score at or above `target` is GOOD, at or above `acceptable` ACCEPTABLE, below it BAD; NOT_RUN and ERROR
+  otherwise. A rule falling to BAD raises a DATA_QUALITY alert, at most once a day per rule.
+- **Roll-up.** Each run writes `dqScore`, `dqStatus`, `dqRuleCount`, `dqDimensions` and `dqUpdatedAt` on the column, the asset,
+  the glossary terms, the data products, the domain and the scorecards concerned: the average of the latest rule scores
+  weighted by criticality (low 1, medium 2, high 3, critical 5); the status is BAD when a high or critical rule is below
+  acceptable. Each write also writes the score of the day in `DQScoreSnapshot` (`DQOperations.snapshot`).
+- **When rules run.** On demand (data quality service, *Run quality rules*, on the selected rules, templates, scorecards,
+  assets or columns); by the scheduled task `com.on.ebx.catalog.ebx.scheduler.DQRunTask` (registered by hand in the Task
+  scheduler; properties `limit`, default 500 rules per run, and `includeOnScan`, default false), which runs the rules due by
+  their frequency, then observes the volume and freshness of up to 1000 assets not observed today when the watch is on.
+- **Tickets and notifications** (`DQOperations`, switches of `TrustSettings`). `dqAutoTickets`: a rule turning BAD opens a
+  ticket (priority from criticality, assignee from the template owner, then the column, asset or domain steward; due in
+  `dqTicketDueDays`); the ticket becomes RECOVERED when the rule is good again and OPEN again if it falls back. `dqAlerts`:
+  DQ_CHANGE alerts and notifications to the followers of a rule when its score moves by `dqNotifyChange` points or more.
+  `dqExceptionFolder` (under `-Debx.catalog.dq.exceptionRoot`): every exact run writes a CSV of the failing records,
+  masked as on the rule page, deleted after `-Debx.catalog.dq.exceptionDays` (default 7). The same records are served by
+  `GET /v1/dq/rules/{id}/failing.csv`.
+- **Volume and freshness** (`DQObservability`, switch `TrustSettings.obsEnabled`). One reading a day per asset
+  (`AssetVolumeSnapshot`): exact for an EBX table of this instance, else the row count of the last scan. The expected range is
+  the median of the previous readings ± the band width × the median absolute deviation (at least 5 % of the median), judged
+  once `obsMinHistory` readings exist. Freshness: data older than twice the median gap between updates, and at least six hours
+  late, is stale. Anomalies raise VOLUME_ANOMALY or FRESHNESS_ANOMALY alerts. A steward answers *Expected* (the band widens and
+  the reading becomes a new baseline) or *Real issue*; `DQObservability.learn` reads the answer (`Alert.feedback`).
+- **Screens.** The *Data quality* tab of assets, columns, glossary terms, data products, domains and scorecards
+  (`DataQualityPane`) is computed only when the tab is opened: the form writes an empty box and a script asks the Ajax component
+  `DataQuality` (`DataQualityAjax`, declared in `module.xml`) once the box is displayed. The rule form has *Score*, *Tickets*
+  and *Runs* tabs (`RuleScorePane`); the run form a *Run* tab (`DQRunPane`). Failing keys and other source values are shown to
+  stewards and above only (`RawValues`). The data quality service (`DataQualityUserService`, steward right) offers, on the
+  selected records: Run quality rules, Import rules from the EBX data model, Check volume and freshness, Raise a ticket,
+  Download failing records, Build the rule from its description, Apply to glossary terms, and the anomaly answers Expected /
+  Real issue.
+
+#### 3.14.2 Pipeline gate (`PipelineGate`)
+
+`GET /v1/gate?asset=<key or table name>&job=<pipeline>&strict=<true|false>` (CONSUME, and read access to the asset). The answer
+comes from what the catalog knows of the asset now: a high or critical rule below acceptable, a score under the asset's
+`gateMinScore`, a volume or freshness anomaly, an urgent ticket still open. The asset's `gateMode` decides the verdict: OFF
+passes (the reasons are still given), WARN passes with the reasons, BLOCK stops; with `strict=true` a BLOCK answers HTTP 409. A
+table name that matches several sources answers 409. Each check is logged in `PipelineGateCheck` when the answer is new or
+older than `-Debx.catalog.gate.recordMinutes` (default 15), and `Asset.gateVerdict` / `gateCheckedAt` are written. A block raises
+a GATE_BLOCKED alert and fires the automation rules, once a day per asset.
+
+#### 3.14.3 Automation rules (`Automation`)
+
+An `AutomationRule` listens for one event: COLUMN_CLASSIFIED, COLUMN_TERM_LINKED, DQ_RULE_BAD, DQ_RULE_RECOVERED,
+ANOMALY_RAISED or GATE_BLOCKED. When its conditions match (`ifSensitivity`, `ifGlossaryTerms`, `ifDomain`,
+`ifMinCriticality`), it acts: `notify` (people), `notifyOwners` (owner and steward of the asset), `openTicket`, `setGate`
+(gate mode of the asset), `preparePush` with `pushRole`. Each firing writes an `AutomationRun` row (DONE, PARTLY, FAILED) and an
+AUTOMATION alert, and counts on the rule (`fireCount`, `lastFiredAt`). Rules never fire from inside another rule's actions.
+Rules are written by stewards; two inactive examples are created only with `-Debx.catalog.seedAutomationExamples=true`.
+
+#### 3.14.4 Pushes to platforms (`MetadataPushes`)
+
+A `MetadataPush` holds SQL that would write catalog metadata back to a platform: DESCRIPTIONS (descriptions, terms and
+classification as comments), TAGS (classification as platform tags), ACCESS (masking or column access for the role of the push,
+default `-Debx.catalog.push.role`). It is prepared from the catalog tools service (*Prepare a push to the platform*) or by an
+automation rule, always as a DRAFT of whoever prepares it, and approved or rejected (*Approve*, *Reject*) by another steward:
+`MetadataPushes.decide` refuses the person who prepared it and, for a push of an automation rule, the person who last edited that
+rule (`AutomationRule.editedBy`). A change of the SQL by hand makes the editor its author and sends it back to DRAFT
+(`MetadataPushTrigger`, which recognises the module's own writes with `ModuleWrites.active()`). **The catalog never runs the
+SQL**: APPLIED, FAILED, `appliedAt` and `result` are not written by any code.
+
+#### 3.14.5 Curation tools (`CatalogToolsUserService`, steward right)
+
+On the selected records of the activated tables: *Suggest missing lineage* (`LineageInference`: inactive INFERRED edges with
+reviewStatus SUGGESTED, confirmed or rejected by a steward), *Check the pipeline gate*, *Prepare a push to the platform*,
+*Profile values and patterns* (`CatalogCuration.profileValues`: `ProfileSnapshot.topValues` and `patterns`, read with the
+session and masked), *Certify* / *Remove certification* (`Asset.certified*`), *Approve onboarding* / *Reject onboarding*
+(`GovernanceSettings.assetApproval`: a new asset waits in `approvalStatus` PENDING; a rejected one becomes DEPRECATED),
+*Confirm* / *Reject* (a suggested lineage edge), *Policies as SQL* (`GET /v1/policies/sources/{id}.sql`), *Approve* / *Reject*
+(a push).
+
+### 3.15 Source wizard (`SourceWizard`, since 1.5.0; filled from an OpenLineage file since 1.6.0)
+
+Service `SourceWizard` on `/root/Source` (catalog right ADMINISTER), opened by the entry *New source* of the perspective and by
+the *+ New source* button of the source explorer. Classes `SourceWizard` (rules and creation), `ui.SourceWizardPage`,
+`ui.SourceWizardUserService`, `ui.SourceWizardServiceDeclaration`; page script `source-wizard.js`, stylesheet
+`source-wizard.css`. Four steps:
+
+1. **Connection.** Cards of the connections of ebx-connectors, read from the Connectors dataset as data with the user's
+   session (`ConnectorsContract`), the ones that can scan first; a card *without connection* (lineage only); a card
+   *OpenLineage file*.
+2. **Description.** Identifier (`[A-Z][A-Z0-9_]{0,39}`, proposed from the connection), label (≤ 255), description (≤ 4000),
+   platform (proposed from the connection type, or from the namespace of the file: `platformForNamespace`), environment
+   (PROD, PREPROD, TEST, DEV), owner (a Person).
+3. **Scope.** Schema filter (≤ 255, with a label per platform family), lineage namespace (≤ 500, must contain `://`; required
+   for a file source), grant and revoke statements (≤ 4000; a grant needs a revoke) when the connection can run a statement.
+4. **Review.** The flows the catalog will create (`CatalogFlows.DECLARED_OPERATIONS` of the connection), or, for a source
+   without connection, that its tables appear when pipelines send lineage events for its namespace.
+
+`SourceWizard.create` writes the `Source` with the user's rights; `SourceTrigger` then creates the flows (2.2).
+
+**OpenLineage file.** The browser reads the file (a JSON array, `{"events": [...]}` or NDJSON, at most 200 MB), sums it up and
+proposes the namespace, name, identifier and platform. The file waits in the browser's IndexedDB, keyed by the EBX user
+(`ftdcStore(user).file(...)`, prefix `ftswOl`, kept 24 hours), until the source exists; the page that follows the creation then
+posts it to `POST /rest/v1/openlineage` in batches of 500 events or 8 MB, with `X-Requested-With: ebx-catalog-client` and the
+user's session, and removes it. The import (2.5.1) also sets an asset's description from the `documentation` facet and its owner
+from the `ownership` facet (a Person found by code, then by e-mail) when the asset has none; its report counts them
+(`assetsDocumented`, `ownersSet`). A file gives a lineage-only source: the tables its jobs touch, their columns and types,
+lineage and jobs, not an inventory, values or access statements.
+
+### 3.16 Other pages added since September
+
+- **Search** (`CatalogSearch` service, `CatalogFindUserService` + `SearchViews` + `CatalogSearch`): a query language over the assets
+  the reader may read (free words, quoted phrases, field filters such as `kind:`, `sensitivity:`, `domain:`, `tag:`, `term:`,
+  `column:`, `certified:`, `dq:`, comparisons such as `trust>=70` or `updated>2026-11-01`, lineage filters such as
+  `downstream:`, custom attributes `attr.<key>=`; every clause must hold, `-` or `!=` negates); `GET /v1/search`. Free words are given to the EBX request (`osd:search` on runs of letters and digits)
+  unless `-Debx.catalog.search.engineText=false`; assets reached only through a column or a glossary term are read by key
+  afterwards. Searches can be saved (`SavedSearch`, shared or not).
+- **Dashboard** (`CatalogDashboard` service): widgets of the reader (`DashboardWidget`: COUNT, LIST, BREAKDOWN on a saved search,
+  DQ, PENDING); three starter widgets that are not stored when the reader has none.
+- **Usage analytics** (`CatalogUsage` service, steward right, `UsageAnalyticsUserService`): page views from `AssetView` (only with
+  `-Debx.catalog.usage.recordViews=true`), and figures from the catalog's own tables.
+- **Business glossary page** (`BusinessGlossary` service, `GlossaryUserService`, `glossary.js`, `glossary.css`): terms as cards or
+  as a table. The *Card* / *Table* switch hides one view with the `hidden` attribute; `glossary.css` carries
+  `.ft-glossary [hidden] { display: none !important; }` so that the grid layout of the page does not show the hidden view.
+  The view, the search text, the status and the letter are kept per user in the browser (`ftdcStore(user)`).
+- **My favorites** (`MyFavorites` service, `FavoritesUserService`): the reader's favorites; drawing the page deletes those whose
+  target is gone.
+- **Home** (`CatalogHome` service) and **About** (`About` service: version, build and the help pages).
+
 ---
 
 ## 4. Data model reference
 
-Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optional, `1..1` mandatory, `0..n` a repeatable (multi-valued) field. *Constraints* lists schema facets (maximum length, pattern), foreign keys, enumerations, computed values and the Java constraint classes; *Default* is the value declared in the schema — defaults applied by code at run time are given in the definition.
+Every table and attribute of `DataCatalog.xsd`: 44 tables, generated by `tools/build_xsd.py`. Cardinality `0..1` means optional, `1..1` mandatory, `0..n` a repeatable (multi-valued) field and `0..0` an association (computed by EBX, never stored). *Constraints* lists schema facets (maximum length, pattern), foreign keys, enumerations, computed values and the Java constraint classes; *Default* is the value declared in the schema — defaults applied by code at run time are given in the definition.
+
+The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `AccessRight` or the default roles) also apply to the tables themselves, through `CatalogTableRights` and the access rules it drives: each section says what a table asks. The EBX permissions of the dataspace and dataset still apply on top, and the module's own writes (triggers, workflow steps, the installer) run with all privileges.
 
 | Table | Label | Primary key | Attributes |
 |---|---|---|---|
-| [`Domain`](#table-domain) | Domains | `/code` | 8 |
-| [`Tag`](#table-tag) | Tags | `/code` | 9 |
+| [`Domain`](#table-domain) | Domains | `/code` | 14 |
+| [`Tag`](#table-tag) | Tags | `/code` | 14 |
 | [`TaggingSettings`](#table-taggingsettings) | Tagging settings | `/code` | 7 |
 | [`Person`](#table-person) | People | `/code` | 8 |
-| [`GovernanceSettings`](#table-governancesettings) | Governance settings | `/code` | 7 |
-| [`ProcessWorkflow`](#table-processworkflow) | Process workflows | `/id` | 8 |
-| [`GlossaryTerm`](#table-glossaryterm) | Glossary terms | `/code` | 9 |
-| [`Source`](#table-source) | Sources | `/id` | 16 |
-| [`Asset`](#table-asset) | Assets | `/assetKey` | 30 |
-| [`Column`](#table-column) | Columns | `/columnKey` | 28 |
-| [`Job`](#table-job) | Jobs | `/id` | 12 |
-| [`Run`](#table-run) | Runs | `/id` | 8 |
-| [`LineageEdge`](#table-lineageedge) | Lineage edges | `/edgeKey` | 14 |
-| [`ProfileSnapshot`](#table-profilesnapshot) | Profile snapshots | `/column /profileDate` | 23 |
-| [`Alert`](#table-alert) | Alerts | `/alertKey` | 14 |
-| [`TagSuggestion`](#table-tagsuggestion) | Tag suggestions | `/column /tag` | 11 |
+| [`GovernanceSettings`](#table-governancesettings) | Governance settings | `/code` | 8 |
+| [`TrustSettings`](#table-trustsettings) | Trust settings | `/code` | 19 |
+| [`Favorite`](#table-favorite) | Favorites | `/userLogin` `/targetType` `/targetKey` | 4 |
+| [`ProcessWorkflow`](#table-processworkflow) | Process workflows | `/id` | 9 |
+| [`GlossaryTerm`](#table-glossaryterm) | Glossary terms | `/code` | 29 |
+| [`Source`](#table-source) | Sources | `/id` | 18 |
+| [`Asset`](#table-asset) | Assets | `/assetKey` | 99 |
+| [`Column`](#table-column) | Columns | `/columnKey` | 48 |
+| [`Job`](#table-job) | Jobs | `/id` | 13 |
+| [`Run`](#table-run) | Runs | `/id` | 11 |
+| [`LineageEdge`](#table-lineageedge) | Lineage edges | `/edgeKey` | 19 |
+| [`ProfileSnapshot`](#table-profilesnapshot) | Profile snapshots | `/column` `/profileDate` | 25 |
+| [`Alert`](#table-alert) | Alerts | `/alertKey` | 19 |
+| [`TagSuggestion`](#table-tagsuggestion) | Tag suggestions | `/column` `/tag` | 11 |
+| [`TermSuggestion`](#table-termsuggestion) | Term suggestions | `/id` | 11 |
 | [`ColumnSample`](#table-columnsample) | Column samples | `/id` | 9 |
-| [`DataProduct`](#table-dataproduct) | Data products | `/code` | 15 |
-| [`AccessRequest`](#table-accessrequest) | Access requests | `/id` | 23 |
+| [`DataProduct`](#table-dataproduct) | Data products | `/code` | 26 |
+| [`AccessRequest`](#table-accessrequest) | Access requests | `/id` | 26 |
+| [`AssetView`](#table-assetview) | Page views | `/id` | 5 |
+| [`AssetAuditLog`](#table-assetauditlog) | Asset audit log | `/id` | 9 |
+| [`CustomAttributeDefinition`](#table-customattributedefinition) | Custom attribute definitions | `/key` | 8 |
+| [`Policy`](#table-policy) | Policies | `/id` `/version` | 9 |
+| [`DQRuleRun`](#table-dqrulerun) | DQ Rule Runs | `/id` | 20 |
+| [`OutputPort`](#table-outputport) | Output ports | `/id` | 31 |
+| [`ProductField`](#table-productfield) | Product fields | `/id` | 15 |
+| [`AccessRight`](#table-accessright) | Access rights | `/profile` | 3 |
+| [`BackgroundTask`](#table-backgroundtask) | Background tasks | `/id` | 11 |
+| [`DQDimension`](#table-dqdimension) | Data quality dimensions | `/code` | 5 |
+| [`DQRuleTemplate`](#table-dqruletemplate) | Data quality rule templates | `/code` | 23 |
+| [`DQRuleOccurrence`](#table-dqruleoccurrence) | Data quality rules | `/id` | 32 |
+| [`DQScoreSnapshot`](#table-dqscoresnapshot) | Data quality score history | `/scope` `/scopeKey` `/day` | 7 |
+| [`DQIssue`](#table-dqissue) | Data quality tickets | `/id` | 18 |
+| [`DQScorecard`](#table-dqscorecard) | Data quality scorecards | `/code` | 12 |
+| [`AssetVolumeSnapshot`](#table-assetvolumesnapshot) | Volume and freshness readings | `/asset` `/day` | 7 |
+| [`PipelineGateCheck`](#table-pipelinegatecheck) | Pipeline gate checks | `/id` | 9 |
+| [`MetadataPush`](#table-metadatapush) | Pushes to platforms | `/id` | 17 |
+| [`AutomationRule`](#table-automationrule) | Automation rules | `/code` | 19 |
+| [`AutomationRun`](#table-automationrun) | Automation log | `/id` | 9 |
+| [`SavedSearch`](#table-savedsearch) | Saved searches | `/id` | 6 |
+| [`DashboardWidget`](#table-dashboardwidget) | Dashboard widgets | `/id` | 8 |
 
 ### Table `Domain` — Domains
 
 *Schema description:* Business domains used to group assets and data products in the marketplace.
 
-**Purpose.** A business domain (Customer, Sales, Finance...) that groups assets, data products and glossary terms. It organises the marketplace and the asset explorer, and supplies the last-resort people for decisions: its steward and owner are used when an asset has no responsible person of its own.
+**Purpose.** A business domain (Customer, Sales, Finance...) that groups assets, data products and glossary terms. It organises the marketplace and the asset explorer, and supplies the last-resort people for decisions: its steward and owner are used when an asset has no responsible person of its own. A domain may have a parent domain, and it carries the data quality score of its assets (dq* fields, written by DQEngine).
 
-**Life cycle.** Created and maintained by administrators in the UI or over Data Services. At startup, CatalogInstaller.seed adds any of its 6 default domains that are missing (never updates or deletes existing rows; skipped entirely with -Debx.catalog.seedConfig=false). The configuration kit tools/config/load_config.py can load the 11 domains of catalog-config.json (creates missing rows, overwrites only with --update). The Collibra glossary flow only looks domains up by label; no module code deletes a domain.
+**Life cycle.** Created and maintained by administrators in the UI or over Data Services. At startup, CatalogInstaller.seed adds any of its 6 default domains that are missing (never updates or deletes existing rows; skipped entirely with -Debx.catalog.seedConfig=false). The configuration kit tools/config/load_config.py loads, when someone runs it, the 11 domains of the packaged file catalog-config.json (creates missing rows, overwrites only with --update). The Collibra glossary flow only looks domains up by label; no module code deletes a domain.
 
-**Identification.** Primary key /code (string, max 40). Default label ${./label}. Record form CatalogForm (tabs Assets, Products, Terms).
+**Identification.** Primary key /code (string, max 40). Default label ${./label}. Record form CatalogForm.
 
-**Default data.** Installer seed (CatalogInstaller.DOMAINS, code / label / displayOrder): CUSTOMER / Customer / 10; SALES / Sales / 20; FINANCE / Finance / 30; HR / Human resources / 40; PRODUCT / Product / 50; REFERENCE / Reference data / 90 (no owner or steward). Config kit catalog-config.json (loaded only by running load_config.py): CUSTOMER 10, SALES 20, FINANCE 30, PRODUCT (Product & supply) 40, MARKETING 50, HR 60, PARTY 70, LOCATION 80, REFERENCE 90, MEDICAL_DEVICES 100, GOVERNANCE 110, each with an owner Person code (e.g. crm-team@corp.example, data-office@corp.example) that must exist as a Person first.
+**Default data.** Installer seed (CatalogInstaller.DOMAINS, code / label / displayOrder): CUSTOMER / Customer / 10; SALES / Sales / 20; FINANCE / Finance / 30; HR / Human resources / 40; PRODUCT / Product / 50; REFERENCE / Reference data / 90 (no owner or steward). Packaged file catalog-config.json (loaded only by running load_config.py; the startup seed does not read its domains): CUSTOMER 10, SALES 20, FINANCE 30, PRODUCT (Product & supply) 40, MARKETING 50, HR 60, PARTY 70, LOCATION 80, REFERENCE 90, MEDICAL_DEVICES 100, GOVERNANCE 110, each with an owner Person code (e.g. crm-team@corp.example, data-office@corp.example) that must exist as a Person first.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Assets, Data products, Glossary terms, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/Domain`; primary key `/code`; record label `${./label}`; record form `CatalogForm`.
 
@@ -2366,6 +2745,12 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `displayOrder` | Display order | int | 0..1 | `100` |  | Integer sort key of the domain in the marketplace and asset explorer (ascending). Schema default 100; the installer seeds 10 to 90 and the config kit 10 to 110. Written by the administrator; display only. |
 | `assets` | Assets | string | 0..0 |  | Association (inverse of /root/Asset/domain) | Read-only association listing the assets whose Asset.domain is this domain (inverse of /root/Asset/domain). Computed by EBX, never stored. |
 | `dataProducts` | Data products | string | 0..0 |  | Association (inverse of /root/DataProduct/domain) | Read-only association listing the data products whose DataProduct.domain is this domain (inverse of /root/DataProduct/domain). Computed by EBX, never stored. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this domain (all its assets) (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
+| `parent` | Parent domain | string | 0..1 |  | Foreign key → /root/Domain | Empty for a top-level domain; set for a sub-domain. |
 
 ### Table `Tag` — Tags
 
@@ -2373,23 +2758,30 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** A classification label that can be put on columns (and, by hand, on assets): GDPR personal data, PCI payment data, confidential data, quality markers. A tag carries the sensitivity it implies and, optionally, a Java regular expression that lets the automatic classification suggest it from sampled values.
 
-**Life cycle.** Maintained by administrators. At startup CatalogInstaller.seed adds any of the 16 default tags that are missing (never overwrites or deletes; skipped with -Debx.catalog.seedConfig=false); load_config.py can load the same 16 from catalog-config.json. Tags are read by Tagging.classify (after each sample, via ColumnSampleTrigger), by LlmTagging (list of active tags sent to the language model) and by the tag review; applying or removing them on columns is done by Tagging.apply / Tagging.unapply. No module code creates or deletes tags beyond the seed.
+**Life cycle.** Maintained by catalog administrators. At startup CatalogInstaller.seed creates the tags of the packaged file catalog-config.json that are missing (never overwrites or deletes; skipped with -Debx.catalog.seedConfig=false); the only update is a one-time one: while no tag has name hints yet, the existing tags of the file get their nameHints, dataTypes and peopleOnly. Tags are read by Tagging.classify (patterns, exact-value dictionaries, name hints), by LlmTagging (the active tags sent to the language model), and by the tag review; applying or removing them on columns is done by Tagging.apply / Tagging.unapply. Policy bindings are changed only by a catalog administrator (TagPolicyBindingTrigger). No module code creates or deletes tags beyond the seed.
 
-**Identification.** Primary key /code (string, max 40). Default label ${./label}. Record form CatalogForm (tabs Tagged columns, Tagged assets, Suggestions).
+**Identification.** Primary key /code (string, max 40). Default label ${./label}. Record form CatalogForm.
 
-**Default data.** 16 tags seeded by the installer and identical codes in catalog-config.json (code / family / sensitivity / pattern / threshold / autoApply): PERSONAL_DATA / PERSONAL_DATA / CONFIDENTIAL / none / 80 / false (umbrella); EMAIL / PERSONAL_DATA / CONFIDENTIAL / email regex / 80 / true; PHONE / PERSONAL_DATA / CONFIDENTIAL / phone regex / 90 / false; NIR / PERSONAL_DATA / RESTRICTED / French social security regex / 80 / false; CARD_NUMBER / PAYMENT / RESTRICTED / 16-digit regex / 80 / false; IBAN / PAYMENT / CONFIDENTIAL / IBAN regex / 80 / false; IP_ADDRESS / PERSONAL_DATA / INTERNAL / IPv4 regex / 90 / true; PERSON_NAME, POSTAL_ADDRESS, DATE_OF_BIRTH (PERSONAL_DATA / CONFIDENTIAL, no pattern); SALARY, SECRET (CONFIDENTIAL / RESTRICTED, no pattern); HEALTH (PERSONAL_DATA / RESTRICTED, no pattern); GOLDEN_SOURCE, CERTIFIED, DEPRECATED (QUALITY / INTERNAL, no pattern). All active, threshold 80 unless stated.
+**Default data.** 58 tags read from the packaged file `catalog-config.json` (module resources, section `Tag`) and created by the installer when missing, by family: OTHER (3): ANONYMISED, LEGAL_HOLD, REGULATORY_REPORTING; PAYMENT (6): BANK_ACCOUNT, BIC, CARD_EXPIRY, CARD_NUMBER, CARD_SECURITY_CODE, IBAN; PERSONAL_DATA (28): BIOMETRIC, CHILD_DATA, CRIMINAL_RECORD, DATE_OF_BIRTH, DRIVING_LICENCE, EMAIL, ETHNIC_ORIGIN, GENDER, GENETIC, GEOLOCATION, HEALTH, IP_ADDRESS, NATIONALITY, NATIONAL_ID, NIR, ONLINE_IDENTIFIER, PASSPORT_NUMBER, PERSONAL_DATA, PERSONAL_TAX_ID, PERSON_IDENTIFIER, PERSON_NAME, PHONE, POLITICAL_OPINION, POSTAL_ADDRESS, PSEUDONYMISED, RELIGIOUS_BELIEF, SEX_LIFE_ORIENTATION, TRADE_UNION; QUALITY (4): CERTIFIED, DEPRECATED, GOLDEN_SOURCE, KNOWN_ISSUE; BUSINESS (11): COMPANY_REGISTRATION, EXTERNAL_DATA, GTIN, KPI, LEI, MASTER_DATA, OPEN_DATA, REFERENCE_DATA, TRANSACTIONAL_DATA, UDI, VAT_NUMBER; CONFIDENTIAL (6): CONTRACT_TERMS, COST_AND_MARGIN, SALARY, SECRET, TRADE_SECRET, UNPUBLISHED_FINANCIALS. All active. A detection pattern on CARD_NUMBER, EMAIL, IBAN, IP_ADDRESS, LEI, NIR, PHONE, VAT_NUMBER; automatic application on EMAIL and IP_ADDRESS only; threshold 80 except IP_ADDRESS 90, LEI 90, PHONE 90. 43 tags carry name hints (nameHints, dataTypes, peopleOnly).
 
-**Technical properties.** path `/root/Tag`; primary key `/code`; record label `${./label}`; record form `CatalogForm`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Policies (catalog only), Tagged columns, Tagged assets, Suggestions. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. A change of policyBindings asks ADMINISTER (TagPolicyBindingTrigger).
+
+**Technical properties.** path `/root/Tag`; primary key `/code`; record label `${./label}`; record form `CatalogForm`; trigger `TagPolicyBindingTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
-| `code` | Code | string | 1..1 |  | maxLength=40 | Stable identifier of the tag, mandatory, max 40 characters; the value stored in Column.tags, Asset.tags, DataProduct.tags and TagSuggestion.tag. Some codes are hard-wired in Tagging: PERSONAL_DATA is the umbrella added with any PERSONAL_DATA-family tag, and the column-name vocabulary suggests EMAIL, PHONE, IBAN, CARD_NUMBER, NIR, SALARY, DATE_OF_BIRTH, PERSON_NAME, POSTAL_ADDRESS, IP_ADDRESS, HEALTH and SECRET only when a tag with that code exists and is active. |
+| `policyBindings` | Policy bindings (JSON) | string | 0..1 |  | maxLength=100000 | JSON array of the exact policy versions bound to the tag (at most 50), each naming a Policy id and version. A binding added must name an ACTIVE version in effect now (TagPolicyBindingTrigger); only a catalog administrator changes it, by hand or through BulkGovernance. Read by the Policies (catalog only) tab of tags, assets and columns. No policy is enforced. |
+| `code` | Code | string | 1..1 |  | maxLength=40 | Stable identifier of the tag, mandatory, max 40 characters; the value stored in Column.tags, Asset.tags, DataProduct.tags, TagSuggestion.tag and GlossaryTerm.tags. PERSONAL_DATA is the umbrella tag added with any PERSONAL_DATA-family tag (Tagging.apply). Which tags a column name suggests is data of each tag (nameHints, dataTypes, peopleOnly) since the vocabulary moved from the code to this table. |
 | `label` | Label | string | 1..1 |  | maxLength=120 | Display name of the tag, mandatory, max 120 characters; record label. Shown in the column and asset panes, the explorer filters and the tag review, and sent to the language model with the tag list. |
 | `family` | Family | string | 1..1 | `OTHER` | maxLength=40; Values: `PERSONAL_DATA` (Personal data (GDPR)), `PAYMENT` (Payment data (PCI)), `CONFIDENTIAL` (Confidential), `QUALITY` (Data quality), `BUSINESS` (Business classification), `OTHER` (Other) | Classification family, mandatory, schema default OTHER. Values: PERSONAL_DATA (personal data under GDPR), PAYMENT (payment data, PCI), CONFIDENTIAL (confidential business data), QUALITY (data quality markers), BUSINESS (business classification), OTHER. Behavioural rule: applying a PERSONAL_DATA-family tag also adds the PERSONAL_DATA umbrella tag to the column (when that tag exists), and taking back the last such tag removes the umbrella (Tagging.apply / unapply); the family is also sent to the language model and used for grouping in the UI. |
 | `sensitivity` | Sensitivity | string | 0..1 | `INTERNAL` | maxLength=40; Values: `PUBLIC` (Public), `INTERNAL` (Internal), `CONFIDENTIAL` (Confidential), `RESTRICTED` (Restricted) | Sensitivity implied by the tag; schema default INTERNAL. Values, in increasing order: PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED. When the tag is applied, Column.sensitivity is raised to the highest of its current value and this one, and Asset.sensitivity to the highest of its columns; when it is taken back, a column sensitivity that came from this tag falls back to the highest remaining tag's (a value set higher by hand is kept). Empty: applying the tag changes no sensitivity. |
 | `description` | Description | text | 0..1 |  | maxLength=2000 | Explanation of what the tag means (up to 2000 characters). Sent to the language model as part of the tag list so it can pick tags; otherwise display only. |
 | `detectionPattern` | Detection pattern (regex) | string | 0..1 |  | maxLength=500 | Java regular expression that must match a whole sampled value (Matcher.matches) for the tag to be detected; empty means the tag is never suggested from values (it can still come from the column name or the language model). An invalid regex is silently skipped. Written by the administrator; only active tags are tried. |
 | `detectionThreshold` | Detection threshold (%) | int | 0..1 | `80` |  | Match rate, in percent of non-empty sampled values, used with the pattern; schema default 80, and 80 is also the code fallback when empty. A suggestion (origin REGEX, confidence = match rate) is created as soon as at least one value matches and the rate reaches half the threshold; the full threshold is required for automatic application. |
+| `dictionaryConfig` | Value dictionary (versioned JSON) | text | 0..1 |  | maxLength=100000 | Optional exact full-value dictionary: {"version":"v1","normalization":"TRIM_CASE_FOLD","values":["approved value"]}. Normalization is NONE, TRIM or TRIM_CASE_FOLD (Locale.ROOT lowercase, no substring matching). At most 1000 values of 256 characters. Minimum detectionThreshold match rate creates a pending suggestion only, never auto-applied. No default dictionary is inferred. |
+| `nameHints` | Column-name hints | string | 0..n |  | maxLength=120 | Words that suggest the tag when a column name contains them, on whole words (FIRST_NAME, firstName and first-name all read "first name"). "bank account": words in a row; "diagnos*": any word starting with the stem; "=pan": the whole name only; "-web": never when the name has this word; "@line1": a part that counts only under a group matching another hint (Address/Line1). A name ending with a qualifier (PhoneType, EmailOptIn) matches only a hint ending with that word. Empty: never suggested from the name. |
+| `dataTypes` | Accepted data types | string | 0..n |  | maxLength=40; Values: `STRING` (Text), `INTEGER` (Integer), `DECIMAL` (Decimal), `BOOLEAN` (Boolean), `DATE` (Date), `TIMESTAMP` (Date and time), `BINARY` (Binary), `JSON` (JSON), `OTHER` (Other) | Column types the name hints apply to (no IBAN on a boolean, no salary on a date). A column of unknown type is always accepted. Empty: any type. |
+| `peopleOnly` | Only on data about people? | boolean | 0..1 | `false` |  | true: suggested from the column name only when the table describes people (its name, the group path or another column of the group says so). The e-mail or the address of a store or a company is not personal data. |
 | `autoApply` | Apply automatically? | boolean | 0..1 | `false` |  | true: a REGEX suggestion whose match rate reaches the threshold is created as APPLIED (decidedBy catalog) and the tag is applied at once; false (schema default): the suggestion waits as PENDING and opens a tag review. Never applies to NAME or LLM suggestions, nor to a tag a steward already rejected on that column. Seeded true only for EMAIL and IP_ADDRESS. |
 | `active` | Active? | boolean | 0..1 | `true` |  | Whether the tag takes part in automatic classification; schema default true, seeded true. An inactive tag is skipped by the pattern pass and the column-name pass and is not offered to the language model; tags already on columns are left in place. |
 
@@ -2404,6 +2796,8 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 **Identification.** Primary key /code (string, max 40, default DEFAULT). Default label ${./code}. Record form CatalogForm.
 
 **Default data.** One record DEFAULT seeded by the installer: llmEnabled = true only if -Debx.catalog.llm.connector is set (else false), llmConnector = that property or empty, sampleValues = MASKED (or the -Debx.catalog.llm.values mode), maxValues 5, batchSize 20, minConfidence 50 (or the matching system properties). Not part of catalog-config.json.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/TaggingSettings`; primary key `/code`; record label `${./code}`; record form `CatalogForm`.
 
@@ -2425,9 +2819,11 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Life cycle.** Created by administrators, or at every startup by People.migrate (called from CatalogInstaller.install regardless of seedConfig), which creates one Person for each distinct owner/steward/technical-expert value of Domain, GlossaryTerm, Source, Asset, Job and DataProduct that has no Person yet (never updates existing ones). Data Services writers must create the Person before writing a responsibility (blocking foreign key): tools/demo/seed_people.py and tools/config/load_config.py do so. Read by Stewardship (routing of tag reviews and access requests), People (names, contacts), Lineage.recipients and the UI. No code deletes a person; set active=false when someone leaves.
 
-**Identification.** Primary key /code (string, max 120). Default label ${./displayName}. Record form CatalogForm (tabs Owned assets, Stewarded assets, Expert assets, Owned products, Approvals).
+**Identification.** Primary key /code (string, max 120). Default label ${./displayName}. Record form CatalogForm.
 
 **Default data.** None seeded by the installer and none in catalog-config.json. Rows appear through the startup migration of existing free-text responsibilities (e.g. the owners of the config-kit domains once loaded), or from the demo kit seed_people.py (team mailboxes such as crm-team@corp.example with EBX profile RSteward, data-office@corp.example with Badministrator, the other teams without EBX access).
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Owned assets, Stewarded assets, Expert of, Data products, Access approvals. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/Person`; primary key `/code`; record label `${./displayName}`; record form `CatalogForm`.
 
@@ -2454,6 +2850,8 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Default data.** One record DEFAULT seeded by the installer: fallbackProfile Badministrator, notifyExternal true, externalApprovalLinks false, linkValidityDays 7, publicBaseUrl http://localhost:8080, linkSecret = 32 random bytes (base64url), stored encrypted.
 
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
 **Technical properties.** path `/root/GovernanceSettings`; primary key `/code`; record label `${./code}`; record form `CatalogForm`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
@@ -2465,48 +2863,121 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `linkValidityDays` | Link validity (days) | int | 0..1 | `7` |  | Lifetime of an approval link in days; schema and code default 7, clamped by code to 1..90. Encoded as the expiry inside the signed token. |
 | `publicBaseUrl` | Public base URL | string | 0..1 | `http://localhost:8080` | maxLength=255 | Scheme, host and port recipients use to reach ON EBX; the link is <publicBaseUrl>/ebx-data-catalog/rest/v1/approvals/<token>. Schema and code default http://localhost:8080; trailing slashes are removed. |
 | `linkSecret` | Link signing secret | string | 0..1 |  | maxLength=512; Password field, reversible encryption | HMAC-SHA256 key that signs approval-link tokens, stored with EBX reversible encryption (PasswordTypeEncryption; a clear-text value written by an import is used as is). Generated by the installer; empty disables approval links. Changing it invalidates every link already sent. |
+| `assetApproval` | New assets wait for a steward | boolean | 0..1 | `false` |  | On: an asset found by a scan is marked waiting until a steward approves it. |
+
+### Table `TrustSettings` — Trust settings
+
+*Schema description:* Scoring weights, DQ profiling thresholds and SLA tolerances. One record, DEFAULT.
+
+**Purpose.** Holds the switches and thresholds of data quality: tickets, alerts, the failed-rows folder and the volume and freshness watch. Only the record DEFAULT is read, at each use. The trust-score weights and thresholds it also carries are not read by any code: the trust score uses its built-in points (2.9).
+
+**Life cycle.** Record DEFAULT created at startup by DQSeed.trustSettings when the table has none, with dqAutoTickets, dqAlerts and obsEnabled set to false; a deleted row comes back the same way, switched off (skipped with -Debx.catalog.seedConfig=false, like the rest of CatalogInstaller.seed). Edited by a catalog administrator (perspective Settings › Trust and data quality settings). Read by DQOperations (tickets, alerts, failed-rows file, notify threshold) and DQObservability (watch, history, band width). No code deletes it.
+
+**Identification.** Primary key `/code` (string, max 40). Record label `${./code}`.
+
+**Default data.** One record DEFAULT, all three switches off, every other field empty (the code then uses its own defaults: ticket due in 5 days, minimum history and band width of DQObservability).
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/TrustSettings`; primary key `/code`; record label `${./code}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `code` | Code | string | 1..1 | `DEFAULT` | maxLength=40 | The record DEFAULT holds the settings. The trust weights and thresholds below are not read yet: the trust score uses its built-in weights. |
+| `documentationWeight` | Documentation weight (pts) | int | 0..1 | `30` |  | Points allocated to documentation (description, owner, column descriptions). Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `freshnessWeight` | Freshness weight (pts) | int | 0..1 | `25` |  | Points allocated to scan and refresh cadence adherence. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `qualityWeight` | Quality weight (pts) | int | 0..1 | `30` |  | Points allocated to recent profiling and zero schema/data drift. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `governanceWeight` | Governance weight (pts) | int | 0..1 | `15` |  | Points allocated to domain, steward and sensitivity tagging. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `profileRecencyDays` | Profile recency (days) | int | 0..1 | `7` |  | Maximum days since last column profiling before quality penalty. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `freshnessSlaDays` | Freshness SLA (days) | int | 0..1 | `2` |  | Maximum days without scan/refresh before freshness penalty. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `nullRateDeltaThreshold` | Null rate drift delta | decimal | 0..1 | `0.05` |  | Absolute change in null rate to flag statistical drift (0-1, default 0.05 / 5%). Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `rowDropRatioThreshold` | Row count drop ratio | decimal | 0..1 | `0.5` |  | Allowed row drop ratio before alerting (default 0.5 / 50%). Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `highTrustThreshold` | High trust threshold (pts) | int | 0..1 | `75` |  | Minimum score for High Trust certification badge. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `moderateTrustThreshold` | Moderate trust threshold (pts) | int | 0..1 | `50` |  | Minimum score for Moderate Trust tier. Not read by any code of the module: the trust score uses its built-in points and the drift detection its system properties. |
+| `dqAutoTickets` | Open a ticket when a rule turns bad | boolean | 0..1 | `false` |  | A rule falling below its acceptable threshold opens a remediation ticket for its owner (or the column, asset or domain steward). |
+| `dqAlerts` | Raise data quality alerts | boolean | 0..1 | `false` |  | A rule falling below acceptable, and a change of score for its followers, raise an alert (sent to the chat channel when one is configured). Off by default. |
+| `dqTicketDueDays` | Ticket due in (days) | int | 0..1 | `5` |  | Days between the opening of a ticket and its due date. Read by DQOperations and DQIssueTrigger; empty: 5. |
+| `dqNotifyChange` | Notify followers of a change of (points) | decimal | 0..1 | `1` |  | Followers of a rule are told when its score moves by at least this many points between two runs. |
+| `dqExceptionFolder` | Failed rows folder | string | 0..1 |  | maxLength=500 | Folder, under the root the administrator set with -Debx.catalog.dq.exceptionRoot, where every exact run writes the failing records of each rule (CSV, masked as on the rule page). Empty or outside that root: not written. |
+| `obsEnabled` | Watch volume and freshness | boolean | 0..1 | `false` |  | The scheduled data quality task also measures the volume and freshness of every asset once a day and raises anomalies. Off by default. |
+| `obsMinHistory` | History before alerting (points) | int | 0..1 | `5` |  | Number of row-count readings an asset needs before its volume is judged. |
+| `obsSensitivity` | Default band width | decimal | 0..1 | `3` |  | Expected range = median ± this many median absolute deviations (at least 5% of the median). Answering "expected" on an alert widens the band of that asset. |
+
+### Table `Favorite` — Favorites
+
+*Schema description:* Sources, assets and data products each user pinned for quick access. Maintained by the star of the explorers; read-only here.
+
+**Purpose.** The shortcuts each user pinned with the star of the marketplace and the explorers: a source, an asset or a data product. A favorite gives no access: the target is resolved with the reader's own rights.
+
+**Life cycle.** Written only by Favorites.toggle (the star of the marketplace, the explorers and the My favorites page), with all privileges: one row is added, or removed when it exists; at most 200 favorites per user (Favorites.MAX_PER_USER). Favorites.pruneDangling, called when the My favorites page is drawn, deletes the reader's favorites whose target no longer exists. FavoriteAccessRule shows each user their own rows only.
+
+**Identification.** Primary key `/userLogin` (string, max 120) + `/targetType` (string, max 40) + `/targetKey` (string, max 255). Record label `${./userLogin} - ${./targetType} - ${./targetKey}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. FavoriteAccessRule shows each user their own favorites; rows are written only by the star.
+
+**Technical properties.** path `/root/Favorite`; primary key `/userLogin`, `/targetType`, `/targetKey`; record label `${./userLogin} - ${./targetType} - ${./targetKey}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `userLogin` | User | string | 1..1 |  | maxLength=120 | EBX login of the user the shortcut belongs to. Each user only sees their own favorites. |
+| `targetType` | Kind | string | 1..1 |  | maxLength=40; Values: `SOURCE` (Source), `ASSET` (Asset), `DATA_PRODUCT` (Data product) | What the favorite points to: SOURCE, ASSET or DATA_PRODUCT. Written by Favorites.toggle. |
+| `targetKey` | Target key | string | 1..1 |  | maxLength=255 | Primary key of the source, asset or data product. No foreign key: a favorite whose target is gone is ignored, then cleaned up. |
+| `createdAt` | Added on | dateTime | 0..1 |  |  | When the star was set; the My favorites page lists favorites newest first. |
 
 ### Table `ProcessWorkflow` — Process workflows
 
-*Schema description:* Which workflow runs each catalog process, for the whole catalog, a domain or a source. Without any row the shipped workflows run.
+*Schema description:* Which workflow runs each catalog process, for the whole catalog, a domain or a source. Each process has one shipped row, read-only: duplicate it to run another workflow for a domain, a source or the whole catalog.
 
-**Purpose.** Lot 23. Chooses the workflow publication each catalog process launches — access request, access revocation, tag review, sampling, alert dispatch — for the whole catalog, one domain, one source, or one domain on one source, so a customer can run their own process while the shipped models stay the default.
+**Purpose.** Chooses the workflow publication each catalog process launches — access request, access revocation, tag review, sampling, alert dispatch, output port publication — for the whole catalog, one domain, one source, or one domain on one source, so a customer can run their own process while the shipped models stay the default.
 
-**Life cycle.** One active catalog-wide row per process is created at startup by `ProcessWorkflows.seed` (inside CatalogInstaller.seed, skipped with -Debx.catalog.seedConfig=false) when the process has no row at all and its currently resolved publication exists and fits. Edited by an administrator (perspective Governance › Process workflows). Read at every launch by `ProcessWorkflows.resolve` (AccessRequestTrigger, AccessRevocationTask, TagReviews.ensureReview and launchSample, AlertTrigger). `ProcessWorkflowTrigger` rewrites `contractCheck` on every create and modify. No code deletes rows; a process left with no row gets one back at the next start.
+**Life cycle.** Each process has one shipped row (shipped = true): catalog-wide, active, created and refreshed at every start by `ProcessWorkflows.seed` (inside CatalogInstaller.seed, skipped with -Debx.catalog.seedConfig=false) with the system property of the process or the shipped model, when that publication is published; rows written by an earlier seed become the shipped rows. `ProcessWorkflowTrigger` refuses any change or deletion of a shipped row outside the seed (duplicate it instead: a copy is never shipped), rewrites `contractCheck` on every create and modify, and refuses an active row whose publication is missing, declares none of the identifying inputs, or duplicates the scope of another active row. Edited by an administrator (perspective Settings › Process workflows). Read at every launch by `ProcessWorkflows` (AccessRequestTrigger, AccessRevocationTask, TagReviews, AlertTrigger, OutputPorts.launchPublication). For the same scope a row of the administrator wins over the shipped row.
 
 **Identification.** Primary key /id (auto-increment). Default label ${./process} → ${./publication}. Record form CatalogForm (sections Workflow, Scope, Contract with the catalog, Documentation). Trigger ProcessWorkflowTrigger.
 
-**Default data.** Five rows: ACCESS_REQUEST → CatalogAccessRequest, ACCESS_REVOKE → CatalogAccessRevoke, TAG_REVIEW → CatalogTagReview, SAMPLE → CatalogSample, ALERT_DISPATCH → CatalogAlertDispatch, no scope, active.
+**Default data.** Six shipped rows: ACCESS_REQUEST → CatalogAccessRequest, ACCESS_REVOKE → CatalogAccessRevoke, TAG_REVIEW → CatalogTagReview, SAMPLE → CatalogSample, ALERT_DISPATCH → CatalogAlertDispatch, PORT_PUBLISH → CatalogPortPublish (or the publication named by the system property of the process), no scope, active, each created only when its publication is published.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. Shipped rows are read only for everybody (ProcessWorkflowAccessRule, ProcessWorkflowTrigger).
 
 **Technical properties.** path `/root/ProcessWorkflow`; primary key `/id`; record label `${./process} → ${./publication}`; record form `CatalogForm`; trigger `ProcessWorkflowTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
-| `id` | Id | int | 1..1 |  | auto-increment | Technical key; a refused insert still consumes a value. Lowest id wins a tie between rows of equal precision. |
-| `process` | Process | string | 1..1 |  | maxLength=40; enumeration ACCESS_REQUEST (Access request), ACCESS_REVOKE (Access revocation), TAG_REVIEW (Tag suggestion review), SAMPLE (Sampling for classification), ALERT_DISPATCH (Alert dispatch) | The catalog step that launches the workflow. Inputs passed and identifying inputs per process: §3.8. |
-| `domain` | Domain | string | 0..1 |  | Foreign key /root/Domain | Empty: every domain. Set: only subjects whose domain is this one — the asset's domain; for an access request, the data product's domain when the asset has none; for an alert, the domain of its asset or of its column's asset. |
-| `source` | Source | string | 0..1 |  | Foreign key /root/Source | Empty: every source. Set: only subjects whose asset belongs to this source. Precision order: domain and source (3) > domain (2) > source (1) > none (0). |
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key; a refused insert still consumes a value. Lowest id wins a tie between rows of equal precision. |
+| `process` | Process | string | 1..1 |  | maxLength=40; Values: `ACCESS_REQUEST` (Access request), `ACCESS_REVOKE` (Access revocation), `TAG_REVIEW` (Tag suggestion review), `SAMPLE` (Sampling for classification), `ALERT_DISPATCH` (Alert dispatch), `PORT_PUBLISH` (Output port publication) | The catalog process the row chooses a workflow for: ACCESS_REQUEST, ACCESS_REVOKE, TAG_REVIEW, SAMPLE, ALERT_DISPATCH, PORT_PUBLISH. Mandatory. The inputs each process passes are listed in 3.8. |
+| `domain` | Domain | string | 0..1 |  | Foreign key → /root/Domain | Empty: every domain. Set: only subjects whose domain is this one — the asset's domain; for an access request, the data product's domain when the asset has none; for an alert, the domain of its asset or of its column's asset. |
+| `source` | Source | string | 0..1 |  | Foreign key → /root/Source | Empty: every source. Set: only subjects whose asset belongs to this source. Precision order: domain and source (3) > domain (2) > source (1) > none (0). |
 | `publication` | Workflow publication | string | 1..1 |  | maxLength=120; Dynamic enumeration: WorkflowPublicationEnumeration | Name of the workflow publication launched (trimmed on save). The value list is the enabled publications of the instance, shown "<label> (<name>)"; a value that is no longer published is a non-blocking validation error. |
 | `active` | Active? | boolean | 0..1 | `true` |  | false: ignored by the resolution and not refused on save whatever its publication, so a choice can be prepared before its workflow is published. An empty value counts as active. |
-| `contractCheck` | Contract check | osd:text | 0..1 |  | maxLength=4000 | Written by the trigger on every save: check date, publication label and availability, declared inputs, inputs passed but not declared (not received), then "Can run <process>" or the reason an active row is refused. Not re-computed when the workflow is republished later. |
-| `notes` | Notes | osd:text | 0..1 |  | maxLength=2000 | Free text; seeded rows say which publication and origin they were created from. |
+| `shipped` | Shipped with the catalog? | boolean | 0..1 | `false` |  | true: the default row of the process, created and refreshed by the catalog at each start (publication = the system property of the process, else the shipped model). Read-only: duplicate it to run another workflow; for the same scope a row of yours wins over it. Set by the catalog only. |
+| `contractCheck` | Contract check | text | 0..1 |  | maxLength=4000 | Written by the trigger on every save: check date, publication label and availability, declared inputs, inputs passed but not declared (not received), then "Can run <process>" or the reason an active row is refused. Not re-computed when the workflow is republished later. |
+| `notes` | Notes | text | 0..1 |  | maxLength=2000 | Free text; seeded rows say which publication and origin they were created from. |
 
 ### Table `GlossaryTerm` — Glossary terms
 
-*Schema description:* Business glossary: one approved definition per term, with the synonyms search should understand.
+*Schema description:* Business glossary: one approved definition per term, with the synonyms search should understand and the tags the term carries to its columns.
 
 **Purpose.** The business glossary: one agreed definition per business term, with the synonyms users search for. Columns point to a term, which makes assets and data products findable by business vocabulary in the marketplace.
 
-**Life cycle.** Created and maintained by stewards in the UI or over Data Services. When a Collibra connector exists, CollibraFlows.ensure (at startup) creates the inbound flow Catalog glossary: <connector>, which creates or updates one term per Collibra business term when it is run. The demo kit (seed_products.py, seed_more.py, seed_ebx.py) creates sample terms and links them to columns; load_config.py can load a GlossaryTerm list if one is added to the config file. No module code deletes terms.
+**Life cycle.** Created and maintained by stewards in the UI, through the glossary pages (BusinessGlossary, GlossaryEdit) or over Data Services. At startup CatalogInstaller.seed creates the terms of the packaged file that are missing. When a Collibra connector exists, CollibraFlows.ensure (at startup) creates the inbound flow Catalog glossary: <connector>; a term-store source gets a glossary flow that writes the sourceTerm* fields. GlossaryTermTrigger proposes the term to matching columns (GlossaryMatching.sweep) when a term is created or its label, synonyms or tags change. DQEngine writes its data quality score. No module code deletes terms.
 
 **Identification.** Primary key /code (string, max 60). Default label ${./label}. Record form CatalogForm (tab Columns).
 
-**Default data.** None: the installer seeds no terms and catalog-config.json contains none. Sample terms come only from the demo kit scripts.
+**Default data.** 5 terms read from the section `GlossaryTerm` of the packaged file `catalog-config.json` and created by the installer when missing, status APPROVED, each carrying one tag: VAT_NUMBER (VAT number, tag VAT_NUMBER); GTIN (GTIN, tag GTIN); LEI (Legal Entity Identifier, tag LEI); REGISTRATION_NUMBER (Registration number, tag COMPANY_REGISTRATION); UDI_DI (UDI-DI, tag UDI). An existing term with the same code that carries no tag yet only gets the file's tags.
 
-**Technical properties.** path `/root/GlossaryTerm`; primary key `/code`; record label `${./label}`; record form `CatalogForm`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Columns, Term suggestions, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/GlossaryTerm`; primary key `/code`; record label `${./label}`; record form `CatalogForm`; trigger `GlossaryTermTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
+| `sourceTermId` | Source term ID | string | 0..1 |  | maxLength=4000 | Identifier of the term in the source term store. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermSetId` | Source term set ID | string | 0..1 |  | maxLength=4000 | Identifier of the term set that holds it in the source. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermGroupId` | Source term group ID | string | 0..1 |  | maxLength=4000 | Identifier of the term group in the source. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermStoreId` | Source term store ID | string | 0..1 |  | maxLength=4000 | Identifier of the term store in the source. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermParentId` | Source parent term ID | string | 0..1 |  | maxLength=4000 | Identifier of the parent term in the source. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermSource` | Catalog source ID | string | 0..1 |  | maxLength=4000 | Identifier of the catalog Source the term was read from. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermObservedAt` | Source term observed at | dateTime | 0..1 |  |  | When the glossary flow last read the term in the source. Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
+| `sourceTermDefinition` | Source term definition (JSON) | string | 0..1 |  | maxLength=100000 | The term as the source describes it (JSON). Written by the glossary flow of a source (CatalogFlows.GLOSSARY_SOURCE_FIELDS: a term-store source); empty for a term created in the catalog. |
 | `code` | Code | string | 1..1 |  | maxLength=60 | Stable identifier of the term, mandatory, max 60 characters (e.g. CUSTOMER, NET_REVENUE); the value stored in Column.glossaryTerm and relatedTerms. The Collibra glossary flow uses the Collibra term id as code (written only when empty) and finds terms again by it. |
 | `label` | Term | string | 1..1 |  | maxLength=120 | The term as business users say it, mandatory, max 120; record label. Included in the marketplace search text of every asset and data product whose columns point to the term, and shown in the asset's column list. Overwritten by the Collibra flow (term name, trimmed, 120 characters). |
 | `definition` | Definition | text | 0..1 |  | maxLength=4000 | The approved definition (up to 4000 characters). Written by the steward, or by the Collibra flow (definition, else description when empty). Display only. |
@@ -2515,7 +2986,19 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `owner` | Term owner | string | 0..1 |  | Foreign key → /root/Person | Business owner of the definition (foreign key to Person). Not used in any routing; the startup migration turns a legacy free-text value into a Person. |
 | `status` | Status | string | 0..1 | `DRAFT` | maxLength=40; Values: `DRAFT` (Draft), `APPROVED` (Approved), `DEPRECATED` (Deprecated) | Lifecycle of the definition; schema default DRAFT. Values: DRAFT (being written), APPROVED (the agreed definition), DEPRECATED (no longer to be used). The Collibra flow maps Accepted/Approved to APPROVED, Obsolete/Rejected to DEPRECATED and anything else to DRAFT. Not read by module code otherwise (the marketplace search does not filter on it). |
 | `relatedTerms` | Related terms | string | 0..n |  | Foreign key → /root/GlossaryTerm | Other terms connected to this one (repeatable foreign key to GlossaryTerm). Not read by module code (informational, shown on the form). |
+| `concept` | Ontology concept | string | 0..1 |  | maxLength=500 | IRI of the ontology concept this term means (skos:exactMatch), e.g. https://example.org/onebx/demo#Car. When the reference ontology is installed, search also finds this term through the concept's labels and its narrower concepts, and explain_term returns its ancestors, synonyms and relations. Plain text: the catalog installs without the ontology. |
+| `tags` | Carried tags | string | 0..n |  | Foreign key → /root/Tag | Tags every column linked to this term gets (origin TERM): linking a column to "VAT number" classifies it. A column that carries one of these tags, or has it suggested, gets this term suggested when no other term carries the same tag. |
 | `columns` | Columns | string | 0..0 |  | Association (inverse of /root/Column/glossaryTerm) | Read-only association listing the columns whose Column.glossaryTerm is this term (inverse of /root/Column/glossaryTerm). Computed by EBX, never stored. |
+| `termSuggestions` | Suggested columns | string | 0..0 |  | Association (inverse of /root/TermSuggestion/term) | Read-only association listing the term suggestions that propose this term (inverse of /root/TermSuggestion/term). Computed by EBX, never stored. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this term (all the columns that carry it) (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
+| `termType` | Type | string | 0..1 | `BUSINESS_TERM` | maxLength=40; Values: `BUSINESS_TERM` (Business term), `METRIC` (Metric), `KPI` (Key performance indicator) | Kind of term: BUSINESS_TERM (default), METRIC or KPI. Entered by hand; no code of the module reads it. |
+| `criticalDataElement` | Critical data element | boolean | 0..1 | `false` |  | Data the business cannot run without: its columns get stricter quality and review. |
+| `formula` | Formula (metrics) | text | 0..1 |  | maxLength=4000 | How a metric is computed, in words or as an expression. Entered by hand; no code of the module reads it. |
+| `unit` | Unit (metrics) | string | 0..1 |  | maxLength=80 | Unit of a metric (for example EUR or %). Entered by hand; no code of the module reads it. |
 
 ### Table `Source` — Sources
 
@@ -2523,11 +3006,13 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** A system the catalog inventories: a database or warehouse, an application, an ON EBX instance, a Kafka cluster, a BI tool. It names the ebx-connectors connector that reads it, the scope to scan, its OpenLineage namespace and the SQL used to grant and revoke access; every asset belongs to exactly one source.
 
-**Life cycle.** Created by administrators (UI or Data Services, e.g. tools/demo/seed_source.py). Creating a source fires SourceTrigger, which calls CatalogFlows.ensure to create in the Connectors dataset the flows the connector offers: Catalog scan: <id> (+ Catalog scan columns), Catalog profile, Catalog sample, Catalog usage / lineage / jobs for platform types, and access grant/revoke flows when grantSql is set. Changing connector, schemaFilter, grantSql or revokeSql re-runs it (adds missing flows, re-aligns the schemas input, deactivates flows whose operation is no longer offered); at every startup CatalogFlows.ensureAll does the same for active sources. OpenLineageImporter creates a source OL_<NAMESPACE> for an unknown namespace. With -Debx.catalog.seedDemo=true the installer creates the demo source DEMO_H2 (and connector CatalogDemoH2). No module code deletes a source or its flows.
+**Life cycle.** Created by administrators (UI or Data Services, e.g. tools/demo/seed_source.py). Creating a source fires SourceTrigger, which calls CatalogFlows.ensure to create in the Connectors dataset the flows the connector offers: Catalog scan: <id> (+ Catalog scan columns), Catalog profile, Catalog sample, Catalog usage / lineage / jobs for platform types, and access grant/revoke flows when grantSql is set. Changing connector, schemaFilter, grantSql or revokeSql re-runs it (adds missing flows, re-aligns the schemas input, deactivates flows whose operation is no longer offered); at every startup CatalogFlows.ensureAll does the same for active sources. OpenLineageImporter creates a source OL_<NAMESPACE> for an unknown namespace. With -Debx.catalog.seedDemo=true the installer creates the demo source DEMO_H2 (and connector CatalogDemoH2). Since 1.6.0 a source can also be created with the source wizard (SourceWizard, 3.15), from a connection, without one, or from an OpenLineage file. No module code deletes a source or its flows.
 
-**Identification.** Primary key /id (string, max 40). Default label ${./label} (${./id}). Record form CatalogForm (tabs Assets, Flows). Trigger SourceTrigger.
+**Identification.** Primary key /id (string, max 40). Default label ${./label} (${./id}). Record form CatalogForm. Trigger SourceTrigger.
 
 **Default data.** None by default. Only with -Debx.catalog.seedDemo=true: DEMO_H2 (label Demo warehouse (H2), platform H2, environment DEV, connector CatalogDemoH2, schemaFilter SALES,FINANCE,HR,PRODUCT,MARKETING,REFERENCE, lineageNamespace h2://localhost:9092/catalogdemo, grantSql GRANT SELECT ON ${asset} TO ${user}, revokeSql REVOKE SELECT ON ${asset} FROM ${user}, lastScanStatus NEVER, active). The same source is created without restart by tools/demo/seed_source.py; not part of catalog-config.json.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Assets, Flows. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/Source`; primary key `/id`; record label `${./label} (${./id})`; record form `CatalogForm`; trigger `SourceTrigger`.
 
@@ -2536,7 +3021,7 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `id` | Identifier | string | 1..1 |  | maxLength=40 | Identifier of the source, mandatory, max 40 characters (e.g. DWH_PROD, CRM_SALESFORCE); stored in Asset.source and part of every Asset.assetKey (<id>:<qualifiedName>). The generated Connectors flows are found by label (Catalog scan: <id>, Catalog profile: <id>...), so changing the id of an existing source orphans its flows. Sources created from OpenLineage get OL_ followed by the upper-cased namespace. |
 | `label` | Label | string | 1..1 |  | maxLength=120 | Display name of the source, mandatory, max 120. Shown in the asset explorer, marketplace cards and asset form, and part of the search text. OpenLineage-created sources use the namespace as label. |
 | `description` | Description | text | 0..1 |  | maxLength=2000 | Free-text description (up to 2000). Written by the administrator; OpenLineageImporter writes a note asking to set the connector and scan. Display only. |
-| `platform` | Platform | string | 1..1 | `OTHER` | maxLength=40; Values: `SNOWFLAKE` (Snowflake), `DATABRICKS` (Databricks), `BIGQUERY` (Google BigQuery), `POSTGRESQL` (PostgreSQL), `ORACLE` (Oracle), `SQLSERVER` (SQL Server), `MYSQL` (MySQL), `H2` (H2), `SAP` (SAP), `SALESFORCE` (Salesforce), `EBX` (ON EBX), `KAFKA` (Kafka), `FILES` (Files (S3, SFTP, blob)), `BI` (BI tool (Power BI, Tableau)), `OTHER` (Other) | Technology of the source, mandatory, schema default OTHER. Values: SNOWFLAKE, DATABRICKS, BIGQUERY (Google BigQuery), POSTGRESQL, ORACLE, SQLSERVER (SQL Server), MYSQL, H2, SAP, SALESFORCE, EBX (ON EBX), KAFKA, FILES (S3, SFTP, blob), BI (Power BI, Tableau), OTHER. Descriptive: which flows are created depends on the connector's type and operations, not on this field. OpenLineageImporter guesses it from the namespace scheme. |
+| `platform` | Platform | string | 1..1 | `OTHER` | maxLength=40; Values: `SNOWFLAKE` (Snowflake), `DATABRICKS` (Databricks), `BIGQUERY` (Google BigQuery), `POSTGRESQL` (PostgreSQL), `ORACLE` (Oracle), `SQLSERVER` (SQL Server), `MYSQL` (MySQL), `H2` (H2), `SAP` (SAP), `SALESFORCE` (Salesforce), `EBX` (EBX), `KAFKA` (Kafka), `FILES` (Files (S3, SFTP, blob)), `BI` (BI tool (Power BI, Tableau)), `PURVIEW` (Microsoft Purview), `OTHER` (Other) | Technology of the source, mandatory, schema default OTHER. Values: SNOWFLAKE, DATABRICKS, BIGQUERY (Google BigQuery), POSTGRESQL, ORACLE, SQLSERVER (SQL Server), MYSQL, H2, SAP, SALESFORCE, EBX (ON EBX), KAFKA, FILES (S3, SFTP, blob), BI (Power BI, Tableau), OTHER. Descriptive: which flows are created depends on the connector's type and operations, not on this field. OpenLineageImporter guesses it from the namespace scheme. |
 | `environment` | Environment | string | 0..1 | `PROD` | maxLength=40; Values: `PROD` (Production), `PREPROD` (Pre-production), `TEST` (Test), `DEV` (Development) | Environment of the system; schema default PROD. Values: PROD (production), PREPROD (pre-production), TEST, DEV (development). Display only (form chips, explorer); OpenLineage-created sources get PROD, the demo source DEV. |
 | `connector` | Connector | string | 0..1 |  | maxLength=40 | Id of the Connector row in the ebx-connectors Connectors dataset that scans this source (free text: the modules share no foreign key). Required for any flow: empty, a missing connector or a missing Connectors module means no flow is created, which is logged but never blocks the save. The flows created depend on the operations the connector offers (catalog, profile, sample, usage, lineage, refreshes, execute). Watched by SourceTrigger. |
 | `lineageNamespace` | Lineage namespace | string | 0..1 |  | maxLength=500 | OpenLineage dataset namespace of the source (e.g. postgres://dwh:5432/analytics). OpenLineageImporter resolves an event dataset to an asset of the source whose namespace equals the event's (then by qualified name); an unknown namespace makes a new source OL_... with this field set. For a Kafka source, set it to the cluster namespace so topics published by Connectors resolve to the scanned assets. |
@@ -2544,9 +3029,11 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `owner` | Source owner | string | 0..1 |  | Foreign key → /root/Person | Team or person operating the platform (foreign key to Person). Not used in routing (access approval uses asset, product and domain owners); the startup migration turns a legacy free-text value into a Person. |
 | `grantSql` | Grant statement | string | 0..1 |  | maxLength=1000 | SQL statement run through the connector's execute operation when an access request is approved; ${asset} becomes the asset's qualified name and ${user} the request's database account. When filled and the connector offers execute, an OUTBOUND flow Catalog access grant: <id> is created on AccessRequest. Empty: no automatic grant. Watched by SourceTrigger, but the SQL input of an already existing flow is not updated when the statement changes (flows are idempotent by label). |
 | `revokeSql` | Revoke statement | string | 0..1 |  | maxLength=1000 | SQL statement run when an access expires or is revoked, same placeholders. Creates the flow Catalog access revoke: <id> only when grantSql is also set and the connector offers execute. Same rule: an existing flow keeps the statement it was created with. |
-| `lastScanAt` | Last scan | dateTime | 0..1 |  |  | Date and time of the last scan. No module or ebx-connectors code writes it (the scan flows update assets and columns, not the source); it is filled by hand or by scripts (the demo seed_ebx.py). Shown on the form and used for the recent sort of the source explorer. |
-| `lastScanStatus` | Last scan status | string | 0..1 | `NEVER` | maxLength=40; Values: `NEVER` (Never scanned), `OK` (OK), `PARTIAL` (Partial), `ERROR` (Error) | Outcome of the last scan; schema default NEVER. Values: NEVER (never scanned), OK, PARTIAL, ERROR. The installer, OpenLineageImporter and seed_source.py set NEVER on creation; no code updates it after a scan (manual or scripted). Shown as a chip and filter in the source explorer. |
+| `lastScanAt` | Last scan | dateTime | 0..1 |  |  | Date and time of the last scan. Not written by this module: SourceTrigger expects ebx-connectors to write it, with lastScanStatus, once a whole scan run is over, and a change of it starts ColumnPresence.sweep (2.14). Shown on the form and used for the recent sort of the source explorer. |
+| `lastScanStatus` | Last scan status | string | 0..1 | `NEVER` | maxLength=40; Values: `NEVER` (Never scanned), `OK` (OK), `PARTIAL` (Partial), `ERROR` (Error) | Outcome of the last scan; schema default NEVER. Values: NEVER (never scanned), OK, PARTIAL, ERROR. The installer and OpenLineageImporter set NEVER on creation; this module does not write it after a scan (SourceTrigger expects ebx-connectors to). Only OK lets ColumnPresence mark columns gone. Shown as a chip and filter in the source explorer. |
 | `lastScanMessage` | Last scan message | string | 0..1 |  | maxLength=1000 | Message of the last scan (max 1000). Not written by module code (manual or demo script); shown on the form. |
+| `dbtManifestUrl` | dbt manifest URL (optional) | string | 0..1 |  | maxLength=2000 | URL of a dbt manifest for the source. No code of the module reads or writes it. |
+| `dbtManifestFetchedAt` | dbt manifest last fetched | dateTime | 0..1 |  |  | When the dbt manifest was last read. No code of the module reads or writes it. |
 | `active` | Active? | boolean | 0..1 | `true` |  | Whether the source is maintained; schema default true. At startup CatalogFlows.ensureAll skips sources set to false (no flow creation or alignment); SourceTrigger still acts on a change. It does not deactivate existing flows or hide the assets. |
 | `assets` | Assets | string | 0..0 |  | Association (inverse of /root/Asset/source) | Read-only association listing the assets of this source (inverse of /root/Asset/source). Computed by EBX, never stored. |
 
@@ -2554,18 +3041,52 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 *Schema description:* Everything the catalog can describe: tables, views, topics, files, dashboards, reports.
 
-**Purpose.** Anything the catalog describes at object level: a table, view, topic, file, semantic model, report or dashboard of a source. It carries the technical identity found by scans, the business documentation and responsibilities entered by people, freshness and usage figures, the classification rolled up from its columns and a computed trust score.
+**Purpose.** Anything the catalog describes at object level: a table, view, topic, file, semantic model, report or dashboard of a source. It carries the technical identity found by scans, the business documentation and responsibilities entered by people, freshness and usage figures, the classification rolled up from its columns and a trust score.
 
-**Life cycle.** Created and refreshed by the Connectors scan flow Catalog scan: <source> (INBOUND catalog operation, found again by assetKey, createIfMissing), and by OpenLineageImporter for datasets named in events that match no asset (then touched with lastSeen). The usage flow updates only queryCount30d (never creates). Freshness (OpenLineage COMPLETE events, JobTrigger on Power BI refreshes) moves lastRefreshedAt forward; Tagging.apply/unapply adjusts sensitivity; TagReviews writes the open review fields. Documentation, domain, people, frequency, SLA and asset tags are entered by users or scripts. Collibra publish flows read assets outbound. No module code deletes assets or marks them DELETED: an object that vanished simply stops getting lastSeen updates.
+**Life cycle.** Created and refreshed by the Connectors scan flow Catalog scan: <source> (INBOUND catalog operation, found again by assetKey, createIfMissing), and by OpenLineageImporter for datasets named in events that match no asset (then touched with lastSeen). The usage flow updates only queryCount30d (never creates). Freshness (OpenLineage COMPLETE events, JobTrigger on Power BI refreshes) moves lastRefreshedAt forward; Tagging.apply/unapply adjusts sensitivity; TagReviews writes the open review fields. Documentation, domain, people, frequency, SLA and asset tags are entered by users or scripts. Collibra publish flows read assets outbound. No module code deletes assets or marks them DELETED: an object that vanished simply stops getting lastSeen updates; CatalogCuration.decideApproval marks an asset DEPRECATED when its onboarding is rejected. Since September: the stored trust score is written by TrustScoreStore (2.9); the data quality roll-up (dq*) by DQEngine; the volume and freshness watch (obs*) by DQObservability; the gate verdict by PipelineGate and the gate mode by stewards or automation rules; certification and onboarding approval by CatalogCuration (with GovernanceSettings.assetApproval on, AssetAuditTrigger puts a new asset in PENDING); the last-load fields by OpenLineageImporter; customAttributes and governanceHistory by BulkGovernance; the source-owned metadata (source*, origin*) and readRecipe, scanOrigin, scanState by the scan flow. AssetAuditTrigger logs the changes of thirteen fields in AssetAuditLog.
 
-**Identification.** Primary key /assetKey (string, max 560) = <source id>:<qualifiedName> (audit D-07; no integer id). Default label ${./qualifiedName}. Record form CatalogForm (tabs Columns, Lineage, Requests, Alerts).
+**Identification.** Primary key /assetKey (string, max 560) = <source id>:<qualifiedName> (audit D-07; no integer id). Default label ${./qualifiedName}. Record form CatalogForm.
 
 **Default data.** None seeded by the installer or the config kit. Assets appear when a source is scanned or OpenLineage events arrive; the demo kit produces them by scanning DEMO_H2 and via seed_ebx.py.
 
-**Technical properties.** path `/root/Asset`; primary key `/assetKey`; record label `${./qualifiedName}`; record form `CatalogForm`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Columns, Lineage, Data preview, Policies (catalog only), End-to-end lineage, Access requests, Alerts, Data quality, Gate checks, Pushes. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `sensitivity`, `tags`, `scanState`, `scanConfirmedBy`, `scanConfirmedAt`, `gateMode`, `gateMinScore`. Deletion is refused by the table's trigger below ADMINISTER.
+
+**Technical properties.** path `/root/Asset`; primary key `/assetKey`; record label `${./qualifiedName}`; record form `CatalogForm`; trigger `AssetAuditTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
+| `sourceExtendedProperties` | source Extended Properties | string | 0..1 |  | maxLength=100000 | Extra properties of the object as the source returns them (JSON). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceExtendedPropertiesStatus` | source Extended Properties Status | string | 0..1 |  | maxLength=100 | Whether the extra properties could be read (status of the retrieval). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceUsage` | source Usage | string | 0..1 |  | maxLength=100000 | Usage figures of the object as the source returns them (JSON). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceUsageStatus` | source Usage Status | string | 0..1 |  | maxLength=100 | Whether the usage figures could be read (status of the retrieval). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originProvider` | Source provider | string | 0..1 |  | maxLength=4000 | The service the object lives in (for example a document library). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originTenantId` | Source tenant ID | string | 0..1 |  | maxLength=4000 | Tenant of that service. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originContainerId` | Source drive ID | string | 0..1 |  | maxLength=4000 | Identifier of the drive that holds the file. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originContainerName` | Source drive name | string | 0..1 |  | maxLength=4000 | Name of that drive. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originItemId` | Source file ID | string | 0..1 |  | maxLength=4000 | Identifier of the file in the source. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originSiteId` | SharePoint site ID | string | 0..1 |  | maxLength=4000 | Identifier of the SharePoint site. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originSiteName` | SharePoint site name | string | 0..1 |  | maxLength=4000 | Name of the SharePoint site. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originSiteUrl` | SharePoint site URL | string | 0..1 |  | maxLength=4000 | URL of the SharePoint site. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originPath` | Source path / parent IDs | string | 0..1 |  | maxLength=4000 | Path of the file, or the identifiers of its parents. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originListId` | Source library ID | string | 0..1 |  | maxLength=4000 | Identifier of the document library. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originContentTypeId` | Source content type ID | string | 0..1 |  | maxLength=4000 | Identifier of the content type of the file. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `originContentTypeName` | Source content type name | string | 0..1 |  | maxLength=4000 | Name of that content type. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceRetention` | File retention (source) | string | 0..1 |  | maxLength=4000 | Retention label the source gives the file. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceRetentionStatus` | Retention retrieval status | string | 0..1 |  | maxLength=4000 | Whether the retention label could be read. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceRetentionDetails` | Retention source details (JSON) | string | 0..1 |  | maxLength=100000 | Details of the retention label (JSON). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceSensitivity` | File sensitivity (source) | string | 0..1 |  | maxLength=4000 | Sensitivity label the source gives the file. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceSensitivityStatus` | Sensitivity retrieval status | string | 0..1 |  | maxLength=4000 | Whether the sensitivity label could be read. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceSensitivityDetails` | Sensitivity source details (JSON) | string | 0..1 |  | maxLength=100000 | Details of the sensitivity label (JSON). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceMetadataObservedAt` | Metadata observed at | dateTime | 0..1 |  |  | When the scan last read these source metadata. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceMetadataStatus` | Source metadata status | string | 0..1 |  | maxLength=4000 | Overall status of the reading of the source metadata. Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `sourceMetadataStructure` | Source metadata structure (JSON) | string | 0..1 |  | maxLength=100000 | Structure of the object as the source describes it (JSON). Written by the scan flow of the source (CatalogFlows.SCAN_SOURCE_FIELDS) from the connector's catalog document; empty when the connector does not provide it. |
+| `lastLoadAt` | Last successful load | dateTime | 0..1 |  |  | End of the last successful run (COMPLETE event) that wrote the asset. Written by OpenLineageImporter from the run events of jobs that write the asset; shown read only in the Operational metadata section. |
+| `lastLoadRowsWritten` | Rows written by last successful load | decimal | 0..1 |  |  | Rows written by that run, from the output statistics of the event (emptied when the event gives none). rowCount is also set from the event, only when a total can be found. Written by OpenLineageImporter from the run events of jobs that write the asset; shown read only in the Operational metadata section. |
+| `lastLoadEventAt` | Latest load event | dateTime | 0..1 |  |  | Time of the latest run event that names the asset as an output, whatever its state. Written by OpenLineageImporter from the run events of jobs that write the asset; shown read only in the Operational metadata section. |
+| `lastLoadStatus` | Latest load state | string | 0..1 |  | maxLength=4000 | State of that latest run event (for example COMPLETE or FAIL). Written by OpenLineageImporter from the run events of jobs that write the asset; shown read only in the Operational metadata section. |
+| `lastLoadRun` | Latest load run | string | 0..1 |  | maxLength=4000 | OpenLineage run id (run.runId) of that latest event. Written by OpenLineageImporter from the run events of jobs that write the asset; shown read only in the Operational metadata section. |
+| `customAttributes` | Custom attributes (JSON) | string | 0..1 |  | maxLength=100000 | JSON object of typed custom attributes (at most 100 plain values), each allowed by an active CustomAttributeDefinition for assets. Checked by CustomAttributeValueTrigger, which asks the catalog right ADMINISTER; written by hand or by BulkGovernance. |
+| `governanceHistory` | Governance change history (JSON) | string | 0..1 |  | maxLength=100000 | JSON log of the changes BulkGovernance made to the custom attributes of the record (who, when, what). Written by BulkGovernance only. |
 | `source` | Source | string | 1..1 |  | Foreign key → /root/Source | The source the object belongs to (foreign key to Source), mandatory. Written by the scan flow only when empty, or by OpenLineageImporter. Used to find the source's grant flow for access requests and its sample flow for re-sampling from the tag review. |
 | `kind` | Kind | string | 1..1 | `TABLE` | maxLength=40; Values: `TABLE` (Table), `VIEW` (View), `MATERIALIZED_VIEW` (Materialized view), `TOPIC` (Topic / stream), `FILE` (File / dataset), `DASHBOARD` (Dashboard), `REPORT` (Report), `MODEL` (Model (dbt, ML)), `SEMANTIC_MODEL` (Semantic model (Power BI, cube)), `DATAFLOW` (Dataflow), `API` (API), `OTHER` (Other) | Type of object, mandatory, schema default TABLE. Values: TABLE, VIEW, MATERIALIZED_VIEW, TOPIC (topic / stream), FILE (file / dataset), DASHBOARD, REPORT, MODEL (dbt, ML), SEMANTIC_MODEL (Power BI, cube), DATAFLOW, API, OTHER. Overwritten by every scan; OpenLineageImporter guesses DASHBOARD for BI namespaces, TOPIC for Kafka, FILE for object stores, else TABLE. Shown as a badge; TOPIC adds a note in the sampled-values banner; mapped to Collibra asset types on publish. |
 | `schemaName` | Schema | string | 0..1 |  | maxLength=255 | Database schema, dataset, workspace or folder containing the object (max 255). Written by every scan (empty becomes null) and by OpenLineageImporter from the part of the event dataset name before its last dot. Included in the explorer search text. |
@@ -2575,6 +3096,7 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `businessName` | Business name | string | 0..1 |  | maxLength=255 | Business-friendly name entered by a user (max 255). Replaces the qualified name as display name in the marketplace and explorer, is part of their search text, is sent to the language model, and is published to Collibra as displayName. |
 | `description` | Description | text | 0..1 |  | maxLength=4000 | Description of the object (up to 4000). The scan writes the source comment only when empty; OpenLineageImporter writes Discovered from OpenLineage events; not scanned yet. on assets it creates (which a later scan then keeps, since it only fills empty descriptions); users edit it. Worth 10 trust-score points when filled; sent to the language model (500 characters) and shown in the marketplace. |
 | `domain` | Domain | string | 0..1 |  | Foreign key → /root/Domain | Business domain (foreign key to Domain). Written by users or scripts. Worth 5 trust-score points; groups the asset in the marketplace; supplies the domain steward and owner as fallbacks for tag reviews and the domain owner for access approvals. |
+| `concept` | Ontology concept | string | 0..1 |  | maxLength=500 | IRI of the ontology class whose instances this table holds (one row per Car, per Supplier...), e.g. https://example.org/onebx/demo#Car. Search on a broader concept (Vehicle) then finds this table. Plain text: the catalog installs without the ontology. |
 | `owner` | Data owner | string | 0..1 |  | Foreign key → /root/Person | Data owner accountable for the data (foreign key to Person). Worth 10 trust-score points. First approver of access requests on the asset, second in the tag-review chain (after the steward), and a recipient of impact and drift alerts on the asset. Written by users; migrated from free text at startup. |
 | `steward` | Data steward | string | 0..1 |  | Foreign key → /root/Person | Data steward maintaining documentation and tags (foreign key to Person). Worth 5 trust-score points; first in the tag-review chain (Stewardship.forTagReview); recipient of impact alerts. |
 | `technicalExpert` | Technical expert | string | 0..1 |  | Foreign key → /root/Person | Person to ask about the pipeline (foreign key to Person). Only a recipient of type-change and drift impact alerts (Lineage.recipients) and listed on the person's Expert assets tab; not used in routing or scoring. |
@@ -2583,19 +3105,55 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `lastRefreshedAt` | Last refreshed at source | dateTime | 0..1 |  |  | End of the last successful run that reloaded the data. Written by Freshness: an OpenLineage COMPLETE event naming the asset as an output, or a Job whose last run turns COMPLETE (the job's asset and the targets of its active lineage edges). Only moves forward, and propagates to DataProduct.lastRefreshedAt of products containing the asset. A scan never changes it; users may type it for sources that report no runs. Drives the freshness part of the trust score. |
 | `rowCount` | Row count | decimal | 0..1 |  |  | Number of rows reported by the source at the last scan (decimal). Written by every scan when the connector provides it (e.g. JDBC ROW_COUNT). Display only (form technical section). |
 | `queryCount30d` | Queries (30 days) | decimal | 0..1 |  |  | Reads over the last 30 days from the platform's query history. Written only by the usage flow Catalog usage: <source> (Snowflake, Databricks, Power BI connectors), which never creates assets. Drives the popularity sort of the asset explorer and is shown in the marketplace. |
-| `trustScore` | Trust score (0-100) | int | 0..1 |  | Computed (function TrustScoreFunction) | Computed on every read by TrustScoreFunction, 0-100, never stored: documentation 30 (description 10, owner 10, at least half the columns with a description or business name 10), freshness 25 (lastSeen within 2 days 15; lastRefreshedAt within twice the declared frequency 10, or 5 when no frequency or no refresh is known but the asset was seen or refreshed within 2 days), quality 30 (a column profiled within 7 days 10, no column in drift 15, status ACTIVE 5), governance 15 (domain 5, steward 5, asset sensitivity set or at least one column with a sensitivity or tag 5). Sorts the marketplace; averaged into DataProduct.trustScore. |
+| `trustScore` | Trust score (0-100) | int | 0..1 |  | Computed (function TrustScoreFunction) | Trust score 0-100 (osd:function TrustScoreFunction). Since audit D2-03 the function returns the stored figure (trustScoreStored); it is empty until the first computation. TrustScoreStore computes it when a column of the asset changes (ColumnTrigger), when a scored field of the asset changes (asset trigger), and in the scheduled task TrustScoreRefreshTask (rows with no score, and scores older than maxAgeHours, default 24). Points: documentation 30 (description 10, owner 10, at least half the columns with a description or business name 10), freshness 25 (lastSeen within 2 days 15; lastRefreshedAt within twice the declared frequency 10, or 5 when no frequency or no refresh is known but the asset was seen or refreshed within 2 days), quality 30 (a column profiled within 7 days 10, no column in drift 15, status ACTIVE 5), governance 15 (domain 5, steward 5, asset sensitivity set or at least one column with a sensitivity or tag 5). Sorts the marketplace; averaged into DataProduct.trustScore. |
+| `trustScoreStored` | Trust score (stored) | int | 0..1 |  |  | The trust score as the module last computed it (audit D2-03): written when a column of the table changes and by the refresh pass, read by the trust score field and by every list, so that no read of an asset scans its columns. Empty until the first computation. |
+| `trustScoreAt` | Trust score computed at | dateTime | 0..1 |  |  | When the stored trust score was computed; the refresh pass recomputes the scores older than a day (the score compares dates with the clock). |
 | `sensitivity` | Sensitivity | string | 0..1 |  | maxLength=40; Values: `PUBLIC` (Public), `INTERNAL` (Internal), `CONFIDENTIAL` (Confidential), `RESTRICTED` (Restricted) | Highest sensitivity among the columns. Values: PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED. Raised by Tagging.apply to the highest of its columns when a tag is applied, lowered by Tagging.unapply only when the removed value came from that column; not recomputed otherwise, and editable by hand. A value earns the 5 classification points of the trust score; shown as a chip and filter. |
 | `tags` | Tags | string | 0..n |  | Foreign key → /root/Tag | Tags put directly on the asset (repeatable foreign key to Tag), e.g. GOLDEN_SOURCE, CERTIFIED, DEPRECATED. No module code writes it (manual or scripts); shown as chips and in the search text of the marketplace and explorer and on the tag's Tagged assets tab. It does not count in the trust score (column tags do). |
-| `status` | Status | string | 0..1 | `ACTIVE` | maxLength=40; Values: `ACTIVE` (Active), `DEPRECATED` (Deprecated), `DELETED` (Deleted at source) | Lifecycle state; schema default ACTIVE. Values: ACTIVE, DEPRECATED (do not build new usages), DELETED (deleted at source). Every scan run writes ACTIVE (constant rule), OpenLineageImporter creates assets ACTIVE; DEPRECATED and DELETED are set only by users and are reset to ACTIVE if a later scan still finds the object. Only ACTIVE earns the 5 status points of the trust score; non-ACTIVE shows a chip in the explorer; mapped to Collibra statuses on publish. |
+| `status` | Status | string | 0..1 | `ACTIVE` | maxLength=40; Values: `ACTIVE` (Active), `DEPRECATED` (Deprecated), `DELETED` (Deleted at source) | Lifecycle state; schema default ACTIVE. Values: ACTIVE, DEPRECATED (do not build new usages), DELETED (deleted at source). Every scan run writes ACTIVE (constant rule), OpenLineageImporter creates assets ACTIVE; CatalogCuration.decideApproval sets DEPRECATED when an onboarding is rejected; otherwise DEPRECATED and DELETED are set by users and are reset to ACTIVE if a later scan still finds the object. Only ACTIVE earns the 5 status points of the trust score; non-ACTIVE shows a chip in the explorer; mapped to Collibra statuses on publish. |
 | `url` | URL | string | 0..1 |  | maxLength=1000 | Link to the object in its own tool (max 1000). Written by every scan when the connector provides it (EBX connector: instance URL + table path; Kafka: kafka://bootstrap/topic; Power BI: report URL). The form shows an Open in tool button when it starts with http:// or https://; published to Collibra as an attribute. |
 | `tagReviewInstance` | Open tag review | string | 0..1 |  | maxLength=80 | Process instance key of the running CatalogTagReview workflow for the asset's pending suggestions (max 80). Set by TagReviews.ensureReview when the first PENDING suggestion opens a review, emptied when the review ends (Done with nothing left, or Later); while filled no second review is launched for the asset. |
 | `tagReviewOpenedAt` | Tag review opened at | dateTime | 0..1 |  |  | Date and time the current tag review was opened; set and emptied together with tagReviewInstance by TagReviews. Shown in the TagReview service. |
+| `watchers` | Watchers | string | 0..n |  | Foreign key → /root/Person | People who follow the asset. DQOperations adds them to the people told when a rule of the asset turns bad, changes or recovers, and DQObservability to the recipients of its anomaly alerts. A change of the field is logged by AssetAuditTrigger. |
+| `readRecipe` | Read recipe | text | 0..1 |  | maxLength=8000 | JSON: {"connector","operation","inputs":{...},"itemsPath"}. How a Connectors inbound feed reads every row of this asset. Written by an official catalog scan, or by a confirmed deduced scan; empty when the catalog does not know how to read this asset. |
+| `scanOrigin` | Scan origin | string | 0..1 |  | maxLength=40; Values: `OFFICIAL` (Official (a catalog operation of the connector)), `DEDUCED` (Deduced (no catalog operation; proposed by the language model)) | Empty on a row scanned before this field existed: treated as OFFICIAL. |
+| `scanState` | Scan state | string | 0..1 |  | maxLength=40; Values: `CONFIRMED` (Confirmed), `TO_CONFIRM` (To confirm), `LEFT_OUT` (Left out) | An OFFICIAL asset is always CONFIRMED. A DEDUCED asset starts TO_CONFIRM; a person moves it to CONFIRMED or LEFT_OUT. Empty on a row written before this field existed: treated as CONFIRMED. |
+| `scanConfidence` | Scan confidence (0-100) | int | 0..1 |  |  | DEDUCED only: the language model's confidence in the proposed table name and key. No code of this module writes or reads it. |
+| `scanRationale` | Scan rationale | text | 0..1 |  | maxLength=2000 | DEDUCED only: one sentence from the language model on why this name and this key. No code of this module writes or reads it. |
+| `scanConfirmedBy` | Scan confirmed by | string | 0..1 |  | maxLength=120 | EBX user id. |
+| `scanConfirmedAt` | Scan confirmed at | dateTime | 0..1 |  |  | When scanState was confirmed by a person; a field a steward may write. |
+| `columnsComplete` | Columns complete? | boolean | 0..1 |  |  | Set by the scan: true when the last scan re-read ALL the columns of this asset (no error, no truncation). Only then may a column the scan no longer returns be marked gone. Empty or false: the columns are never marked gone. |
+| `columnsScannedAt` | Columns scanned at | dateTime | 0..1 |  |  | Set by the scan: the time of the scan that wrote the columns of this asset. A column of a complete asset whose last seen is older than this was not returned by that scan. |
 | `firstSeen` | First seen | dateTime | 0..1 |  |  | When the object was first found. Written by the scan only when empty (scannedAt), or by OpenLineageImporter on creation (event time). Display only. |
 | `lastSeen` | Last seen | dateTime | 0..1 |  |  | When the object was last found at the source. Overwritten by every scan (scannedAt); OpenLineageImporter also sets it on assets an event names. A stale value means the object vanished. Worth 15 trust-score points within 2 days (and allows the 5 fallback freshness points); drives the recent sort of the marketplace and explorer. |
 | `columns` | Columns | string | 0..0 |  | Association (inverse of /root/Column/asset) | Read-only association listing the asset's columns (inverse of /root/Column/asset). Computed by EBX, never stored. |
 | `lineageIn` | Upstream (fed by) | string | 0..0 |  | Association (inverse of /root/LineageEdge/toAsset) | Read-only association listing the lineage edges that end at this asset (inverse of /root/LineageEdge/toAsset): what feeds it. Computed by EBX, never stored. |
 | `lineageOut` | Downstream (feeds) | string | 0..0 |  | Association (inverse of /root/LineageEdge/fromAsset) | Read-only association listing the lineage edges that start from this asset (inverse of /root/LineageEdge/fromAsset): what it feeds. Computed by EBX, never stored. |
 | `accessRequests` | Access requests | string | 0..0 |  | Association (inverse of /root/AccessRequest/asset) | Read-only association listing the access requests on this asset (inverse of /root/AccessRequest/asset). Computed by EBX, never stored. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this asset (all its columns) (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
+| `dqOccurrences` | Quality rules | string | 0..0 |  | Association (inverse of /root/DQRuleOccurrence/asset) | Read-only association listing the data quality rules of the asset (inverse of /root/DQRuleOccurrence/asset). Computed by EBX, never stored. |
+| `obsStatus` | Observability | string | 0..1 | `LEARNING` | maxLength=40; Values: `LEARNING` (Learning (not enough history)), `NORMAL` (Normal), `ANOMALY` (Anomaly), `OFF` (Not monitored) | State of the volume and freshness watch for the asset: LEARNING (not enough readings yet, default), NORMAL, ANOMALY or OFF. Written by DQObservability. |
+| `obsExpectedMin` | Expected rows from | decimal | 0..1 |  |  | Lower bound of the expected row count, learned from the readings (median minus the band). Written by DQObservability. |
+| `obsExpectedMax` | Expected rows to | decimal | 0..1 |  |  | Upper bound of the expected row count. Written by DQObservability. |
+| `obsSensitivity` | Band width | decimal | 0..1 |  |  | Empty: the default of the trust settings. Raised by one step each time a steward answers "expected" to a volume alert. |
+| `obsExpectedRefreshHours` | Expected refresh every (hours) | decimal | 0..1 |  |  | Learned from the history of updates; empty while learning. |
+| `obsLastCheckAt` | Last observed | dateTime | 0..1 |  |  | When DQObservability last read the asset's volume and last update. |
+| `obsMessage` | Observability message | text | 0..1 |  | maxLength=2000 | What the last observation found, in words. Written by DQObservability. |
+| `gateMode` | Pipeline gate | string | 0..1 | `OFF` | maxLength=40; Values: `OFF` (Off (always pass)), `WARN` (Warn (pass, with the reasons)), `BLOCK` (Block (stop the pipeline)) | What a pipeline that asks the catalog before running hears when this asset is unhealthy. |
+| `gateMinScore` | Gate: minimum quality score (%) | decimal | 0..1 |  |  | Empty: only critical or high rules below acceptable, freshness anomalies and urgent tickets count. |
+| `gateVerdict` | Gate: last verdict | string | 0..1 |  | maxLength=40; Values: `PASS` (Pass), `WARN` (Pass with warnings), `BLOCK` (Blocked) | Verdict of the last pipeline gate check: PASS, WARN or BLOCK. Written by PipelineGate. |
+| `gateCheckedAt` | Gate: last checked | dateTime | 0..1 |  |  | When the gate was last asked about the asset. Written by PipelineGate. |
+| `certified` | Certified | boolean | 0..1 | `false` |  | Whether a steward certified the asset. Set by CatalogCuration.certify, cleared by uncertify (catalog tools service, steward right). |
+| `certifiedBy` | Certified by | string | 0..1 |  | maxLength=120 | Who certified the asset. Written by CatalogCuration.certify. |
+| `certifiedAt` | Certified on | dateTime | 0..1 |  |  | When the asset was certified. Written by CatalogCuration.certify. |
+| `certifiedUntil` | Certified until | date | 0..1 |  |  | Empty: no end date. After this date the certification lapses. |
+| `certificationNote` | Certification note | text | 0..1 |  | maxLength=2000 | Why the asset was certified, as typed by the steward. Written by CatalogCuration.certify. |
+| `approvalStatus` | Onboarding approval | string | 0..1 | `APPROVED` | maxLength=40; Values: `PENDING` (Waiting for a steward), `APPROVED` (Approved), `REJECTED` (Rejected) | When asset approval is on, an asset a scan brings in waits here until a steward approves it. |
+| `approvalDecidedBy` | Approval decided by | string | 0..1 |  | maxLength=120 | Who approved or rejected the onboarding of the asset. Written by CatalogCuration.decideApproval. |
 
 ### Table `Column` — Columns
 
@@ -2603,16 +3161,27 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** One row per column or field of an asset, with its current structure (type, nullability, key), its documentation and glossary link, its classification (sensitivity, tags) and the figures of its latest profile. It is the level at which classification, profiling, drift detection, type-change impact analysis and column lineage operate.
 
-**Life cycle.** Created and refreshed by the child flow Catalog scan columns: <source> of the scan (matched by asset and name, deleteMissing false), and by OpenLineageImporter for fields named in events. ColumnTrigger records type changes and raises TYPE_CHANGE alerts; ProfileSnapshotTrigger copies the newest snapshot's figures and drift; Tagging.apply/unapply (automatic tagging after sampling, TagSuggestionTrigger on decisions) maintains tags and sensitivity. Users document business name, description and glossary term. No module code deletes columns or marks them DELETED.
+**Life cycle.** Created and refreshed by the child flow Catalog scan columns: <source> of the scan (matched by asset and name, deleteMissing false), and by OpenLineageImporter for fields named in events. ColumnTrigger records type changes and raises TYPE_CHANGE alerts; ProfileSnapshotTrigger copies the newest snapshot's figures and drift; Tagging.apply/unapply (automatic tagging after sampling, TagSuggestionTrigger on decisions) maintains tags and sensitivity. Users document business name, description and glossary term. ColumnPresence.sweep marks DELETED, with goneSince, the columns a complete scan of their asset no longer returns (2.14). OpenLineageImporter deletes, through ColumnPlaceholders.prune, the placeholder columns created by lineage events that a scan of their table did not confirm and that nothing else uses, with their inactive edges; the same sweep runs once at each start. No other module code deletes columns. DQEngine writes the data quality roll-up (dq*); ColumnTrigger also applies the matching rule templates (DQAutomation.columnClassified), fires automation rules and moves the stored trust score of the asset.
 
-**Identification.** Primary key /columnKey (string, max 820) = <assetKey>.<name> (audit D-07; no integer id). Default label ${./asset}.${./name}. Record form CatalogForm (tabs History, Lineage, Suggestions, Alerts, Samples). Trigger ColumnTrigger.
+**Identification.** Primary key /columnKey (string, max 820) = <assetKey>.<name> (audit D-07; no integer id). Default label ${./asset}.${./name}. Record form CatalogForm. Trigger ColumnTrigger.
 
 **Default data.** None seeded by the installer or config kit; columns appear with scans and OpenLineage events.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Policies (catalog only), Profile history, Lineage, Suggestions, Term suggestions, Alerts, Samples, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `glossaryTerm`, `sensitivity`, `tags`. Deletion is refused by the table's trigger below ADMINISTER.
 
 **Technical properties.** path `/root/Column`; primary key `/columnKey`; record label `${./asset}.${./name}`; record form `CatalogForm`; trigger `ColumnTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
+| `sourceExtendedProperties` | source Extended Properties | string | 0..1 |  | maxLength=100000 | Extra properties of the column as the source returns them (JSON). Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceExtendedPropertiesStatus` | source Extended Properties Status | string | 0..1 |  | maxLength=100 | Whether those properties could be read. Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceDefinitionId` | Source column definition ID | string | 0..1 |  | maxLength=100000 | Identifier of the column definition in the source. Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceDefinition` | Source column definition (JSON) | string | 0..1 |  | maxLength=100000 | The column definition as the source describes it (JSON). Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceTermAssignments` | Source managed terms (JSON) | string | 0..1 |  | maxLength=100000 | Terms the source itself assigns to the column (JSON). Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceRetention` | File retention (source) | string | 0..1 |  | maxLength=4000 | Retention label the source gives the column. Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `sourceSensitivity` | File sensitivity (source) | string | 0..1 |  | maxLength=4000 | Sensitivity label the source gives the column. Written by the scan-columns flow of the source (CatalogFlows.COLUMN_SOURCE_FIELDS); empty when the connector does not provide it. |
+| `customAttributes` | Custom attributes (JSON) | string | 0..1 |  | maxLength=100000 | JSON object of typed custom attributes allowed for columns by CustomAttributeDefinition. Checked by CustomAttributeValueTrigger (catalog right ADMINISTER); written by hand or by BulkGovernance. |
+| `governanceHistory` | Governance change history (JSON) | string | 0..1 |  | maxLength=100000 | JSON log of the changes BulkGovernance made to the custom attributes of the column. Written by BulkGovernance only. |
 | `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | The asset the column belongs to (foreign key to Asset), mandatory; the parent link of the scan's column flow. Set by the scan or OpenLineageImporter. |
 | `name` | Name | string | 1..1 |  | maxLength=255 | Column or field name as the source spells it, mandatory, max 255; with asset, the key the scan uses to find the column again (overwritten each scan). Also matched by the column-name vocabulary of the automatic tagging (email, iban, salary, birth...) and sent to the language model. |
 | `columnKey` | Column key | string | 1..1 |  | maxLength=820 | Primary key <assetKey>.<name> (max 820), what every foreign key to the column holds (ProfileSnapshot.column, ColumnSample.column, TagSuggestion.column, TermSuggestion.column, LineageEdge from/toColumn, ProductField.sourceColumn, Alert.column). The profile, sample and lineage flows find the column with lookup(/root/Column,./columnKey,./columnKey). Written by the scan only when empty, or by OpenLineageImporter; filled before creation by ColumnTrigger (KeyDefaults, from asset and name) when a writer leaves it empty. |
@@ -2632,15 +3201,26 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `lastProfiledAt` | Last profiled | dateTime | 0..1 |  |  | Time of the newest profile snapshot of the column, copied by ProfileSnapshotTrigger (an older snapshot never overwrites a newer one). The most recent value among an asset's columns earns 10 trust-score points when within 7 days. |
 | `lastNullRate` | Null rate (last) | decimal | 0..1 |  |  | Null rate (0-1) of the newest snapshot, copied by ProfileSnapshotTrigger. Display only. |
 | `lastDistinctCount` | Distinct values (last) | decimal | 0..1 |  |  | Distinct-value count of the newest snapshot, copied by ProfileSnapshotTrigger. Display only. |
+| `sampleFilled` | Filled (deduced sample) | int | 0..1 |  |  | Out of the deduced-scan sample (25 items max): how many were not null/missing. No code of this module writes or reads it. |
+| `sampleExample` | Example (deduced sample) | string | 0..1 |  | maxLength=200 | One value taken from the deduced-scan sample. No code of this module writes or reads it. |
 | `driftFlag` | Drift? | boolean | 0..1 | `false` |  | true when the newest snapshot was flagged as drift by ProfileSnapshotTrigger (change of null rate, row count, distinct count or mean beyond the -Debx.catalog.drift.* thresholds); set false by the next normal snapshot. Schema default false. Any column in drift costs the asset the 15 no-drift trust-score points; counted in the marketplace and explorer; a drift also raises a DRIFT alert. |
 | `driftReason` | Drift reason | string | 0..1 |  | maxLength=500 | Explanation of the drift from the newest snapshot (max 500); copied by ProfileSnapshotTrigger when driftFlag is true, emptied otherwise. |
-| `status` | Status | string | 0..1 | `ACTIVE` | maxLength=40; Values: `ACTIVE` (Active), `DEPRECATED` (Deprecated), `DELETED` (Deleted at source) | Lifecycle state; schema default ACTIVE. Values: ACTIVE, DEPRECATED, DELETED (deleted at source). Every scan writes ACTIVE; OpenLineageImporter creates columns ACTIVE; DEPRECATED and DELETED are set only by users. Only columns with an empty or ACTIVE status are sent to the language model and counted as active in the review panel. |
+| `lastTagSyncAt` | Last tag sync | dateTime | 0..1 |  |  | When the tags were last synchronised with the platform. No code of the module reads or writes it. |
+| `tagSyncStatus` | Tag sync status | string | 0..1 |  | maxLength=100 | Result of that synchronisation. No code of the module reads or writes it. |
+| `status` | Status | string | 0..1 | `ACTIVE` | maxLength=40; Values: `ACTIVE` (Active), `DEPRECATED` (Deprecated), `DELETED` (Deleted at source) | Lifecycle state; schema default ACTIVE. Values: ACTIVE, DEPRECATED, DELETED (deleted at source). Every scan writes ACTIVE; OpenLineageImporter creates columns ACTIVE; ColumnPresence.sweep sets DELETED (with goneSince) when a complete scan no longer returns the column, and ColumnTrigger sets ACTIVE again when a scan returns it; DEPRECATED is set only by users. Only columns with an empty or ACTIVE status are sent to the language model and counted as active in the review panel. |
+| `goneSince` | Gone since | dateTime | 0..1 |  |  | Set (to the time of the scan) when a complete scan of the asset no longer returned this column; cleared when a scan returns it again. The row, its glossary term, tags and lineage are kept. Empty: the column is present. |
 | `firstSeen` | First seen | dateTime | 0..1 |  |  | When the column was first found. Written by the scan only when empty (scannedAt), or by OpenLineageImporter on creation. Display only. |
 | `lastSeen` | Last seen | dateTime | 0..1 |  |  | When the column was last found at the source. Overwritten by every scan; a stale value means it vanished. Display only (the trust score uses Asset.lastSeen). |
 | `profiles` | Profile history | string | 0..0 |  | Association (inverse of /root/ProfileSnapshot/column) | Read-only association listing the profile snapshots of the column (inverse of /root/ProfileSnapshot/column). Computed by EBX, never stored. |
 | `suggestions` | Tag suggestions | string | 0..0 |  | Association (inverse of /root/TagSuggestion/column) | Read-only association listing the tag suggestions made for the column (inverse of /root/TagSuggestion/column). Computed by EBX, never stored. |
+| `termSuggestions` | Term suggestions | string | 0..0 |  | Association (inverse of /root/TermSuggestion/column) | Read-only association listing the term suggestions of the column (inverse of /root/TermSuggestion/column). Computed by EBX, never stored. |
 | `lineageIn` | Upstream | string | 0..0 |  | Association (inverse of /root/LineageEdge/toColumn) | Read-only association listing the lineage edges ending at this column (inverse of /root/LineageEdge/toColumn). Computed by EBX, never stored. |
 | `lineageOut` | Downstream | string | 0..0 |  | Association (inverse of /root/LineageEdge/fromColumn) | Read-only association listing the lineage edges starting from this column (inverse of /root/LineageEdge/fromColumn). Computed by EBX, never stored. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this column (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
 
 ### Table `Job` — Jobs
 
@@ -2654,6 +3234,8 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Statuses.** No workflow status of its own. lastRunStatus mirrors the latest run event: RUNNING (START/RUNNING event), COMPLETE, FAIL, ABORT, OTHER (any other event type); it is overwritten by every run event or jobs-flow refresh, in whatever order they arrive, and never changed by a declaration (JobEvent). Only the transition into COMPLETE (with a lastRunAt) has a side effect: JobTrigger refreshes the reloaded assets.
 
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Runs, Lineage edges. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
 **Technical properties.** path `/root/Job`; primary key `/id`; record label `${./namespace} / ${./name}`; record form `CatalogForm`; trigger `JobTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
@@ -2661,13 +3243,14 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical identifier generated by ON EBX (auto-increment). Referenced by Run.job and LineageEdge.job, and used by JobTrigger/Freshness to find the job's active edges. |
 | `namespace` | Namespace | string | 1..1 |  | maxLength=255 | OpenLineage job namespace: the system or project that runs the job (dbt project, Airflow instance, Connectors instance, Power BI workspace...). Mandatory, max 255 characters. Written from job.namespace by OpenLineageImporter (empty string when the event has none) and from the connector's namespace field by the Power BI jobs flow; together with name it is the lookup key of both writers. |
 | `name` | Name | string | 1..1 |  | maxLength=255 | Job name inside its namespace (dbt model, DAG task, mapping, semantic model...). Mandatory, max 255 characters; an OpenLineage event without job.name is refused ('job.name is required'). Written by OpenLineageImporter and by the Power BI jobs flow; shown as the record title. |
-| `orchestrator` | Orchestrator | string | 0..1 | `OTHER` | maxLength=40; Values: `DBT` (dbt), `AIRFLOW` (Airflow), `TALEND` (Talend), `SPARK` (Spark), `SQL` (SQL script / stored procedure), `EBX` (ON EBX), `POWERBI` (Power BI refresh), `OTHER` (Other) | Technology that runs the job. Values: DBT (dbt), AIRFLOW (Airflow), TALEND (Talend), SPARK (Spark), SQL (SQL script / stored procedure), EBX (ON EBX), POWERBI (Power BI refresh), OTHER. Schema default OTHER. OpenLineageImporter recomputes it on every event from the producer URI, the namespace and the jobType.integration facet (first keyword found among dbt, airflow, talend, spark, ebx, sql; else OTHER), so it never yields POWERBI; the Power BI jobs flow writes the connector's value only when the field is empty (IF_EMPTY). Informational (form chip, lineage pane label). |
+| `orchestrator` | Orchestrator | string | 0..1 | `OTHER` | maxLength=40; Values: `DBT` (dbt), `AIRFLOW` (Airflow), `TALEND` (Talend), `SPARK` (Spark), `SQL` (SQL script / stored procedure), `EBX` (EBX), `POWERBI` (Power BI refresh), `OTHER` (Other) | Technology that runs the job. Values: DBT (dbt), AIRFLOW (Airflow), TALEND (Talend), SPARK (Spark), SQL (SQL script / stored procedure), EBX (ON EBX), POWERBI (Power BI refresh), OTHER. Schema default OTHER. OpenLineageImporter recomputes it on every event from the producer URI, the namespace and the jobType.integration facet (first keyword found among dbt, airflow, talend, spark, ebx, sql; else OTHER), so it never yields POWERBI; the Power BI jobs flow writes the connector's value only when the field is empty (IF_EMPTY). Informational (form chip, lineage pane label). |
 | `description` | Description | text | 0..1 |  | maxLength=2000 | Free-text description of what the job does (max 2000 characters). OpenLineageImporter overwrites it with the job's documentation facet description (cut to 2000) whenever an event carries one; otherwise it is typed in the UI. |
 | `sourceCodeLocation` | Source code | string | 0..1 |  | maxLength=1000 | URL of the repository or file holding the job's code (max 1000 characters). OpenLineageImporter writes it from the sourceCodeLocation facet url (cut to 1000) whenever an event carries one; otherwise entered by hand. Informational (form only). |
 | `asset` | Refreshed asset | string | 0..1 |  | Foreign key → /root/Asset | Foreign key to Asset: the asset a run of this job reloads when no lineage edge says so, typically the semantic model or dataflow of a Power BI refresh. Written by the Power BI jobs flow (assetKey resolved with lookup(/root/Asset,./assetKey,./assetKey), policy ALWAYS; jobs flows created before lot 18 lack this rule) or by hand; OpenLineageImporter does not set it. When lastRunStatus is COMPLETE, Freshness.jobCompleted refreshes this asset (and the targets of the job's active edges) at lastRunAt; a change of this field also fires JobTrigger. |
 | `owner` | Owner | string | 0..1 |  | Foreign key → /root/Person | Foreign key to Person: the team or person operating the job. Entered by hand; no module code writes it and no routing reads it (shown in the identity section of the form). |
 | `lastRunAt` | Last run | dateTime | 0..1 |  |  | Time of the latest run event received for the job. OpenLineageImporter writes the event's eventTime for every run event (not for a declaration); the Power BI jobs flow writes the connector's lastRunAt. Used by Freshness.jobCompleted as the refresh date given to the reloaded assets (dates only move forward, so a late or replayed event never makes an asset look older). |
 | `lastRunStatus` | Last run status | string | 0..1 |  | maxLength=40; Values: `RUNNING` (Running), `COMPLETE` (Complete), `FAIL` (Failed), `ABORT` (Aborted), `OTHER` (Other) | Status of the latest run event: RUNNING, COMPLETE, FAIL, ABORT or OTHER (mapping of OpenLineage eventType START/RUNNING, COMPLETE, FAIL, ABORT, anything else). No schema default. Written by OpenLineageImporter on every run event (never by a declaration) and by the Power BI jobs flow. COMPLETE with a lastRunAt makes JobTrigger refresh the job's asset and the targets of its active edges. |
+| `externalId` | External id | string | 0..1 |  | maxLength=200 | Set by the importer from the run facet ebx_connectors: "mapping:<id>" for a Connectors mapping run, "publication:<product>" for a whole-product publication. |
 | `runs` | Runs | string | 0..0 |  | Association (inverse of /root/Run/job) | Association (inverse of Run.job): the executions of this job. Not stored; displayed in the Runs tab of the form, sorted by startedAt descending, with a failed-runs counter. |
 | `edges` | Lineage edges | string | 0..0 |  | Association (inverse of /root/LineageEdge/job) | Association (inverse of LineageEdge.job): the lineage edges this job produces or declares. Not stored; displayed in the Lineage edges tab. Freshness.jobCompleted reads the active ones to know which target assets a completed run reloaded, and a declaration (JobEvent) deactivates the ones it no longer lists. |
 
@@ -2677,16 +3260,21 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** One execution of a job, as reported by OpenLineage run events or by the Power BI refresh history. It records when the execution started and ended, how it finished and which integration reported it. Runs let a user see the execution history and failures of a job, and a lineage edge points to the run that last confirmed it.
 
-**Life cycle.** Created or updated by OpenLineageImporter for every run event that carries run.runId, matched by job + externalRunId (START creates it, later COMPLETE/FAIL/ABORT events of the same runId update it). For Power BI sources, the child Connectors flow 'Catalog jobs: <source> / runs' (sub-object of the jobs flow, created by CatalogFlows.platformFlows) writes one Run per refresh, linked through ./job and keyed by ./externalRunId. No trigger is declared on the table and no module code deletes runs.
+**Life cycle.** Created or updated by OpenLineageImporter for every run event that carries run.runId, matched by job + externalRunId (START creates it, later COMPLETE/FAIL/ABORT events of the same runId update it). For Power BI sources, the child Connectors flow 'Catalog jobs: <source> / runs' (sub-object of the jobs flow, created by CatalogFlows.platformFlows) writes one Run per refresh, linked through ./job and keyed by ./externalRunId. OpenLineageImporter also writes durationMs and lastEventAt, and RunLineageSnapshots the lineageSnapshot. No trigger is declared on the table. Retention deletes finished runs (COMPLETE, FAIL, ABORT) that no lineage edge names, older than runDays or ebx.catalog.retention.days (off unless set).
 
 **Identification.** Primary key: id (auto-increment integer). Business identity: job + externalRunId. Default label: '<job label> #<externalRunId>'. Record form: CatalogForm (identity and execution sections, Lineage edges tab filtered on ./run).
 
 **Statuses.** status takes the value implied by the latest event written for the run: RUNNING (START or RUNNING event; also the schema default), COMPLETE, FAIL, ABORT, or OTHER for any other event type. There is no guarded transition: each event overwrites the status, so an out-of-order event can move a COMPLETE run back to RUNNING. COMPLETE, FAIL and ABORT also set endedAt. For Power BI runs the connector supplies the status directly. No trigger reacts to a run's status (freshness is driven by Job.lastRunStatus).
 
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Lineage edges. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
 **Technical properties.** path `/root/Run`; primary key `/id`; record label `${./job} #${./externalRunId}`; record form `CatalogForm`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
+| `durationMs` | Duration (milliseconds) | decimal | 0..1 |  |  | Duration of the run in milliseconds, from its start to its last event. Written by OpenLineageImporter. |
+| `lastEventAt` | Latest event time | dateTime | 0..1 |  |  | Time of the latest event received for the run. Written by OpenLineageImporter. |
+| `lineageSnapshot` | Run lineage snapshot (JSON) | string | 0..1 |  | maxLength=1000000 | JSON picture of the inputs and outputs the run named, kept for the lineage journey of that run. Written by RunLineageSnapshots. |
 | `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical identifier generated by ON EBX (auto-increment). Referenced by LineageEdge.run. |
 | `job` | Job | string | 1..1 |  | Foreign key → /root/Job | Foreign key to Job (mandatory): the job this run executes. Set by OpenLineageImporter to the job it just upserted, and by the Power BI runs flow through its parent link field ./job. |
 | `externalRunId` | Run id | string | 1..1 |  | maxLength=120 | Identifier of the run in the reporting system: OpenLineage run.runId (a UUID; ebx-connectors derives a stable one per Connectors run and mapping), or the refresh id for Power BI. Mandatory, max 120 characters. With job it is the lookup key of the importer and of the runs flow, so repeated events for the same run update one row. |
@@ -2702,16 +3290,21 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** A directed dependency from one asset or column to another: data of the source feeds the target, with the transformation when it is known. Column-level edges (both columns set) and table-level edges (columns empty) together form the lineage graph. Active edges are what the impact analysis (Lineage.downstream), the lineage tab of assets and columns, the freshness propagation of completed jobs and the Collibra publication read.
 
-**Life cycle.** Written by three paths. (1) OpenLineageImporter: for each output of a run event, one column-level edge per columnLineage input field, or one table-level edge per input x output when no column lineage is given; upsert by edgeKey, the primary key; origin OPENLINEAGE, confidence 100, active true. (2) The same importer for a JobEvent (declared lineage, e.g. emitted by ebx-connectors when a mapping is declared): origin DECLARED, confidence 90 unless the edge was already OPENLINEAGE or PLATFORM; the job's active edges no longer listed are set active=false (retired, kept for history). (3) The Connectors INBOUND flow 'Catalog lineage: <source>' (operation lineage, Snowflake/Databricks lineage views, Power BI scan, ON EBX foreign keys), created by CatalogFlows.platformFlows, upserting by edgeKey. Manual edges can be entered in the UI. The OUTBOUND Collibra flow created by CollibraFlows publishes edges as 'is source for' relations. The table's CustomAttributeValueTrigger fills an empty edgeKey before creation (KeyDefaults); no module code deletes edges.
+**Life cycle.** Written by three paths. (1) OpenLineageImporter: for each output of a run event, one column-level edge per columnLineage input field, or one table-level edge per input x output when no column lineage is given; upsert by edgeKey, the primary key; origin OPENLINEAGE, confidence 100, active true. (2) The same importer for a JobEvent (declared lineage, e.g. emitted by ebx-connectors when a mapping is declared): origin DECLARED, confidence 90 unless the edge was already OPENLINEAGE or PLATFORM; the job's active edges no longer listed are set active=false (retired, kept for history). (3) The Connectors INBOUND flow 'Catalog lineage: <source>' (operation lineage, Snowflake/Databricks lineage views, Power BI scan, ON EBX foreign keys), created by CatalogFlows.platformFlows, upserting by edgeKey. Manual edges can be entered in the UI. The OUTBOUND Collibra flow created by CollibraFlows publishes edges as 'is source for' relations. The table's CustomAttributeValueTrigger fills an empty edgeKey before creation (KeyDefaults); LineageInference writes suggested edges (origin INFERRED, inactive, reviewStatus SUGGESTED) that a steward confirms or rejects, and deletes the pending suggestions of an asset before suggesting again; ColumnPlaceholders.prune deletes the edges of the placeholder columns it removes. No other module code deletes edges.
 
 **Identification.** Primary key: edgeKey (string, max 1700) = <from column key or asset key>><to column key or asset key> (audit D-07; no integer id), written by the importer and the platform flows alike, so both origins meet on one row. Default label: '<fromAsset>.<fromColumn> -> <toAsset>.<toColumn>'. Record form: CatalogForm (title edgeKey; endpoints, transformation and tracking sections).
 
 **Statuses.** No status enumeration; the active flag acts as the life cycle. true (schema default) = the edge is part of the current lineage: set on every write by the importer and by the platform flow (constant(true)). false = retired: set only by OpenLineageImporter.retireEdges when a declaration of the edge's job no longer lists it; a later run event, declaration or platform scan that reports the edge again sets it back to true. Inactive edges are ignored by impact analysis, freshness propagation and the upstream/downstream counters.
 
-**Technical properties.** path `/root/LineageEdge`; primary key `/edgeKey`; record label `${./fromAsset}.${./fromColumn} → ${./toAsset}.${./toColumn}`; record form `CatalogForm`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `reviewStatus`.
+
+**Technical properties.** path `/root/LineageEdge`; primary key `/edgeKey`; record label `${./fromAsset}.${./fromColumn} → ${./toAsset}.${./toColumn}`; record form `CatalogForm`; trigger `CustomAttributeValueTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
+| `annotation` | Steward annotation | string | 0..1 |  | maxLength=4000 | Note of a steward on the edge (at most 4000 characters). Written by hand or by BulkGovernance. |
+| `customAttributes` | Custom attributes (JSON) | string | 0..1 |  | maxLength=100000 | JSON object of typed custom attributes allowed for lineage edges by CustomAttributeDefinition. Checked by CustomAttributeValueTrigger (catalog right ADMINISTER). |
+| `governanceHistory` | Governance change history (JSON) | string | 0..1 |  | maxLength=100000 | JSON log of the changes BulkGovernance made to the custom attributes of the edge. |
 | `edgeKey` | Edge key | string | 1..1 |  | maxLength=1700 | Primary key 'fromKey>toKey', where each side is the columnKey of the endpoint column, or the assetKey of the endpoint asset for a table-level side (max 1700 characters). The platform lineage flows use it as key predicate (./edgeKey='${edgeKey}', rule IF_EMPTY: never rewritten on an existing row); OpenLineageImporter computes it (CatalogKeys.edgeKey), finds the edge by it and writes it on creation, so that both origins converge on one row; KeyDefaults fills it from the four ends when a writer leaves it empty. Shown as the record title. |
 | `fromAsset` | From asset | string | 1..1 |  | Foreign key → /root/Asset | Foreign key to Asset (mandatory): the upstream asset whose data feeds the target. Written by OpenLineageImporter (input dataset resolved through Source.lineageNamespace, else by qualified name; unknown datasets become assets of a source created for the namespace) and by the platform flow via lookup(/root/Asset,./assetKey,./assetKey). Lineage.downstreamOfAsset follows table-level edges from it. |
 | `fromColumn` | From column | string | 0..1 |  | Foreign key → /root/Column | Foreign key to Column: the upstream column. Empty means a table-level edge. Written by OpenLineageImporter from columnLineage inputFields (unknown fields become columns) and by the platform flow via lookup on columnKey. Lineage.downstreamOfColumn follows edges from it to name impacted columns in drift and type-change alerts. |
@@ -2721,9 +3314,11 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `run` | Last run | string | 0..1 |  | Foreign key → /root/Run | Foreign key to Run: the run that last confirmed this edge. Set by OpenLineageImporter when the event carries a runId (declarations do not change it). Informational (form, Run's Lineage edges tab). |
 | `transformationType` | Transformation type | string | 0..1 | `UNKNOWN` | maxLength=40; Values: `IDENTITY` (Identity (copied as is)), `TRANSFORMATION` (Transformation), `AGGREGATION` (Aggregation), `JOIN` (Join), `FILTER` (Filter), `UNKNOWN` (Unknown) | Kind of transformation along the edge. Values: IDENTITY (copied as is), TRANSFORMATION, AGGREGATION, JOIN, FILTER, UNKNOWN. Schema default UNKNOWN. OpenLineageImporter maps the OpenLineage transformation subtype/type (IDENTITY; AGGREG*; JOIN; FILTER or CONDITION -> FILTER; TRANSFORM, INDIRECT, GROUP, WINDOW, SORT -> TRANSFORMATION; else UNKNOWN) and writes UNKNOWN only when creating the edge, so a known type is never downgraded; table-level edges without column lineage get UNKNOWN. The platform flow writes the connector's value IF_EMPTY (ALWAYS for Power BI). |
 | `transformation` | Transformation | text | 0..1 |  | maxLength=4000 | The transformation expression or description when known, e.g. net_revenue = gross_price - discount (max 4000 characters). Written by OpenLineageImporter from the transformation description (or legacy transformationDescription) when non-empty, cut to 4000, and by the platform flow IF_EMPTY (ALWAYS for Power BI: Power Query / DAX). Shown in the lineage panes. |
-| `origin` | Origin | string | 0..1 | `OPENLINEAGE` | maxLength=40; Values: `OPENLINEAGE` (OpenLineage event), `PLATFORM` (Platform lineage views), `DBT` (dbt manifest), `MANUAL` (Manual), `DECLARED` (Declared by a data flow definition (before or between runs)) | How the edge became known. Values: OPENLINEAGE (observed in an OpenLineage run event), PLATFORM (read from the platform's lineage views or model: Snowflake, Databricks, Power BI, ON EBX foreign keys), DBT (dbt manifest), MANUAL (entered by hand), DECLARED (declared by a data flow definition before or between runs). Schema default OPENLINEAGE. The importer writes OPENLINEAGE for run events and DECLARED for declarations, but a declaration never downgrades an OPENLINEAGE or PLATFORM edge; the platform flow writes the connector's origin (PLATFORM) only when empty. No module code writes DBT or MANUAL. Displayed as a chip and used to group edges in the asset lineage pane. |
+| `origin` | Origin | string | 0..1 | `OPENLINEAGE` | maxLength=40; Values: `OPENLINEAGE` (OpenLineage event), `PLATFORM` (Platform lineage views), `DBT` (dbt manifest), `MANUAL` (Manual), `DECLARED` (Declared by a data flow definition (before or between runs)), `INFERRED` (Inferred by the catalog (to review)) | How the edge became known. Values: OPENLINEAGE (observed in an OpenLineage run event), PLATFORM (read from the platform's lineage views or model: Snowflake, Databricks, Power BI, EBX foreign keys), DBT (dbt manifest), MANUAL (entered by hand), DECLARED (declared by a data flow definition before or between runs), INFERRED (suggested by LineageInference, to review). Schema default OPENLINEAGE. The importer writes OPENLINEAGE for run events and DECLARED for declarations, but a declaration never downgrades an OPENLINEAGE or PLATFORM edge; the platform flow writes the connector's origin (PLATFORM) only when empty. No module code writes DBT or MANUAL. Displayed as a chip and used to group edges in the asset lineage pane. |
 | `confidence` | Confidence (0-100) | int | 0..1 | `100` |  | Confidence in the edge, 0-100. Schema default 100. OpenLineageImporter writes 100 for observed edges and 90 for declared ones (not when the existing edge is OPENLINEAGE or PLATFORM); the platform flow writes the connector's value, else 90, only when empty. Informational: not read by impact analysis or freshness. |
 | `active` | Active? | boolean | 0..1 | `true` |  | Whether the edge belongs to the current lineage. Schema default true. Set true on every write by OpenLineageImporter and by the platform flow (constant(true)); set false only when a declaration (JobEvent) of the edge's job no longer lists it. A platform scan that stops reporting an edge does not deactivate it in the current code. Only active edges are followed by Lineage (impact alerts, lineage tab), Freshness.jobCompleted and the upstream/downstream counters of the asset form. |
+| `reviewStatus` | Review | string | 0..1 |  | maxLength=40; Values: `SUGGESTED` (Suggested, to review), `CONFIRMED` (Confirmed by a steward), `REJECTED` (Rejected by a steward) | For an inferred edge: confirming it makes it active lineage; rejecting it keeps it out of future suggestions. |
+| `inferredFrom` | Why it was suggested | text | 0..1 |  | maxLength=1000 | Why LineageInference suggested the edge (matching names and types of the two ends). Written only for edges of origin INFERRED. |
 | `firstSeen` | First seen | dateTime | 0..1 |  |  | When the edge was first observed. Set on creation (or when still empty) by OpenLineageImporter to the event time (current time when the event has none) and by the platform flow from seenAt (IF_EMPTY). |
 | `lastSeen` | Last seen | dateTime | 0..1 |  |  | When the edge was last confirmed. OpenLineageImporter updates it on every run event; a declaration only fills it when empty. The platform flow writes seenAt on every run (ALWAYS). A stale value means the edge is no longer reported at the source; it is used to sort the lineage tabs. |
 
@@ -2733,13 +3328,15 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** Daily health figures of one column: row and null counts, distinct values, min/max/mean and value lengths. The history of snapshots feeds the null-rate sparklines, the drift detection and, through the column's last-profile fields, the asset trust score. Each new snapshot is compared with the previous ones and flags a sudden change as drift, which raises an alert naming the downstream impact.
 
-**Life cycle.** Written by the Connectors INBOUND flow 'Catalog profile: <source>' (operation profile, created by CatalogFlows.ensure for non-BI sources whose connector offers profile), one row per column per calendar day with key predicate columnKey + date-equal(profileDate): a second run the same day updates the day's row. The flow runs from the Connectors run service (e.g. the 'Re-profile this table' button with run-time input tables=<qualified name>), a scheduled ConnectorScheduledTask, a workflow (ConnectorScriptTaskBean) or REST. JDBC-type connectors compute the figures with one aggregate query per table (method FULL_SCAN); ON EBX and Kafka sources get figures computed by ON EBX on the records read (RecordProfiler, method SAMPLE). ProfileSnapshotTrigger: before create/modify computes driftFlag/driftScore/driftReason; after create/modify copies the newest snapshot onto the Column (lastProfiledAt, lastNullRate, lastDistinctCount, driftFlag, driftReason) and creates a DRIFT Alert when drift is flagged. No module code deletes or purges snapshots.
+**Life cycle.** Written by the Connectors INBOUND flow 'Catalog profile: <source>' (operation profile, created by CatalogFlows.ensure for non-BI sources whose connector offers profile), one row per column per calendar day with key predicate columnKey + date-equal(profileDate): a second run the same day updates the day's row. The flow runs from the Connectors run service (e.g. the 'Re-profile this table' button with run-time input tables=<qualified name>), a scheduled ConnectorScheduledTask, a workflow (ConnectorScriptTaskBean) or REST. JDBC-type connectors compute the figures with one aggregate query per table (method FULL_SCAN); ON EBX and Kafka sources get figures computed by ON EBX on the records read (RecordProfiler, method SAMPLE). ProfileSnapshotTrigger: before create/modify computes driftFlag/driftScore/driftReason; after create/modify copies the newest snapshot onto the Column (lastProfiledAt, lastNullRate, lastDistinctCount, driftFlag, driftReason) and creates a DRIFT Alert when drift is flagged. Retention deletes snapshots older than profileSnapshotDays or ebx.catalog.retention.days (off unless set), but always keeps the newest keepProfileSnapshots of each column (default 90, never below 30). CatalogCuration.profileValues (catalog tools service Profile values and patterns, steward right) writes topValues and patterns. RawValues empties minValue, maxValue and meanValue unless the column is numeric or a date, and shows these values to stewards and above only.
 
 **Identification.** Primary key: (column, profileDate) (audit D-07; no integer id): one snapshot per column per day, enforced by the schema; the profile flow finds the day's row by columnKey + profileDate. Default label: '<column> @ <profileDate>'. Record form: CatalogForm (identity, volumes, statistics and drift sections); the column form shows the history tab with a sparkline.
 
 **Statuses.** none (driftFlag is a computed indicator, recomputed by ProfileSnapshotTrigger whenever nullRate, rowCount, distinctCount or meanValue change).
 
-**Technical properties.** path `/root/ProfileSnapshot`; primary key `/column /profileDate`; record label `${./column} @ ${./profileDate}`; record form `CatalogForm`; trigger `ProfileSnapshotTrigger`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/ProfileSnapshot`; primary key `/column`, `/profileDate`; record label `${./column} @ ${./profileDate}`; record form `CatalogForm`; trigger `ProfileSnapshotTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
@@ -2753,50 +3350,59 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `nullRate` | Null rate | decimal | 0..1 |  |  | Share of null values, 0-1 (rounded to 4 decimals by the connectors; 0 for an empty table). Copied to Column.lastNullRate and drawn in the sparklines. Drift: flagged when the absolute change against the baseline average is at least nullRateDelta (default 0.05) and either the baseline is 0 or the ratio between new and baseline (either way) reaches ratio (default 3); the score contribution is that absolute change. |
 | `distinctCount` | Distinct values | decimal | 0..1 |  |  | Number of distinct non-null values (for SAMPLE, among the records read). Copied to Column.lastDistinctCount. Drift: flagged when it differs from the baseline average by at least 10 values and by a factor of at least ratio (default 3, -Debx.catalog.drift.ratio) either way; score contribution = relative change. |
 | `uniqueRate` | Unique rate | decimal | 0..1 |  |  | Uniqueness, 0-1. The schema describes it as distinct / rows; the Connectors profilers (JdbcConnector, RecordProfiler) actually compute distinct values / non-null values, rounded to 4 decimals. Informational. |
-| `minValue` | Minimum | string | 0..1 |  | maxLength=500 | Smallest value of the column, as text (max 500 characters). Estimated on the records read when method is SAMPLE. Informational. |
-| `maxValue` | Maximum | string | 0..1 |  | maxLength=500 | Largest value of the column, as text (max 500 characters). Estimated on the records read when method is SAMPLE. Informational. |
-| `meanValue` | Mean | decimal | 0..1 |  |  | Arithmetic mean for numeric columns (rounded to 4 decimals); empty otherwise. Drift: flagged when the relative shift against the baseline average mean is at least meanShift (default 0.5, -Debx.catalog.drift.meanShift) and the baseline is not 0; score contribution = relative shift. |
+| `minValue` | Minimum | string | 0..1 |  | maxLength=500 | Smallest value of the column, as text (max 500 characters). Estimated on the records read when method is SAMPLE. Informational. Kept only for a numeric or date column: RawValues empties it on write for any other type, and the record form shows it to stewards and above only. |
+| `maxValue` | Maximum | string | 0..1 |  | maxLength=500 | Largest value of the column, as text (max 500 characters). Estimated on the records read when method is SAMPLE. Informational. Kept only for a numeric or date column: RawValues empties it on write for any other type, and the record form shows it to stewards and above only. |
+| `meanValue` | Mean | decimal | 0..1 |  |  | Arithmetic mean for numeric columns (rounded to 4 decimals); empty otherwise. Drift: flagged when the relative shift against the baseline average mean is at least meanShift (default 0.5, -Debx.catalog.drift.meanShift) and the baseline is not 0; score contribution = relative shift. Kept only for a numeric or date column: RawValues empties it on write for any other type, and the record form shows it to stewards and above only. |
 | `stdDev` | Standard deviation | decimal | 0..1 |  |  | Standard deviation of the values. No profile flow rule writes it and no module code reads it (shown in the statistics section only); filled only if entered or loaded by other means. |
 | `minLength` | Min length | int | 0..1 |  |  | Shortest value length, computed by the connector. Informational. |
 | `maxLength` | Max length | int | 0..1 |  |  | Longest value length, computed by the connector. Informational. |
 | `avgLength` | Average length | decimal | 0..1 |  |  | Average value length (rounded to 4 decimals), computed by the connector. Informational. |
-| `method` | Method | string | 0..1 |  | maxLength=40; Values: `FULL_SCAN` (Full scan (computed by the source)), `SAMPLE` (Sample (computed by ON EBX)) | How the figures were obtained. Values: FULL_SCAN (computed by the source with an aggregate query, e.g. JDBC databases), SAMPLE (the source has no query engine the catalog can use, e.g. an ON EBX instance or a Kafka topic, so ON EBX computed them on the records it read: null rate, distinct values, minimum and maximum are estimates). No default; empty on snapshots taken before lot 20 (CatalogFlows.ensure adds the method and sampleSize rules to older profile flows). When SAMPLE, the drift reason gets ' (on a sample of N records)' and the asset's Columns pane shows an estimated-profile notice for columns whose sampleSize is below rowCount. |
+| `method` | Method | string | 0..1 |  | maxLength=40; Values: `FULL_SCAN` (Full scan (computed by the source)), `SAMPLE` (Sample (computed by EBX)) | How the figures were obtained. Values: FULL_SCAN (computed by the source with an aggregate query, e.g. JDBC databases), SAMPLE (the source has no query engine the catalog can use, e.g. an ON EBX instance or a Kafka topic, so ON EBX computed them on the records it read: null rate, distinct values, minimum and maximum are estimates). No default; empty on snapshots taken before lot 20 (CatalogFlows.ensure adds the method and sampleSize rules to older profile flows). When SAMPLE, the drift reason gets ' (on a sample of N records)' and the asset's Columns pane shows an estimated-profile notice for columns whose sampleSize is below rowCount. |
 | `sampleSize` | Records read | decimal | 0..1 |  |  | Number of records the statistics were computed on when method is SAMPLE (written by the connector through the sampleSize rule). Quoted in the drift reason and compared with rowCount to decide whether the asset pane calls the profile an estimate. |
 | `driftFlag` | Drift? | boolean | 0..1 | `false` |  | True when this snapshot shows a sudden change against the previous ones. Schema default false. Computed by ProfileSnapshotTrigger before the write: false when the column has no earlier snapshot, otherwise true when any of the null-rate, row-count, distinct-count or mean rules fires (baseline = average of up to the 7 previous snapshots). Copied to Column.driftFlag (a column in drift costs its asset 15 trust-score points) and, when true, raises a DRIFT alert. |
 | `driftScore` | Drift score | decimal | 0..1 |  |  | Size of the largest change detected, 0 = none: the maximum of the absolute null-rate change and the relative changes of row count, distinct count and mean that triggered a drift reason, rounded to 2 decimals. Computed by ProfileSnapshotTrigger (0 when there is no history). A score of 1 or more, or any downstream impact, makes the drift alert CRITICAL instead of WARNING. |
 | `driftReason` | Drift reason | string | 0..1 |  | maxLength=500 | Human-readable reasons of the drift, joined with '; ', e.g. 'null rate 1% -> 40%', 'rows 1200 -> 300', 'distinct values 50 -> 400', 'mean 12 -> 30' (the left value is the last snapshot, not the baseline), suffixed with the sample size when method is SAMPLE. Empty when no drift. Computed by ProfileSnapshotTrigger; copied to Column.driftReason and used in the alert title and message. |
 | `runId` | Run id | string | 0..1 |  | maxLength=120 | Intended to hold the Connectors run that produced the snapshot. The profile flow created by CatalogFlows has no rule for it and no module code writes or reads it (displayed on the form only). |
+| `topValues` | Most frequent values | text | 0..1 |  | maxLength=8000 | One line per value: value, count. The 20 most frequent. Filled only for a column classified Public or Internal. Written by CatalogCuration.profileValues (catalog tools service, steward right); shown to stewards and above only (RawValues). |
+| `patterns` | Patterns | text | 0..1 |  | maxLength=8000 | One line per pattern: pattern (A letter, a lower-case letter written a, 9 digit), count. Written by CatalogCuration.profileValues. |
 
 ### Table `Alert` — Alerts
 
 *Schema description:* Impact and quality alerts raised by the catalog; each new alert launches the dispatch workflow that posts it through ebx-connectors (Slack, Teams...).
 
-**Purpose.** An impact or quality alert raised by the catalog: a data drift, a data type change, or an access request that needs an owner without ON EBX access. It says what changed, how serious it is, which asset/column is concerned and who is impacted. Each new alert launches a dispatch workflow that posts it to a chat channel (Slack, Teams...) through ebx-connectors.
+**Purpose.** An impact, quality or operational alert raised by the catalog: a data drift, a data type change, an access request that needs an owner without ON EBX access, a data quality rule below its threshold or whose score changed, a volume or freshness anomaly, a late output port, a pipeline gate that blocked, or an automation rule that fired. It says what changed, how serious it is, which asset/column is concerned and who is impacted. Each new alert launches a dispatch workflow that posts it to a chat channel (Slack, Teams...) through ebx-connectors.
 
-**Life cycle.** Created by CatalogAlerts.create (status NEW, createdAt now, title/message/recipients cut to 255/4000/1000) from: ProfileSnapshotTrigger (kind DRIFT), ColumnTrigger (kind TYPE_CHANGE), and Stewardship.notifyByAlert (kind ACCESS, severity INFO) called by AccessRouteBean (owner without EBX access, route ON_BEHALF, notifications on) and ExternalApprovals.open (signed approval link). Alerts can also be created by hand or by the demo seeds (SCHEMA_CHANGE, OTHER). AlertTrigger (after create, status NEW) launches the publication given by -Debx.catalog.alertWorkflow (default CatalogAlertDispatch) with mappings 'Catalog alert: ChatWebhook' and the alert's xpath, then sets status DISPATCHED and workflowInstance; if the launch fails the alert stays NEW and a warning is logged. The workflow's ConnectorScriptTaskBean runs the OUTBOUND mapping (title -> title, message -> text on connector ChatWebhook, -Debx.catalog.alertConnector) created by CatalogFlows.ensureAlertFlow; its INBOUND answer mapping sets status SENT when the channel accepts. Acknowledgement is manual. No module code deletes alerts.
+**Life cycle.** Created by CatalogAlerts.create (status NEW, createdAt now, title/message/recipients cut to 255/4000/1000) from: ProfileSnapshotTrigger (kind DRIFT), ColumnTrigger (kind TYPE_CHANGE), Stewardship.notifyByAlert (kind ACCESS, severity INFO) called by AccessRouteBean (owner without EBX access, route ON_BEHALF, notifications on) and ExternalApprovals.open (signed approval link), DQEngine (DATA_QUALITY, at most once a day per rule), DQOperations (DQ_CHANGE, with TrustSettings.dqAlerts on), DQObservability (VOLUME_ANOMALY, FRESHNESS_ANOMALY), PortSlaTask (SLA), PipelineGate (GATE_BLOCKED, once a day per asset) and Automation (AUTOMATION). Alerts can also be created by hand or by the demo seeds (SCHEMA_CHANGE, OTHER). AlertTrigger (after create, status NEW) launches the publication given by -Debx.catalog.alertWorkflow (default CatalogAlertDispatch) with mappings 'Catalog alert: ChatWebhook' and the alert's xpath, then sets status DISPATCHED and workflowInstance; if the launch fails the alert stays NEW and a warning is logged. The workflow's ConnectorScriptTaskBean runs the OUTBOUND mapping (title -> title, message -> text on connector ChatWebhook, -Debx.catalog.alertConnector) created by CatalogFlows.ensureAlertFlow; its INBOUND answer mapping sets status SENT when the channel accepts. Acknowledgement is done by a steward, by the Expected / Real issue answers of the data quality service on anomalies (which also write feedback, read by DQObservability.learn through AlertTrigger), and by AccessRequestTrigger on the ACCESS alerts of a request once it is decided. Retention deletes acknowledged alerts other than SLA after alertDays or ebx.catalog.retention.days, and AUTOMATION alerts after automationAlertDays or ebx.catalog.retention.activityDays (off unless set).
 
 **Identification.** Primary key: alertKey (string, max 1200) = kind|subject|occurrence (audit D-07; no integer id): the same event raised twice is one alert. Default label: '<kind>: <title>'. Record form: CatalogForm (what, message, dispatch and acknowledgement sections); alert tabs on Asset and Column forms; the asset form counts NEW, DISPATCHED and SENT alerts as open.
 
-**Statuses.** NEW (default; set by CatalogAlerts.create) -> DISPATCHED when AlertTrigger has launched the dispatch workflow (stays NEW if the publication is missing or the launch fails; an alert created with another status is not dispatched). DISPATCHED -> SENT when the Connectors answer mapping of the alert flow reports that the channel accepted the message. FAILED (Sending failed) and ACKNOWLEDGED are not set by any module code: they are set by hand (the dispatch workflow runs with failOnError=false and has no failure branch, so a failed post leaves the alert DISPATCHED). No trigger reacts to status changes after creation.
+**Statuses.** NEW (default; set by CatalogAlerts.create) -> DISPATCHED when AlertTrigger has launched the dispatch workflow (stays NEW if the publication is missing or the launch fails; an alert created with another status is not dispatched). DISPATCHED -> SENT when the Connectors answer mapping of the alert flow reports that the channel accepted the message. FAILED (Sending failed) is not set by any module code (the dispatch workflow runs with failOnError=false and has no failure branch, so a failed post leaves the alert DISPATCHED). ACKNOWLEDGED is set by a steward, by the anomaly answers of the data quality service, by AccessRequestTrigger, and once by the migration DQSeed.closeDecidedAccessAlerts when -Debx.catalog.migrate.closeDecidedAccessAlerts=true. No trigger reacts to status changes after creation.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `status`, `acknowledgedBy`, `acknowledgedAt`, `feedback`. AlertAccessRule keeps an ACCESS alert with the people who decide the request.
 
 **Technical properties.** path `/root/Alert`; primary key `/alertKey`; record label `${./kind}: ${./title}`; record form `CatalogForm`; trigger `AlertTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
 | `alertKey` | Alert key | string | 1..1 |  | maxLength=1200 | Primary key kind\|subject\|occurrence (CatalogKeys.alertKey). Subject: the column key, else the asset key, else the output port. Occurrence: DRIFT = the profile date (yyyy-MM-dd); TYPE_CHANGE = <before>><after>\|<day>; SLA = the port's last publication instant, or NEVER; ACCESS = request <id>\|<responsible>\|<route> (route EXTERNAL_LINK adds \|<resumeId>). CatalogAlerts.create returns the alert already there for a key instead of writing a second one (same event, one alert, one dispatch). An alert created without a key (by hand, by a REST client) gets kind\|subject\|<creation instant> from AlertTrigger (KeyDefaults). A key over 1200 characters is cut and ends with # and 16 hex digits of its SHA-256. Used in the dispatch workflow xpath (/root/Alert[./alertKey='<key>']). |
-| `kind` | Kind | string | 1..1 | `OTHER` | maxLength=40; Values: `TYPE_CHANGE` (Data type changed), `DRIFT` (Data drift), `SCHEMA_CHANGE` (Schema changed), `ACCESS` (Access request), `OTHER` (Other) | Category of the alert. Values: TYPE_CHANGE (data type changed; created by ColumnTrigger), DRIFT (data drift; created by ProfileSnapshotTrigger), SCHEMA_CHANGE (schema changed), ACCESS (access request needing a decision; created by Stewardship.notifyByAlert), OTHER. Mandatory, schema default OTHER. No module code creates SCHEMA_CHANGE or OTHER alerts (manual entry, demo data). |
+| `kind` | Kind | string | 1..1 | `OTHER` | maxLength=40; Values: `TYPE_CHANGE` (Data type changed), `DRIFT` (Data drift), `SCHEMA_CHANGE` (Schema changed), `ACCESS` (Access request), `SLA` (SLA breached), `DATA_QUALITY` (Data quality below threshold), `VOLUME_ANOMALY` (Volume anomaly), `FRESHNESS_ANOMALY` (Freshness anomaly), `DQ_CHANGE` (Data quality score changed), `GATE_BLOCKED` (Pipeline blocked by the catalog), `AUTOMATION` (Automation rule), `METADATA_PUSH` (Push to a platform), `OTHER` (Other) | Category of the alert, mandatory, schema default OTHER. Values and creators: TYPE_CHANGE (ColumnTrigger), DRIFT (ProfileSnapshotTrigger), ACCESS (Stewardship.notifyByAlert), SLA (PortSlaTask, late output port), DATA_QUALITY (DQEngine), VOLUME_ANOMALY and FRESHNESS_ANOMALY (DQObservability), DQ_CHANGE (DQOperations), GATE_BLOCKED (PipelineGate), AUTOMATION (Automation). No module code creates SCHEMA_CHANGE, METADATA_PUSH or OTHER alerts (manual entry, demo data). |
 | `severity` | Severity | string | 1..1 | `WARNING` | maxLength=40; Values: `INFO` (Information), `WARNING` (Warning), `CRITICAL` (Critical) | Seriousness. Values: INFO, WARNING, CRITICAL. Mandatory, schema default WARNING. Code: DRIFT is CRITICAL when the drift score is at least 1 or the column has downstream impacts, else WARNING; TYPE_CHANGE is CRITICAL when downstream impacts exist, else WARNING; ACCESS is INFO. Informational chip. |
 | `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Foreign key to Asset: the asset concerned (the drifting or retyped column's asset, or the requested asset for ACCESS). Filters the Alerts tab of the asset form and its open-alert counter. |
 | `column` | Column | string | 0..1 |  | Foreign key → /root/Column | Foreign key to Column: the column concerned for DRIFT and TYPE_CHANGE alerts; empty for ACCESS alerts. Filters the Alerts tab of the column form. |
+| `outputPort` | Output port | string | 0..1 |  | Foreign key → /root/OutputPort | Output port the alert is about (SLA alerts of PortSlaTask). Written by CatalogAlerts.create. |
 | `title` | Title | string | 1..1 |  | maxLength=255 | Short title of the alert, mandatory, max 255 characters (longer titles are cut with an ellipsis by CatalogAlerts.create), e.g. 'Drift on SALES.ORDERS.AMOUNT: null rate 1% -> 40%' or 'Access request #12 needs your decision'. Sent as the title input of the chat post and used in the dispatch workflow label. |
 | `message` | Message | text | 0..1 |  | maxLength=4000 | Body of the alert, sent as is to the channel as the text input (max 4000 characters, cut with an ellipsis). For DRIFT/TYPE_CHANGE it states the change and lists the downstream impacts with their owners (Lineage.describe); for ACCESS it describes the request and gives the decision instructions or the signed approval link. |
+| `titleText` | Title (text) | string | 0..1 |  | maxLength=255 | The title rendered as plain text in the default locale of the instance; filled by the alert trigger, read by the dispatch mapping. |
+| `messageText` | Message (text) | text | 0..1 |  | maxLength=4000 | The message rendered as plain text in the default locale of the instance; filled by the alert trigger, sent to the channel. |
 | `recipients` | Recipients | string | 0..1 |  | maxLength=1000 | Comma-separated contacts of the people to inform (max 1000 characters; empty when none). DRIFT and TYPE_CHANGE: owner, steward and technical expert of the impacted downstream assets, each given by the e-mail of its Person, else its code (Lineage.recipients). ACCESS: the approver's e-mail (no alert is created when they have none). Informational for the channel mapping as generated (only title and message are mapped). |
-| `status` | Status | string | 0..1 | `NEW` | maxLength=40; Values: `NEW` (New), `DISPATCHED` (Dispatched (workflow launched)), `SENT` (Sent), `FAILED` (Sending failed), `ACKNOWLEDGED` (Acknowledged) | Dispatch state. Values: NEW (created, not dispatched), DISPATCHED (dispatch workflow launched), SENT (channel accepted the message), FAILED (sending failed), ACKNOWLEDGED (someone took it into account). Schema default NEW. Written NEW by CatalogAlerts.create, DISPATCHED by AlertTrigger, SENT by the Connectors answer mapping; FAILED and ACKNOWLEDGED only by hand. AlertTrigger dispatches only rows created in NEW. |
+| `status` | Status | string | 0..1 | `NEW` | maxLength=40; Values: `NEW` (New), `DISPATCHED` (Dispatched (workflow launched)), `SENT` (Sent), `FAILED` (Sending failed), `ACKNOWLEDGED` (Acknowledged) | Dispatch state. Values: NEW (created, not dispatched), DISPATCHED (dispatch workflow launched), SENT (channel accepted the message), FAILED (sending failed), ACKNOWLEDGED (someone took it into account). Schema default NEW. Written NEW by CatalogAlerts.create, DISPATCHED by AlertTrigger, SENT by the Connectors answer mapping; ACKNOWLEDGED by a steward, by the anomaly answers of the data quality service, by AccessRequestTrigger once the request is decided and by the one-time migration DQSeed.closeDecidedAccessAlerts; FAILED by no module code. AlertTrigger dispatches only rows created in NEW. |
 | `createdAt` | Created at | dateTime | 0..1 |  |  | Creation time, set to now by CatalogAlerts.create; used to sort the alert tabs. |
 | `sentAt` | Sent at | dateTime | 0..1 |  |  | When the alert was sent to the channel. No module code writes it (the answer mapping only sets status SENT); filled by hand or by the demo seeds. Shown in the alert lists. |
-| `acknowledgedBy` | Acknowledged by | string | 0..1 |  | maxLength=120 | Who acknowledged the alert (max 120 characters). Entered by hand; not written or read by module code. |
-| `acknowledgedAt` | Acknowledged at | dateTime | 0..1 |  |  | When the alert was acknowledged. Entered by hand; not written or read by module code. |
+| `acknowledgedBy` | Acknowledged by | string | 0..1 |  | maxLength=120 | Who acknowledged the alert (max 120 characters): the login of the steward (by hand or through the anomaly answers of the data quality service), or `decision: <status>` when AccessRequestTrigger or the migration DQSeed.closeDecidedAccessAlerts closes an ACCESS alert. |
+| `acknowledgedAt` | Acknowledged at | dateTime | 0..1 |  |  | When the alert was acknowledged; written with acknowledgedBy. |
 | `workflowInstance` | Workflow instance | string | 0..1 |  | maxLength=80 | Key of the CatalogAlertDispatch workflow instance launched for the alert (ProcessInstanceKey.format(), max 80 characters). Written by AlertTrigger together with status DISPATCHED; informational (trace to the workflow and the Connectors run). |
+| `feedback` | Your answer | string | 0..1 |  | maxLength=40; Values: `EXPECTED` (Expected (widen the band)), `REAL_ISSUE` (Real issue (keep the band)) | For a volume or freshness anomaly: what the catalog learns from. |
+| `dqIssue` | Ticket | string | 0..1 |  | Foreign key → /root/DQIssue | Ticket the alert is about, when DQOperations opened one for the failing rule. |
 
 ### Table `TagSuggestion` — Tag suggestions
 
@@ -2804,19 +3410,21 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** A classification tag (e-mail, IBAN, salary, personal data...) proposed for a column by the automatic classification, with its origin, confidence and masked evidence. It waits for a steward unless the tag auto-applies; accepting it applies the tag to the column, rejecting an accepted or applied one takes the tag back. Rejected suggestions are kept as a memory so the same tag is not proposed again unless the confidence rises clearly.
 
-**Life cycle.** Created by Tagging.write, called from ColumnSampleTrigger (Tagging.classify: REGEX candidates from the tags' detectionPattern on the sampled values, NAME candidates from a column-name vocabulary) and from the background language-model pass LlmTagging (origin LLM, always PENDING, runs only when an llm connector is configured in TaggingSettings or -Debx.catalog.llm.connector). Tagging.write skips a tag the column already has, a tag with an open (non-rejected) suggestion, and a previously rejected tag whose new confidence is below the strongest rejection + resuggestDelta (default 20). A tag suggested again after a rejection reopens the rejected row (status back to PENDING, decision fields cleared, the rejection told in the evidence) instead of adding one. Created (or rewritten, when a row of the same column and tag exists) also by TagReviews.createFromModel when a steward decides on on-demand model proposals in the tag review (ACCEPTED, PENDING or REJECTED). A glossary term carrying the tag (GlossaryLinks) turns a rejected row into its own (origin TERM, APPLIED) and settles a PENDING one (ACCEPTED). Updated by the tag review (TagReviewUserService -> TagReviews.decide / decideProposals) or by direct record edits. TagSuggestionTrigger: after create of a PENDING row, or after a modify that sets a row back to PENDING (reopened), opens the CatalogTagReview workflow of the asset when none is running (TagReviews.ensureReview); before modify to ACCEPTED/REJECTED stamps decidedAt, decidedBy and onBehalfOf; after modify applies (ACCEPTED) or takes back (REJECTED from ACCEPTED/APPLIED) the tag. No module code deletes suggestions (the rejection memory depends on them).
+**Life cycle.** Created by Tagging.write, called from ColumnSampleTrigger (Tagging.classify: REGEX candidates from the tags' detectionPattern on the sampled values, NAME candidates from a column-name vocabulary) and from the background language-model pass LlmTagging (origin LLM, always PENDING, runs only when an llm connector is configured in TaggingSettings or -Debx.catalog.llm.connector). Tagging.write skips a tag the column already has, a tag with an open (non-rejected) suggestion, and a previously rejected tag whose new confidence is below the strongest rejection + resuggestDelta (default 20). A tag suggested again after a rejection reopens the rejected row (status back to PENDING, decision fields cleared, the rejection told in the evidence) instead of adding one. Created (or rewritten, when a row of the same column and tag exists) also by TagReviews.createFromModel when a steward decides on on-demand model proposals in the tag review (ACCEPTED, PENDING or REJECTED). A glossary term carrying the tag (GlossaryLinks) turns a rejected row into its own (origin TERM, APPLIED) and settles a PENDING one (ACCEPTED). Updated by the tag review (TagReviewUserService -> TagReviews.decide / decideProposals) or by direct record edits. TagSuggestionTrigger: after create of a PENDING row, or after a modify that sets a row back to PENDING (reopened), opens the CatalogTagReview workflow of the asset when none is running (TagReviews.ensureReview); before modify to ACCEPTED/REJECTED stamps decidedAt, decidedBy and onBehalfOf; after modify applies (ACCEPTED) or takes back (REJECTED from ACCEPTED/APPLIED) the tag. Tagging.withdrawStale deletes the PENDING NAME suggestions of a column whose name no longer suggests the tag, and GlossaryLinks.removeTags deletes the TERM rows of a column that leaves its term. Decided suggestions are never deleted (the rejection memory depends on them), and Retention does not purge the table.
 
 **Identification.** Primary key: (column, tag) (audit D-07; no integer id): one row per column and tag whatever its history; a re-suggestion after a rejection reopens that row. Default label: '<column>: <tag> (<status>)'. Record form: CatalogForm (suggestion and decision sections, evidence); suggestion tabs on Column and Tag forms with pending counters.
 
 **Statuses.** Created as PENDING (review needed) or APPLIED (auto-applied: tag.autoApply, origin REGEX, confidence >= tag.detectionThreshold (default 80) and never rejected before; decidedBy 'catalog') - on-demand model decisions can also create ACCEPTED or REJECTED directly. PENDING -> ACCEPTED (steward accepts): trigger applies the tag (column tags, PERSONAL_DATA umbrella for the personal-data family, column and asset sensitivity raised). PENDING -> REJECTED (steward rejects): decision recorded, remembered for re-suggestion. REJECTED -> PENDING when the tag is suggested again with a clearly higher confidence (the same row, reopened). ACCEPTED or APPLIED -> REJECTED: trigger calls Tagging.unapply (tag removed unless another accepted/applied suggestion still carries it; sensitivity lowered to the highest remaining). Accepting an APPLIED or already-ACCEPTED suggestion is a no-op in TagReviews.decide. Each change to ACCEPTED/REJECTED stamps decidedAt/decidedBy/onBehalfOf. The CatalogTagReview workflow ends when no PENDING suggestion is left for the asset (TagReviewBean).
 
-**Technical properties.** path `/root/TagSuggestion`; primary key `/column /tag`; record label `${./column}: ${./tag} (${./status})`; record form `CatalogForm`; trigger `TagSuggestionTrigger`.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/TagSuggestion`; primary key `/column`, `/tag`; record label `${./column}: ${./tag} (${./status})`; record form `CatalogForm`; trigger `TagSuggestionTrigger`.
 
 | Attribute | Label | Type | Card. | Default | Constraints | Definition |
 |---|---|---|---|---|---|---|
 | `column` | Column | string | 1..1 |  | Foreign key → /root/Column | Foreign key to Column (mandatory), first part of the primary key: the column the tag is proposed for. Its asset determines which tag review (and which steward) handles the suggestion. |
 | `tag` | Tag | string | 1..1 |  | Foreign key → /root/Tag | Foreign key to Tag (mandatory), second part of the primary key: the proposed tag code. The tag's autoApply, detectionThreshold, family (PERSONAL_DATA umbrella) and sensitivity drive auto-application and what applying or taking back does to the column. |
-| `origin` | Origin | string | 0..1 | `REGEX` | maxLength=40; Values: `REGEX` (Pattern on sampled values), `LLM` (Language model), `NAME` (Column name), `MANUAL` (Manual) | What produced the suggestion. Values: REGEX (the tag's detection pattern matched sampled values), LLM (language model), NAME (the column name contains a vocabulary hint), MANUAL (manual). Schema default REGEX. Written by Tagging.write (REGEX, NAME, LLM) and TagReviews.createFromModel (LLM); no code writes MANUAL (the review page shows an empty origin as Manual). Only REGEX suggestions can auto-apply. |
+| `origin` | Origin | string | 0..1 | `REGEX` | maxLength=40; Values: `REGEX` (Pattern on sampled values), `LLM` (Language model), `DICTIONARY` (Exact value dictionary), `NAME` (Column name), `MANUAL` (Manual), `TERM` (Carried by the glossary term) | What produced the suggestion. Values: REGEX (the tag's detection pattern matched sampled values), LLM (language model), DICTIONARY (a sampled value is in the tag's exact-value dictionary), NAME (the column name matches a name hint of the tag), MANUAL (manual), TERM (the glossary term of the column carries the tag; written APPLIED by GlossaryLinks). Schema default REGEX. Written by Tagging.write and TagReviews.createFromModel; no code writes MANUAL (the review page shows an empty origin as Manual). Only REGEX suggestions can auto-apply. |
 | `confidence` | Confidence (0-100) | int | 0..1 |  |  | Confidence 0-100. REGEX: the percentage of non-empty sampled values matching the pattern (a candidate needs at least one match and a rate of at least half the tag's threshold). NAME: 60, or a REGEX candidate's rate + 10 (max 100) when the name also matches. LLM: the model's confidence, clamped 0-100 (the background pass drops answers below its minimum confidence). Compared with the tag's detectionThreshold for auto-apply and with the strongest rejection (+ resuggestDelta, default 20) for re-suggestion. |
 | `evidence` | Evidence | text | 0..1 |  | maxLength=2000 | Why the tag was proposed, never containing raw values (max 2000 characters): e.g. '85% of 100 sampled values match the pattern; e.g. j***@c***.com' (examples masked by Tagging.mask), 'column name contains "email"', or the model's reason ('(asked on demand by <user>)' for on-demand proposals). A re-suggestion after a rejection is prefixed 'Suggested again: rejected on <date> by <user> at X% confidence, now Y%.' |
 | `status` | Status | string | 0..1 | `PENDING` | maxLength=40; Values: `PENDING` (Pending review), `ACCEPTED` (Accepted), `REJECTED` (Rejected), `APPLIED` (Applied automatically) | Review state. Values: PENDING (pending review), ACCEPTED (accepted by a steward, tag applied), REJECTED (rejected; kept as memory), APPLIED (applied automatically). Schema default PENDING. See statusMachine for the transitions and trigger effects. |
@@ -2826,17 +3434,47 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `decidedAt` | Decided at | dateTime | 0..1 |  |  | When the decision was taken. Stamped to now by TagSuggestionTrigger when the status becomes ACCEPTED or REJECTED (if empty or the status actually changes); set at creation for auto-applied and decided on-demand suggestions. Quoted in re-suggestion evidence. |
 | `decisionComment` | Decision comment | text | 0..1 |  | maxLength=1000 | Why the suggestion was accepted or rejected, entered in the tag review (trimmed, max 1000 characters). Written by TagReviews.decide / decideProposals; optional. |
 
+### Table `TermSuggestion` — Term suggestions
+
+*Schema description:* Glossary terms proposed for a column (its name, a tag the term carries, or the language model), never applied without a person. ACCEPTED links the column to the term (and gives it the tags the term carries); REJECTED on an accepted suggestion unlinks it; a rejection is remembered and the term is not proposed again unless the confidence rises clearly.
+
+**Purpose.** A glossary term proposed for a column, decided by a person. Accepting it links the column to the term; the term is never linked automatically.
+
+**Life cycle.** Created by GlossaryMatching.write: from the column name or business name (origin NAME), from a tag the column carries or has pending that the term carries (TAG), or from the language-model pass GlossaryLlm (LLM). GlossaryMatching runs after each classification of a column (Tagging, after sampling), when a term is created or its label, synonyms or tags change (GlossaryTermTrigger, a sweep of the catalog), and through POST /v1/glossary/suggestions. Decided in the asset review (TagReview) and the glossary review (GlossaryReview) through GlossaryReviews. TermSuggestionTrigger: ACCEPTED links the column to the term, REJECTED on an accepted row unlinks it, and both stamp decidedBy and decidedAt. When a column gets a term (GlossaryLinks), its other pending suggestions become SUPERSEDED. Deleted by KeyMigration.sweepOnce at each start when the column is gone, and by Retention when SUPERSEDED (termSuggestionDays or ebx.catalog.retention.days, off unless set).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./column}: ${./term} (${./status})`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/TermSuggestion`; primary key `/id`; record label `${./column}: ${./term} (${./status})`; record form `CatalogForm`; trigger `TermSuggestionTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `column` | Column | string | 1..1 |  | Foreign key → /root/Column | The column the term is proposed for. Mandatory. A suggestion whose column is gone is deleted at the next start (KeyMigration.sweepOnce). |
+| `term` | Glossary term | string | 1..1 |  | Foreign key → /root/GlossaryTerm | The glossary term proposed. Mandatory. DEPRECATED terms are never proposed. |
+| `origin` | Origin | string | 0..1 | `NAME` | maxLength=40; Values: `NAME` (Column name is the term or a synonym), `TAG` (Tag carried by the term), `LLM` (Language model), `MANUAL` (Manual) | What produced the suggestion: NAME (column name or business name matches the label or a synonym), TAG (the column carries or has pending a tag the term carries), LLM (language model, GlossaryLlm), MANUAL. Default NAME. No code writes MANUAL. |
+| `confidence` | Confidence (0-100) | int | 0..1 |  |  | Confidence 0-100 given by GlossaryMatching (65 for the label, 60 for a synonym, 70 when the business name says it, 50 for label plus an identifier word, 75 or 55 for a tag; both kinds together: the stronger plus 10, at most 90) or by the language model. |
+| `evidence` | Evidence | text | 0..1 |  | maxLength=2000 | Why the term is proposed, in words. |
+| `status` | Status | string | 0..1 | `PENDING` | maxLength=40; Values: `PENDING` (Pending review), `ACCEPTED` (Accepted), `REJECTED` (Rejected), `SUPERSEDED` (Superseded (another term was chosen)) | PENDING (default), ACCEPTED (the column is linked to the term), REJECTED, or SUPERSEDED (the column got another term). Set by the reviews and by GlossaryLinks; a rejected term comes back only when its confidence rises by the resuggest delta. |
+| `suggestedAt` | Suggested at | dateTime | 0..1 |  |  | When the suggestion was written. Written by GlossaryMatching. |
+| `decidedBy` | Decided by | string | 0..1 |  | maxLength=120 | Who decided. Stamped by TermSuggestionTrigger on ACCEPTED, REJECTED and SUPERSEDED. |
+| `decidedAt` | Decided at | dateTime | 0..1 |  |  | When it was decided. Stamped by TermSuggestionTrigger. |
+| `decisionComment` | Decision comment | text | 0..1 |  | maxLength=1000 | Comment given with the decision in the review. |
+
 ### Table `ColumnSample` — Column samples
 
 *Schema description:* Transient landing table of the sample flow: sampled values of a column, classified by the tag patterns then blanked.
 
 **Purpose.** Transient landing table of the sample flow: a sample of the values of one text column, used only to run the automatic classification. As soon as the values arrive they are classified into TagSuggestion rows and blanked, so the catalog never keeps raw data. What stays is the sample date, its size, a processed flag and a one-line summary of the classification.
 
-**Life cycle.** Written by the Connectors INBOUND flow 'Catalog sample: <source>' (operation sample, created by CatalogFlows.ensure for non-BI sources whose connector offers sample), with key predicate columnKey (one row per column, overwritten at each run), input limit=100 values per table and run-time input tables. Runs on schedule, from the Connectors run service, or through the CatalogSample workflow launched by the on-demand language-model pass of the tag review. ColumnSampleTrigger (after create, and after a modify of values): if values are present it classifies them (Tagging.classify, which also keeps the values in memory for the on-demand model pass via LlmTagging.remember), then sets values to empty, processed to true and summary. No module code deletes samples.
+**Life cycle.** Written by the Connectors INBOUND flow 'Catalog sample: <source>' (operation sample, created by CatalogFlows.ensure for non-BI sources whose connector offers sample), with key predicate columnKey (one row per column, overwritten at each run), input limit=100 values per table and run-time input tables. Runs on schedule, from the Connectors run service, or through the CatalogSample workflow launched by the on-demand language-model pass of the tag review. ColumnSampleTrigger (after create, and after a modify of values): if values are present it classifies them (Tagging.classify, which also keeps the values in memory for the on-demand model pass via LlmTagging.remember), then sets values to empty, processed to true and summary. Retention deletes processed samples older than columnSampleDays or ebx.catalog.retention.days (off unless set).
 
 **Identification.** Primary key: id (auto-increment integer). Business identity: columnKey (the sample flow's key predicate). Default label: '<columnKey>'. Record form: CatalogForm (identity section, content with values and summary); samples tab on the Column form.
 
 **Statuses.** none as an enumeration; processed acts as a two-state flag: the sample flow writes processed=false with fresh values, ColumnSampleTrigger sets processed=true while blanking the values in the same transaction.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/ColumnSample`; primary key `/id`; record label `${./columnKey}`; record form `CatalogForm`; trigger `ColumnSampleTrigger`.
 
@@ -2858,11 +3496,13 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** What the data marketplace shows: a finished data product (a set of tables, views or dashboards) with an accountable owner, a technical expert, a refresh commitment and a trust score, rather than raw tables. Consumers browse products and request access to them. A product's freshness and trust score are derived from its member assets.
 
-**Life cycle.** Created and maintained by hand by data owners (or loaded by the demo seeds, seed_products.py / seed_more.py); no module code creates or deletes products. Freshness.products moves lastRefreshedAt forward each time a member asset's lastRefreshedAt moves (OpenLineage COMPLETE events, completed jobs). trustScore is an osd:function (ProductTrustScoreFunction) recomputed at every read. The DataMarketplace user service (MarketplaceUserService) lists all products regardless of status and creates AccessRequest rows for them; Stewardship.forAccessRequest uses the product owner and domain to route requests.
+**Life cycle.** Created by the product wizard (ProductWizard, owner right: status DRAFT or PUBLISHED, with one TABLE output port and, when a member comes from an EBX source, a NATIVE port), by hand by data owners, or by the demo seeds (seed_products.py, seed_more.py); no module code deletes products. CatalogJobs can draft usageQuestions and usageLimitations with the language model (usageStatus DRAFT until the owner checks them); DQEngine writes the data quality roll-up. Freshness.products moves lastRefreshedAt forward each time a member asset's lastRefreshedAt moves (OpenLineage COMPLETE events, completed jobs). trustScore is an osd:function (ProductTrustScoreFunction) that returns the stored score (trustScoreStored), computed by TrustScoreStore when a member asset's score changes and by TrustScoreRefreshTask (2.9). The DataMarketplace user service (MarketplaceUserService) lists all products regardless of status and creates AccessRequest rows for them; Stewardship.forAccessRequest uses the product owner and domain to route requests.
 
-**Identification.** Primary key: code (string, max 60, typed by the user). Default label: '<name>'. Record form: CatalogForm (identity, people, health and members sections; Members and Access requests tabs; score badge from trustScore).
+**Identification.** Primary key: code (string, max 60, typed by the user). Default label: '<name>'. Record form: CatalogForm (identity, people, health and members sections; score badge from trustScore).
 
-**Statuses.** status DRAFT (default), PUBLISHED or DEPRECATED, changed only by hand; no trigger or workflow moves it and nothing blocks access requests on a DRAFT or DEPRECATED product. The marketplace lists every product and shows a status chip when it is not PUBLISHED.
+**Statuses.** status DRAFT (default), PUBLISHED or DEPRECATED, set at creation by the product wizard, then changed only by hand; no trigger or workflow moves it and nothing blocks access requests on a DRAFT or DEPRECATED product. The marketplace lists every product and shows a status chip when it is not PUBLISHED.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Member assets, Access requests, Output ports, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with OWN, rows created with OWN, deleted with OWN.
 
 **Technical properties.** path `/root/DataProduct`; primary key `/code`; record label `${./name}`; record form `CatalogForm`.
 
@@ -2878,11 +3518,22 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `refreshFrequency` | Refresh frequency | string | 0..1 | `UNKNOWN` | maxLength=40; Values: `REALTIME` (Real time), `HOURLY` (Hourly), `DAILY` (Daily), `WEEKLY` (Weekly), `MONTHLY` (Monthly), `ON_DEMAND` (On demand), `UNKNOWN` (Unknown) | Declared refresh cadence. Values: REALTIME, HOURLY, DAILY, WEEKLY, MONTHLY, ON_DEMAND, UNKNOWN. Schema default UNKNOWN. Shown in the marketplace combined with the SLA text (UNKNOWN shows nothing). Not used in the product trust score (asset frequencies are used at asset level). |
 | `slaDescription` | SLA | string | 0..1 |  | maxLength=500 | Service-level commitment in free text (max 500 characters), e.g. 'available by 7:00 on business days'. Shown in the marketplace after the refresh frequency. |
 | `lastRefreshedAt` | Last refreshed | dateTime | 0..1 |  |  | Latest refresh among the member assets. Written by Freshness.products whenever a member asset's lastRefreshedAt moves forward (only ever forward, so a late event never makes the product look older); never needs typing. Used by the marketplace's 'recently refreshed' ordering. |
-| `trustScore` | Trust score (0-100) | int | 0..1 |  | Computed (function ProductTrustScoreFunction) | Computed 0-100 (osd:function ProductTrustScoreFunction, recomputed at every read, not stored): the integer average of TrustScoreFunction.score of the member assets that exist, minus 10 without a description and minus 10 without an owner, clamped to 0-100; 0 when the product has no assets. Shown as the score badge and in the marketplace. |
+| `trustScore` | Trust score (0-100) | int | 0..1 |  | Computed (function ProductTrustScoreFunction) | Trust score 0-100 (osd:function ProductTrustScoreFunction). Since audit D2-03 it returns the stored figure (trustScoreStored), empty until the first computation: the integer average of the stored scores of the member assets that exist, minus 10 without a description, minus 10 without an owner, minus 10 when an ACTIVE port that is not NATIVE is late or never run, clamped to 0-100; 0 when the product has no assets. Computed by TrustScoreStore. Shown as the score badge and in the marketplace. |
+| `trustScoreStored` | Trust score (stored) | int | 0..1 |  |  | The trust score as the module last computed it (audit D2-03), from the stored scores of the member assets. Empty until the first computation. |
+| `trustScoreAt` | Trust score computed at | dateTime | 0..1 |  |  | When the stored trust score was computed. |
 | `tags` | Tags | string | 0..n |  | Foreign key → /root/Tag | Foreign keys to Tag (multi-valued): tags of the product itself (e.g. a domain or a classification). Displayed in the marketplace; not applied or read by the classification logic. |
 | `status` | Status | string | 0..1 | `DRAFT` | maxLength=40; Values: `DRAFT` (Draft), `PUBLISHED` (Published), `DEPRECATED` (Deprecated) | Publication state. Values: DRAFT (default), PUBLISHED, DEPRECATED. Set by hand; the marketplace shows a chip for non-published products but does not hide them. |
 | `url` | Documentation URL | string | 0..1 |  | maxLength=1000 | Link to the product documentation (max 1000 characters). Displayed on the form only; not read by module code. |
+| `usageQuestions` | Questions it answers | string | 0..n |  | maxLength=300 | Business questions this product is meant to answer, one per line, written the way people ask them ("Which customers ordered in the last 30 days?"). |
+| `usageLimitations` | Limits and caveats | text | 0..1 |  | maxLength=4000 | What the product does not cover or must not be used for: scope, known gaps, lag, grain, definitions that differ from other sources. |
+| `usageStatus` | Usage guidance status | string | 0..1 |  | maxLength=40; Values: `DRAFT` (Draft (proposed, to be checked)), `APPROVED` (Approved by the owner) | DRAFT when the questions and limits were proposed (by the language model or anyone) and not yet checked by the owner; APPROVED once checked. Agents are told which. |
 | `accessRequests` | Access requests | string | 0..0 |  | Association (inverse of /root/AccessRequest/dataProduct) | Association (inverse of AccessRequest.dataProduct): the access requests made on this product. Not stored; shown in the Access requests tab with request and pending-request counters. |
+| `outputPorts` | Output ports | string | 0..0 |  | Association (inverse of /root/OutputPort/dataProduct) | Read-only association listing the output ports of the product (inverse of /root/OutputPort/dataProduct). Computed by EBX, never stored. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this product (all its member assets) (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
 
 ### Table `AccessRequest` — Access requests
 
@@ -2890,11 +3541,13 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 
 **Purpose.** The trace of a 'Request access' click in the marketplace: who asked for which asset or data product, why, for how long, who decided and what happened. Creating a request launches the approval workflow, routed to the data owner (EBX user, EBX role, governance profile on their behalf, or a signed link by e-mail). Approval runs the source's grant statement through ebx-connectors, and a scheduled task revokes the access when its duration is over.
 
-**Life cycle.** Created by the DataMarketplace user service (MarketplaceUserService.createRequest: requester, asset and/or product, purpose, reason, duration, PENDING) or by hand. AccessRequestTrigger: before create defaults requestedAt, dbUser and status PENDING; after create of a PENDING request launches the publication -Debx.catalog.accessWorkflow (default CatalogAccessRequest) and stores workflowInstance (a failed launch is only logged); before modify stamps grantedAt/revokeAt or revokedAt when status is set by hand to GRANTED, REVOKED or EXPIRED. Workflow CatalogAccessRequest: AccessRouteBean records approver and approvalRoute (and an ACCESS alert for an owner without EBX access); route EXTERNAL_LINK -> ExternalApprovalWaitTask (ExternalApprovals.open records externalResumeId/externalLinkExpiresAt and alerts the owner with the link; answered through ApprovalResource GET/POST /ebx-data-catalog/rest/v1/approvals/<token>, or on the owner's behalf through POST .../approvals/requests/<id>/decision) ; other routes -> user task (AccessApprovalUserTask allocates/offers the work item). Then AccessRequestStatusBean APPROVED -> ConnectorScriptTaskBean runs mapping 'Catalog access grant: <source>' -> GRANTED or FAILED; refusal -> REJECTED. AccessRevocationTask (Task scheduler) launches CatalogAccessRevoke for GRANTED requests whose revokeAt is past: mapping 'Catalog access revoke: <source>' -> REVOKED or FAILED. No module code deletes requests.
+**Life cycle.** Created by the DataMarketplace user service (MarketplaceUserService.createRequest: requester, asset and/or product, optionally an output port, purpose, reason, duration, PENDING) or by hand. AccessRequestTrigger refuses a request filed for someone else by anyone but an administrator (requestedBy then names the administrator) and an account (dbUser) that is not a plain identifier; a request whose workflow cannot be launched becomes NOT_ROUTED, with the cause in its decision comment, and setting it back to PENDING routes it again. Once a request leaves PENDING, the ACCESS alerts that asked for its decision are acknowledged. AccessRequestTrigger: before create defaults requestedAt, dbUser and status PENDING; after create of a PENDING request launches the publication -Debx.catalog.accessWorkflow (default CatalogAccessRequest) and stores workflowInstance (a failed launch is only logged); before modify stamps grantedAt/revokeAt or revokedAt when status is set by hand to GRANTED, REVOKED or EXPIRED. Workflow CatalogAccessRequest: AccessRouteBean records approver and approvalRoute (and an ACCESS alert for an owner without EBX access); route EXTERNAL_LINK -> ExternalApprovalWaitTask (ExternalApprovals.open records externalResumeId/externalLinkExpiresAt and alerts the owner with the link; answered through ApprovalResource GET/POST /ebx-data-catalog/rest/v1/approvals/<token>, or on the owner's behalf through POST .../approvals/requests/<id>/decision) ; other routes -> user task (AccessApprovalUserTask allocates/offers the work item). Then AccessRequestStatusBean APPROVED -> ConnectorScriptTaskBean runs mapping 'Catalog access grant: <source>' -> GRANTED or FAILED; refusal -> REJECTED. AccessRevocationTask (Task scheduler) launches CatalogAccessRevoke for GRANTED requests whose revokeAt is past (stamping revocationLaunchedAt, and launching again only after its retryMinutes, default one day, while the request stays GRANTED): mapping 'Catalog access revoke: <source>' -> REVOKED or FAILED. No module code deletes requests.
 
 **Identification.** Primary key: id (auto-increment integer). Default label: '<requester> -> <asset><dataProduct> (<status>)'. Work items and alerts use AccessRequests.label: '<requester> -> <asset qualified name>'. Record form: CatalogForm (request, reason, decision, routing and access sections); tabs on Asset, DataProduct and Person (approvals) forms.
 
-**Statuses.** PENDING (default; set by the marketplace and by the trigger) -> APPROVED by AccessRequestStatusBean after the owner (or someone on their behalf) accepts the user task or answers APPROVED through the link; -> REJECTED by AccessRequestStatusBean after a refusal (user task rejected, link answer REJECTED, or an administrator forcing the wait step without an answer). APPROVED -> GRANTED when the Connectors grant step returns status OK (grantedAt = now, revokeAt = now + durationDays); APPROVED -> FAILED otherwise (connector report stored as decisionComment). GRANTED -> REVOKED when the scheduled AccessRevocationTask finds revokeAt past and CatalogAccessRevoke's revoke step returns OK (revokedAt = now); GRANTED -> FAILED when that revoke step fails (the request then no longer matches the GRANTED filter and is not retried). EXPIRED is not set by any workflow: only by hand (the trigger then stamps revokedAt). Setting GRANTED/REVOKED/EXPIRED by hand also gets the timestamps from AccessRequestTrigger. Only PENDING requests accept a link answer.
+**Statuses.** PENDING (default; set by the marketplace and by the trigger); NOT_ROUTED when the approval workflow could not be launched (back to PENDING by hand to route it again). PENDING -> APPROVED by AccessRequestStatusBean after the owner (or someone on their behalf) accepts the user task or answers APPROVED through the link; -> REJECTED by AccessRequestStatusBean after a refusal (user task rejected, link answer REJECTED, or an administrator forcing the wait step without an answer). APPROVED -> GRANTED when the Connectors grant step returns status OK (grantedAt = now, revokeAt = now + durationDays); APPROVED -> FAILED otherwise (connector report stored as decisionComment). GRANTED -> REVOKED when the scheduled AccessRevocationTask finds revokeAt past and CatalogAccessRevoke's revoke step returns OK (revokedAt = now); GRANTED -> FAILED when that revoke step fails (the request then no longer matches the GRANTED filter and is not retried). EXPIRED is not set by any workflow: only by hand (the trigger then stamps revokedAt). Setting GRANTED/REVOKED/EXPIRED by hand also gets the timestamps from AccessRequestTrigger. Only PENDING requests accept a link answer.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with CONSUME, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/AccessRequest`; primary key `/id`; record label `${./requester} → ${./asset}${./dataProduct} (${./status})`; record form `CatalogForm`; trigger `AccessRequestTrigger`.
 
@@ -2902,14 +3555,16 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 |---|---|---|---|---|---|---|
 | `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical identifier generated by ON EBX (auto-increment); passed to the workflows as requestId, used in the xpath /root/AccessRequest[./id=<id>] and signed in the approval-link token. |
 | `requester` | Requester | string | 1..1 |  | maxLength=120 | Who asks for access (mandatory, max 120 characters): the value typed in the marketplace form, else the session user id. Basis of the default dbUser, of the work-item and alert label, and passed to the approval workflow. |
-| `dbUser` | Account to grant | string | 0..1 |  | maxLength=120 | The database or platform account that receives the access (max 120 characters), used as ${user} in the source's grant and revoke statements (${./dbUser}). If empty at creation, AccessRequestTrigger derives it from the requester: the part before '@', every run of non-alphanumeric characters replaced by '_', leading/trailing '_' removed, upper-cased (marie.martin@corp.example -> MARIE_MARTIN); empty if nothing remains. |
+| `requestedBy` | Filed by | string | 0..1 |  | maxLength=120 | The EBX user who filed the request on behalf of the requester; empty when the requester filed it. Only an administrator files a request for someone else. |
+| `dbUser` | Account to grant | string | 0..1 |  | maxLength=120; pattern=`[A-Za-z0-9_$]+` | The database or platform account that receives the access (max 120 characters), used as ${user} in the source's grant and revoke statements (${./dbUser}). If empty at creation, AccessRequestTrigger derives it from the requester: the part before '@', every run of non-alphanumeric characters replaced by '_', leading/trailing '_' removed, upper-cased (marie.martin@corp.example -> MARIE_MARTIN); empty if nothing remains. |
 | `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Foreign key to Asset: the requested asset. The marketplace requires an asset or a product. It resolves ${asset} (qualified name) in the grant/revoke SQL, selects the source (and thus the 'Catalog access grant/revoke: <source>' mappings), and its owner is the first approver candidate. When empty, the first member asset of dataProduct is used. |
 | `dataProduct` | Data product | string | 0..1 |  | Foreign key → /root/DataProduct | Foreign key to DataProduct: the requested product. When the request has no asset, the product's first member asset stands for it (source, SQL); the product owner is the second approver candidate and its domain is used when the asset has none. Shown on the approval page. |
+| `outputPort` | Output port | string | 0..1 |  | Foreign key → /root/OutputPort | The channel (output port) access is requested on; when set, the grant goes to its target platform instead of the asset's own source. |
 | `purpose` | Purpose | string | 0..1 | `ANALYTICS` | maxLength=40; Values: `ANALYTICS` (Analysis), `REPORTING` (Reporting), `ML` (Machine learning), `OPERATIONS` (Operations), `AUDIT` (Audit), `OTHER` (Other) | Declared use of the data. Values: ANALYTICS (Analysis), REPORTING, ML (Machine learning), OPERATIONS, AUDIT, OTHER. Schema default ANALYTICS, and the marketplace writes ANALYTICS when none is chosen. Shown to the approver (work item record, approval page, alert text); not used for routing. |
 | `reason` | Reason | text | 1..1 |  | maxLength=2000 | Why access is needed, e.g. 'Q3 marketing analysis' (mandatory, max 2000 characters); the marketplace refuses a request without it. Shown to the approver. |
 | `durationDays` | Duration (days) | int | 0..1 | `90` |  | Requested access duration in days. Schema default 90; the marketplace stores the typed number (at least 1), else 90. At GRANTED, revokeAt = grant time + durationDays (90 when empty or not positive). Shown on the approval page. |
 | `requestedAt` | Requested at | dateTime | 0..1 |  |  | When the request was made: set to now by the marketplace, or by AccessRequestTrigger when empty at creation. Sorts the request tabs. |
-| `status` | Status | string | 0..1 | `PENDING` | maxLength=40; Values: `PENDING` (Pending approval), `APPROVED` (Approved), `REJECTED` (Rejected), `GRANTED` (Granted (access open)), `REVOKED` (Revoked), `EXPIRED` (Expired), `FAILED` (Grant failed) | Life-cycle state. Values: PENDING (pending approval), APPROVED, REJECTED, GRANTED (access open), REVOKED, EXPIRED, FAILED (grant failed; also used when a revoke fails). Schema default PENDING. Transitions and writers are listed in statusMachine; each is applied with its timestamps by AccessRequests.transition. |
+| `status` | Status | string | 0..1 | `PENDING` | maxLength=40; Values: `PENDING` (Pending approval), `NOT_ROUTED` (Not routed (no approval workflow)), `APPROVED` (Approved), `REJECTED` (Rejected), `GRANTED` (Granted (access open)), `REVOKED` (Revoked), `EXPIRED` (Expired), `FAILED` (Grant failed) | Life-cycle state. Values: PENDING (pending approval), APPROVED, REJECTED, GRANTED (access open), REVOKED, EXPIRED, FAILED (grant failed; also used when a revoke fails). Schema default PENDING. Transitions and writers are listed in statusMachine; each is applied with its timestamps by AccessRequests.transition. NOT_ROUTED (set by AccessRequestTrigger when the approval workflow could not be launched; set back to PENDING to route the request again). |
 | `decidedBy` | Decided by | string | 0..1 |  | maxLength=120 | Who decided (max 120 characters). Written by AccessRequestStatusBean at APPROVED/REJECTED: the decidedBy parameter when given (link answer: the approver's Person code; on-behalf REST answer: the calling user id), else the user of the most recently completed work item of the workflow instance, else the workflow session user. |
 | `decidedAt` | Decided at | dateTime | 0..1 |  |  | When the request was approved or rejected: set to now by AccessRequests.transition at APPROVED/REJECTED. |
 | `decisionComment` | Decision comment | text | 0..1 |  | maxLength=2000 | Comment on the decision (max 2000 characters). At APPROVED/REJECTED: the comment parameter (link or on-behalf answer), else the last completed work item's comment (the user task requires a comment to refuse). At FAILED: replaced by the connector report of the failed grant or revoke step. |
@@ -2920,13 +3575,682 @@ Every table and attribute of `DataCatalog.xsd`. Cardinality `0..1` means optiona
 | `externalResumeId` | Waiting step | string | 0..1 |  | maxLength=120 | Technical: resume id of the ExternalApprovalWaitTask step waiting for the answer (max 120 characters), written by ExternalApprovals.open and part of the HMAC signature of the link. Erased when an answer is taken, which makes the link single-use (any later use is 'not valid'); put back if the workflow engine refuses the resume so the answer can be given again. |
 | `grantedAt` | Granted at | dateTime | 0..1 |  |  | When the access was opened: set to now by AccessRequests.transition at GRANTED (workflow step 'Mark granted', or a manual status change when empty). |
 | `revokeAt` | Revoke at | dateTime | 0..1 |  |  | When the access must be closed: grant time + durationDays (90 when missing), computed at GRANTED. AccessRevocationTask launches the revocation workflow for every GRANTED request whose revokeAt is in the past. |
+| `revocationLaunchedAt` | Revocation launched at | dateTime | 0..1 |  |  | Technical: when the expiry task launched the revocation workflow of this request. While the request stays granted, the task launches it again only after its retry delay. |
 | `revokedAt` | Revoked at | dateTime | 0..1 |  |  | When the access was closed: set to now by AccessRequests.transition at REVOKED or EXPIRED (revocation workflow, or a manual status change when empty). |
 | `grantRunId` | Grant run id | string | 0..1 |  | maxLength=120 | Intended to hold the Connectors run that executed the GRANT (max 120 characters). No module code or generated mapping writes or reads it (form display only); the grant step's run id is not copied back. |
 | `workflowInstance` | Workflow instance | string | 0..1 |  | maxLength=60 | Key of the CatalogAccessRequest workflow instance launched for the request (max 60 characters), written by AccessRequestTrigger after creation; the revocation workflow's instance is not recorded. Informational trace. |
 
+### Table `AssetView` — Page views
+
+*Schema description:* Append-only log of every time a user opens an Asset record form. Drives the "Page visits" counter in the At a Glance panel. One row per (session, asset) pair — duplicate opens within the same session are ignored. *(The schema description is out of date: rows are written once per user, asset and day (not per session), only with the property above, and no "At a Glance" panel reads them.)*
+
+**Purpose.** Who opened which asset, once a day per user. The usage analytics page (CatalogUsage) reads it.
+
+**Life cycle.** Written only when -Debx.catalog.usage.recordViews=true (default false): CatalogForm calls UsageEvents.recordView when an asset form is drawn, and a row is created, with all privileges, unless one already exists for the same asset and sessionRef (login and day). Without the property nothing is written and the usage page says that views read zero. Deleted by Retention (assetViewDays or ebx.catalog.retention.activityDays, off unless set). A reader below the steward right sees only their own rows (OwnRowsAccessRule).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./asset} @ ${./viewedAt}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/AssetView`; primary key `/id`; record label `${./asset} @ ${./viewedAt}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | ID | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | The asset opened. |
+| `viewedBy` | Viewed by | string | 0..1 |  | Foreign key → /root/Person | The Person of the user, when one matches the login (People.find); empty otherwise. |
+| `viewedAt` | Viewed at | dateTime | 0..1 |  |  | When the asset form was drawn. |
+| `sessionRef` | Session reference | string | 0..1 |  | maxLength=200 | `<login>\|<yyyy-MM-dd>`: one row per user, asset and day. Also tells OwnRowsAccessRule whose row it is. |
+
+### Table `AssetAuditLog` — Asset audit log
+
+*Schema description:* Append-only field-level change log for Asset records. Written by AfterModifyOccurrenceTrigger. Powers the Activity timeline tab with named, attributed, reversible change events. *(The schema description is out of date: the log is written by AssetAuditTrigger for thirteen fields, and no Activity timeline tab reads it.)*
+
+**Purpose.** A field-by-field log of the changes people and code make to the main fields of assets.
+
+**Life cycle.** Written by AssetAuditTrigger inside the transaction that changes the asset: one CREATE row (field qualifiedName) when an asset is created, and one UPDATE row per changed field among businessName, description, owner, steward, technicalExpert, domain, sensitivity, status, tags, refreshFrequency, slaDescription, url and watchers when it is modified (values cut to 4000 characters). No code writes DELETE. No screen of the module reads the table. Deleted by Retention (assetAuditLogDays or ebx.catalog.retention.activityDays, off unless set).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./asset} / ${./fieldPath} @ ${./changedAt}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/AssetAuditLog`; primary key `/id`; record label `${./asset} / ${./fieldPath} @ ${./changedAt}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | ID | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | The asset changed. |
+| `changedBy` | Changed by | string | 0..1 |  | maxLength=200 | Display name of the Person of the user who saved, else the login. |
+| `changedAt` | Changed at | dateTime | 0..1 |  |  | When the change was saved. |
+| `fieldPath` | Field path | string | 0..1 |  | maxLength=200 | Path of the changed field, for example ./businessName (./qualifiedName for a creation). |
+| `fieldLabel` | Field label | string | 0..1 |  | maxLength=200 | Label of that field. |
+| `previousValue` | Previous value | text | 0..1 |  | maxLength=4000 | Value before the change, as text (empty for a creation). |
+| `newValue` | New value | text | 0..1 |  | maxLength=4000 | Value after the change, as text. |
+| `changeType` | Change type | string | 0..1 | `UPDATE` | maxLength=40; Values: `UPDATE` (Updated), `CREATE` (Created), `DELETE` (Deleted) | UPDATE (default) or CREATE. DELETE is never written. |
+
+### Table `CustomAttributeDefinition` — Custom attribute definitions
+
+*Schema description:* Catalog-only typed attribute definitions. Values are literal metadata, never expressions. Sensitivity is a designation, not per-key masking enforcement.
+
+**Purpose.** The typed attributes an administrator allows in the customAttributes JSON of assets, columns and lineage edges. Values are plain values, never expressions; the sensitivity is a label, not masking.
+
+**Life cycle.** Created and changed by a catalog administrator. CustomAttributeDefinitionTrigger refuses anyone else and checks the definition (CustomAttributeRegistry.definitionValues): a namespaced key, one of the four value types, an owner, at most 100 allowed values of that type, one to three entity types. Read by CustomAttributeRegistry when a customAttributes value is written (CustomAttributeValueTrigger, BulkGovernance). No code creates or deletes definitions.
+
+**Identification.** Primary key `/key` (string, max 100). Record label `${./key}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. CustomAttributeDefinitionTrigger refuses any write by someone below ADMINISTER.
+
+**Technical properties.** path `/root/CustomAttributeDefinition`; primary key `/key`; record label `${./key}`; record form `CatalogForm`; trigger `CustomAttributeDefinitionTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `key` | Namespaced key | string | 1..1 |  | maxLength=100 | Namespaced key, for example finance.costCentre: letters, digits, _ and -, at least two parts separated by dots, at most 100 characters (CustomAttributeRegistry.key). |
+| `valueType` | Value type | string | 1..1 |  | maxLength=40; Values: `STRING` (String), `BOOLEAN` (Boolean), `INTEGER` (Integer), `DECIMAL` (Decimal) | Type every value must have: STRING, BOOLEAN, INTEGER or DECIMAL. |
+| `allowedValues` | Allowed values (JSON array) | text | 0..1 |  | maxLength=20000 | JSON array of the allowed values (at most 100, each of the value type). Empty or []: any value of the type. |
+| `entityTypes` | Applicable entity types | string | 1..n |  | maxLength=40; Values: `Asset` (Asset), `Column` (Column), `LineageEdge` (Lineage edge) | Records the attribute may be set on: Asset, Column, LineageEdge (one to three). |
+| `owner` | Accountable owner | string | 1..1 |  | maxLength=200 | Who answers for the attribute (free text, mandatory). |
+| `active` | Active? | boolean | 0..1 | `true` |  | Default true. An inactive definition refuses new values. |
+| `sensitivity` | Sensitivity designation | string | 1..1 | `INTERNAL` | maxLength=40; Values: `PUBLIC` (Public), `INTERNAL` (Internal), `CONFIDENTIAL` (Confidential), `RESTRICTED` (Restricted) | Sensitivity of the values (PUBLIC, INTERNAL default, CONFIDENTIAL, RESTRICTED). A label only: values are not masked by it. |
+| `description` | Description | text | 0..1 |  | maxLength=2000 | What the attribute means. |
+
+### Table `Policy` — Policies
+
+*Schema description:* Versioned catalog-only policy registry. No source enforcement. Bind exact active, currently effective versions; overlapping same-type policies require review, not automatic precedence.
+
+**Purpose.** A register of versioned policies that tags can be bound to (Tag.policyBindings). The catalog only records and shows them: it enforces nothing in the sources.
+
+**Life cycle.** Created and changed by a catalog administrator only (PolicyRegistryTrigger refuses everyone else, including for deletion). A binding added to a tag must name an existing ACTIVE version whose effective period includes now (TagPolicyBindingTrigger, PolicyRegistry.validateBindingChange); bindings already there are kept. The Policies (catalog only) tab of tags, assets and columns (PolicyAssociationsPane, steward right) lists the versions that apply. No code creates or deletes policies.
+
+**Identification.** Primary key `/id` (string, max 100) + `/version` (string, max 80). Record label `${./id} (${./version})`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. PolicyRegistryTrigger refuses any write by someone below ADMINISTER.
+
+**Technical properties.** path `/root/Policy`; primary key `/id`, `/version`; record label `${./id} (${./version})`; record form `CatalogForm`; trigger `PolicyRegistryTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Policy ID | string | 1..1 |  | maxLength=100 | Identifier of the policy; with version, the primary key. |
+| `version` | Version | string | 1..1 |  | maxLength=80 | Version of the policy. A binding names one exact version. |
+| `type` | Policy type | string | 1..1 |  | maxLength=100 | Kind of policy, free text. Policies of the same type that overlap are shown for review, never ranked. |
+| `owner` | Accountable owner | string | 1..1 |  | maxLength=200 | Who answers for the policy (free text, mandatory). |
+| `status` | Status | string | 1..1 | `DRAFT` | maxLength=40; Values: `DRAFT` (Draft), `ACTIVE` (Active), `RETIRED` (Retired) | DRAFT (default), ACTIVE or RETIRED. Only an ACTIVE version can be bound. |
+| `effectiveFrom` | Effective from | dateTime | 1..1 |  |  | Start of the period in which the version applies. Mandatory. |
+| `effectiveTo` | Effective until (exclusive) | dateTime | 0..1 |  |  | End of that period, excluded; empty: no end. |
+| `description` | Description | text | 0..1 |  | maxLength=4000 | What the policy says. |
+| `authoritativeReference` | Authoritative reference | string | 1..1 |  | maxLength=2000 | Where the authoritative text of the policy is (a URL or a document reference). Mandatory. |
+
+### Table `DQRuleRun` — DQ Rule Runs
+
+*Schema description:* Automated data quality rule execution records, failure logs, and pass rates. *(The schema description says "failure logs and pass rates"; the failing records themselves are kept only as up to 50 keys (failedKeys) and in the failed-rows file.)*
+
+**Purpose.** The record of each run of a data quality rule: what was measured, how, and with what result.
+
+**Life cycle.** Created by DQEngine, one row per rule and run, when a run is recorded (a run refused to its runner for lack of rights is not recorded), and by DQRuleOccurrenceTrigger when a score is typed by hand on a manual or external rule. Read by the rule form (Runs and Score tabs, RuleScorePane, DQRunPane) and the Data quality tab. Deleted by Retention (dqRuleRunDays or ebx.catalog.retention.activityDays, off unless set), which keeps the newest keepProfileSnapshots runs of each rule (default 90, never below 30) whatever their age.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./ruleLabel} on ${./asset} (${./status})`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Run. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/DQRuleRun`; primary key `/id`; record label `${./ruleLabel} on ${./asset} (${./status})`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | ID | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `ruleLabel` | Rule label | string | 1..1 |  | maxLength=255 | Name of the rule at the time of the run. |
+| `ruleType` | Rule type | string | 1..1 | `NOT_NULL` | maxLength=40; Values: `NOT_NULL` (Mandatory (not null)), `UNIQUE` (Unique key candidate), `RANGE_CHECK` (Numeric range), `FORMAT_REGEX` (Format / regex), `ENUM_WHITELIST` (Enumeration whitelist), `STRING_MAX_LENGTH` (Maximum string length), `STRING_MIN_LENGTH` (Minimum string length), `REFERENCE_CHECK` (Value exists in a reference column), `CROSS_FIELD` (Comparison with another column), `FRESHNESS` (Date not older than), `XPATH_PREDICATE` (EBX XPath condition), `EXTERNAL` (Measured by an external tool) | Type of the rule at the time of the run (same values as DQRuleOccurrence.ruleType). |
+| `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | Asset of the rule. |
+| `column` | Column | string | 0..1 |  | Foreign key → /root/Column | Column of the rule. |
+| `executedAt` | Executed at | dateTime | 1..1 |  |  | When the run ended. |
+| `status` | Execution status | string | 1..1 | `PASSED` | maxLength=40; Values: `PASSED` (Passed), `FAILED` (Failed), `ERROR` (Error), `SKIPPED` (Skipped) | PASSED (no failing record), FAILED, ERROR (the run could not measure) or SKIPPED (not measurable). Default PASSED. |
+| `recordsEvaluated` | Records evaluated | decimal | 0..1 |  |  | Records the run read (empty on error). |
+| `recordsFailed` | Records failed | decimal | 0..1 |  |  | Records that failed the rule (empty on error). |
+| `passRate` | Pass rate (%) | decimal | 0..1 |  |  | Share of the evaluated records that pass, in percent; the same value as score. |
+| `failureSamples` | Failure samples (JSON) | text | 0..1 |  | maxLength=20000 | Failing values kept by runs of earlier builds (JSON). DQEngine no longer writes it: it writes up to 50 keys of failing records to failedKeys. Shown to stewards and above only (RawValues). |
+| `executionMessage` | Execution message | text | 0..1 |  | maxLength=4000 | What the run found, or why it failed (at most 4000 characters). |
+| `triggeredAlert` | Triggered alert | string | 0..1 |  | Foreign key → /root/Alert | The DATA_QUALITY alert the run raised, if any. |
+| `occurrence` | Rule occurrence | string | 0..1 |  | Foreign key → /root/DQRuleOccurrence | The rule that ran. |
+| `dimension` | Dimension | string | 0..1 |  | Foreign key → /root/DQDimension | Dimension of the rule at the time of the run. |
+| `method` | Measured | string | 0..1 | `PROFILE_ESTIMATE` | maxLength=40; Values: `EBX_EXACT` (Exact, every record in EBX), `PROFILE_ESTIMATE` (Estimated from the profile and samples), `EXTERNAL` (Measured by an external tool), `MANUAL` (Entered by hand), `EBX_PARTIAL` (Partial: the first records in EBX only) | How the run measured: EBX_EXACT (every record of a table of this EBX instance), PROFILE_ESTIMATE (from the latest profile), EXTERNAL (score sent by a tool), MANUAL (typed by hand), EBX_PARTIAL (a table above -Debx.catalog.dq.maxRecords, default 2,000,000, with no profile). |
+| `score` | Score (%) | decimal | 0..1 |  |  | Share of the evaluated records that pass. |
+| `scoreStatus` | Against target | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | The score against the targets of the rule: GOOD (at or above target), ACCEPTABLE, BAD (below acceptable), NOT_RUN or ERROR. |
+| `failedKeys` | Failing records (JSON) | text | 0..1 |  | maxLength=20000 | Primary keys of up to 50 failing records, for an EBX table (exact method). |
+| `exceptionFile` | Failed rows file | string | 0..1 |  | maxLength=500 | Name of the failed-rows CSV file written by that run, when TrustSettings.dqExceptionFolder is set. |
+
+### Table `OutputPort` — Output ports
+
+*Schema description:* One channel that publishes a whole data product against a versioned contract, with one cut-off and one atomic commit: a Snowflake schema, an EBX-native read, or another platform.
+
+**Purpose.** One channel that publishes a whole data product against a versioned contract: the ON EBX-native read (kind NATIVE), a platform schema such as Snowflake (TABLE), a topic, files, an API or a BI tool.
+
+**Life cycle.** Created by the product wizard (ProductWizard: one TABLE port, PROPOSED, ON_REQUEST, and the NATIVE port when a member asset comes from an EBX source), at startup by OutputPorts.ensureNativePorts (a NATIVE port for every product with an EBX member and none yet), or by an owner. OutputPortTrigger refuses a rows cap the publisher cannot honour, stamps lastChangedBy/At when the definition changes and puts back any hand edit of the stamps the module writes. OutputPorts.launchPublication launches the workflow of the PORT_PUBLISH process (default CatalogPortPublish) and stamps lastLaunchedBy/At; PortPublishedBean writes the outcome (lastRunId, lastStatus, lastMessage, and for a real run rowsPublished, lastPublishedAt, tables). PortSlaTask raises an SLA alert for a late ACTIVE port, and republishes it when autoPublish is on (slaLaunchedAt). The status is never changed by code: activation is a decision of the owner. No code deletes ports.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./code}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Contract fields. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with OWN, rows created with OWN, deleted with OWN.
+
+**Technical properties.** path `/root/OutputPort`; primary key `/id`; record label `${./code}`; record form `CatalogForm`; trigger `OutputPortTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `code` | Code | string | 1..1 |  | maxLength=120 | e.g. COMPANY_360.SNOWFLAKE. |
+| `name` | Name | string | 0..1 |  | maxLength=120 | Display name of the port. |
+| `description` | Description | text | 0..1 |  | maxLength=2000 | What the port delivers, in words. |
+| `dataProduct` | Data product | string | 1..1 |  | Foreign key → /root/DataProduct | The product the port publishes. Mandatory. |
+| `kind` | Kind | string | 1..1 | `TABLE` | maxLength=40; Values: `NATIVE` (Native (EBX read)), `TABLE` (Table(s)), `TOPIC` (Topic / stream), `FILE` (File), `API` (API), `BI` (BI (dashboard, report)) | NATIVE (read in ON EBX itself, authoritative), TABLE (default; tables on a platform), TOPIC, FILE, API or BI. A NATIVE port is never published nor checked for freshness. |
+| `contractVersion` | Contract version | string | 0..1 | `1` | maxLength=40 | Version of the contract the port publishes (default 1); passed to the publication and stamped on the ProductField rows. |
+| `targetSource` | Target platform | string | 0..1 |  | Foreign key → /root/Source | The platform receiving the product on this channel; empty for a NATIVE port. |
+| `targetSchema` | Target schema | string | 0..1 |  | maxLength=255 | e.g. SNOWFLAKE_LEARNING_DB.DATA_PRODUCTS. |
+| `connectorsMappings` | Connectors mappings | string | 0..1 |  | maxLength=255 | Comma-separated ids of the ebx-connectors root outbound mappings that publish this port, one table each. Free text: the two modules share no foreign key. |
+| `authoritative` | Authoritative? | boolean | 0..1 | `false` |  | true only for the NATIVE port of a product: the source of truth every other port is a read-only copy of. |
+| `format` | Format | string | 0..1 |  | maxLength=60 | Free text, e.g. "Snowflake tables", "Avro on Kafka". |
+| `schemaUrl` | Contract schema URL | string | 0..1 |  | maxLength=500 | Where the schema of the contract is published, when it is published elsewhere. |
+| `maxLagMinutes` | Maximum lag (minutes) | int | 0..1 |  |  | Empty: freshness is not checked for this port. |
+| `maxRecords` | Rows per table (cap) | int | 0..1 |  |  | Most rows a publication sends for each table (1 to 200,000; the publisher caps there). Empty: the default of the module, 10,000 or -Debx.catalog.portMaxRecords. A table cut at the cap ends the publication with the status TRUNCATED, never as a plain success. |
+| `autoPublish` | Publish automatically | boolean | 0..1 | `false` |  | The SLA task republishes this port when its lag approaches the maximum lag. Off: the task only raises an alert when the port is late. |
+| `slaLaunchedAt` | Last automatic launch | dateTime | 0..1 |  |  | Written by the SLA task only: when it last launched a publication for this port. |
+| `accessMode` | Access mode | string | 0..1 | `ON_REQUEST` | maxLength=40; Values: `OPEN` (Open), `ON_REQUEST` (On request), `RESTRICTED` (Restricted) | OPEN, ON_REQUEST (default) or RESTRICTED: how a consumer gets access to the port. |
+| `status` | Status | string | 0..1 | `PROPOSED` | maxLength=40; Values: `PROPOSED` (Proposed), `ACTIVE` (Active), `DEPRECATED` (Deprecated), `RETIRED` (Retired) | PROPOSED (default), ACTIVE, DEPRECATED or RETIRED. Changed only by people. Only ACTIVE ports are watched by PortSlaTask and count in the product trust score. |
+| `lastRunId` | Last run id | string | 0..1 |  | maxLength=160 | Run id of the last publication or simulation. Written by PortPublishedBean. |
+| `lastPublishedAt` | Last published at | dateTime | 0..1 |  |  | Cut-off of the last successful publication. |
+| `lastStatus` | Last publication status | string | 0..1 |  | maxLength=40 | Status of that run (OK, TRUNCATED when a table was cut at the cap, DRY_RUN, ERROR...). Written by PortPublishedBean. |
+| `lastMessage` | Last publication message | text | 0..1 |  | maxLength=2000 | Message of that run (at most 2000 characters). Written by PortPublishedBean. |
+| `rowsPublished` | Rows published | decimal | 0..1 |  |  | Rows sent by the last successful publication. Not changed by a simulation or a failed run. |
+| `tables` | Tables | string | 0..1 |  | maxLength=2000 | TABLE=rows, comma-separated, from the last successful publication. |
+| `freshness` | Freshness | string | 0..1 |  | maxLength=40; Values: `ON_TIME` (On time), `LATE` (Late), `NEVER_RUN` (Never run), `NOT_APPLICABLE` (Not applicable); Computed (function OutputPortFreshnessFunction) | NATIVE: not applicable. No lastPublishedAt: never run. maxLagMinutes set and exceeded: late. Else on time. |
+| `lastLaunchedBy` | Last launched by | string | 0..1 |  | maxLength=120 | EBX user who launched the last publication or simulation of this port; "system" for the SLA task. Written by the module only. |
+| `lastLaunchedAt` | Last launched at | dateTime | 0..1 |  |  | When that publication or simulation was launched. Written by the module only. |
+| `lastChangedBy` | Definition last changed by | string | 0..1 |  | maxLength=120 | EBX user who last created the port or changed what it publishes (kind, contract version, target, mappings, cap, format, access mode, status...). Set by the module on save. |
+| `lastChangedAt` | Definition last changed at | dateTime | 0..1 |  |  | When that change was saved. Set by the module on save. |
+| `fields` | Contract fields | string | 0..0 |  | Association (inverse of /root/ProductField/outputPort) | Read-only association listing the contract fields of the port (inverse of /root/ProductField/outputPort). Computed by EBX, never stored. |
+
+### Table `ProductField` — Product fields
+
+*Schema description:* One row per exposed column of a port's contract, snapshotted from its last successful publication: what the contract actually publishes, not the member tables.
+
+**Purpose.** One exposed column of a port's contract, as its last successful publication really published it.
+
+**Life cycle.** Created by PortPublishedBean after a successful publication, from the report of the Connectors Publication row: one row per (port, contract version, table, name), written once. A later run only refreshes the business name and description, and the glossary term while it is empty. GlossaryLinks keeps glossaryTerm in step with the source column's term while it is empty or equal to that term; CatalogInstaller.seed fills it once for older rows (backfillProductFieldTerms). Read by the data contract (GET /v1/ports/{id}/contract, MCP get_contract). No code deletes rows.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./outputPort}.${./name}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with OWN, rows created with OWN, deleted with OWN.
+
+**Technical properties.** path `/root/ProductField`; primary key `/id`; record label `${./outputPort}.${./name}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `outputPort` | Output port | string | 1..1 |  | Foreign key → /root/OutputPort | The port whose contract holds the field. Mandatory. |
+| `contractVersion` | Contract version | string | 0..1 |  | maxLength=40 | Contract version of the publication that created the row. |
+| `tableName` | Table | string | 0..1 |  | maxLength=120 | Table of the target that holds the column. |
+| `name` | Exposed name | string | 1..1 |  | maxLength=120 | Name of the column in the target. Mandatory. |
+| `businessName` | Business name | string | 0..1 |  | maxLength=120 | Business name of the column, from the source column; refreshed by later publications. |
+| `type` | Native type | string | 0..1 |  | maxLength=60 | e.g. VARCHAR(120), NUMBER(38,0), VARIANT. |
+| `kind` | Kind | string | 0..1 |  | maxLength=40 | Kind of the column as the publication report gives it. |
+| `key` | Key? | boolean | 0..1 | `false` |  | Whether the column is part of the key of its table. Default false. |
+| `sourcePath` | Source path | string | 0..1 |  | maxLength=255 | The EBX field path the column was built from. |
+| `sourceTable` | Source table | string | 0..1 |  | maxLength=255 | EBX qualified table name of the mapping (dataspace/dataset/tablePath). |
+| `sourceColumn` | Source column | string | 0..1 |  | Foreign key → /root/Column | Resolved when the catalog scanned this EBX table and column; best effort. |
+| `glossaryTerm` | Glossary term | string | 0..1 |  | Foreign key → /root/GlossaryTerm | The meaning of the exposed column. Copied from the source column's term and kept in step with it while it is empty or equal to that term; a term chosen here by a person (a computed or constant field has no source column) is never overwritten. |
+| `description` | Description | text | 0..1 |  | maxLength=2000 | Description of the column, from the source column; refreshed by later publications. |
+| `position` | Position | int | 0..1 |  |  | Order of the column in its table. |
+
+### Table `AccessRight` — Access rights
+
+*Schema description:* Who may use the data catalog: one row gives a role of the directory one right on the module's screens, MCP tools and REST routes. Nobody but the EBX administrator has a right until a row (or one of the default roles CatalogConsumer, CatalogSteward, CatalogOwner, CatalogAdmin) gives it. Only an EBX administrator edits this table; a change applies within a few seconds.
+
+**Purpose.** Who may use the catalog: each row gives one role of the directory one catalog right. The rights are CONSUME < STEWARD < OWN < ADMINISTER; each includes the previous ones.
+
+**Life cycle.** Edited by the EBX administrator only (the table has no catalog right that allows writing). Read by AccessRightTable, kept 5 seconds, so a change applies within that delay. The default roles CatalogConsumer, CatalogSteward, CatalogOwner and CatalogAdmin give their right without a row (names changed with -Debx.catalog.role.*). A row that cannot be read gives no right. No code writes the table.
+
+**Identification.** Primary key `/profile` (string, max 120). Record label `${./profile} - ${./right}`.
+
+**Form and rights.** No record form is declared: EBX draws its default form. Rights (`CatalogTableRights`): only the EBX administrator writes this table; no catalog right reads or writes it.
+
+**Technical properties.** path `/root/AccessRight`; primary key `/profile`; record label `${./profile} - ${./right}`; no record form.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `profile` | Role | string | 1..1 |  | maxLength=120; Dynamic enumeration: CatalogRoleEnumeration | A role of the EBX directory. Its members receive the right of this row. "Everyone" gives the right to every authenticated user. |
+| `right` | Right | string | 1..1 |  | maxLength=40; Values: `CONSUME` (Consumer (search, read, lineage, request access)), `STEWARD` (Steward (also review tags and terms, govern)), `OWN` (Owner (also build and publish data products)), `ADMINISTER` (Administrator (also ingestion, bulk changes, settings)) | Each right includes the previous ones. Consumer: the marketplace, the home, the explorers, the glossary, favorites, lineage, the MCP tools and data contracts, access requests. Steward: also the tag and term reviews, glossary edit requests, the language model on one reviewed asset, policy inspection, decisions on an approver's behalf. Owner: also the product wizard, usage-notes drafts and output-port publication. Administrator: also OpenLineage ingestion, the review sweep, bulk governance, the rules pass over the whole catalog, the choice of the language-model connector, the module status, the data preview and the settings tables. A right opens a screen, a tool or a route; what the user then reads or writes is still decided by the EBX permissions of the catalog dataset. |
+| `comment` | Comment | string | 0..1 |  | maxLength=500 | Why this role has this right. |
+
+### Table `BackgroundTask` — Background tasks
+
+*Schema description:* The background tasks of the catalog (language-model passes started from a screen or with async=true): who launched what, when, how far it got and how it ended. Written by the module only; each user reads their own tasks, a catalog administrator all of them. Finished tasks are deleted after 30 days (-Debx.catalog.jobs.retentionDays).
+
+**Purpose.** The record of the background jobs of the catalog (language-model passes started from a screen or with async=true): who launched what, when, how far it got and how it ended.
+
+**Life cycle.** Written only by CatalogJobs (through BackgroundTasks), with all privileges, at each move and checkpoint. At startup, tasks still QUEUED or RUNNING become INTERRUPTED. Finished tasks are deleted after -Debx.catalog.jobs.retentionDays days (default 30, 0 keeps them). Each user reads their own tasks, a catalog administrator all of them (BackgroundTaskAccessRule).
+
+**Identification.** Primary key `/id` (string, max 40). Record label `${./kind} - ${./target} (${./state})`.
+
+**Form and rights.** No record form is declared: EBX draws its default form. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. Each user reads their own tasks, ADMINISTER all of them (BackgroundTaskAccessRule).
+
+**Technical properties.** path `/root/BackgroundTask`; primary key `/id`; record label `${./kind} - ${./target} (${./state})`; no record form.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | string | 1..1 |  | maxLength=40 | Identifier of the task, the one the screens and GET /v1/jobs/{id} use. |
+| `kind` | Kind | string | 1..1 | `TAGGING` | maxLength=40; Values: `TAGGING` (Tag proposals (language model)), `SEMANTIC` (Business meanings and glossary links (language model)), `GLOSSARY` (Glossary term proposals (language model)), `USAGE_DRAFT` (Usage notes of a data product (language model)) | TAGGING (tag proposals of one asset), SEMANTIC (business meanings and glossary links of one asset), GLOSSARY (glossary term proposals of one asset) or USAGE_DRAFT (usage questions and limits of a data product). Default TAGGING. |
+| `state` | State | string | 1..1 | `QUEUED` | maxLength=40; Values: `QUEUED` (Waiting), `RUNNING` (Running), `DONE` (Done), `FAILED` (Failed), `CANCELLED` (Cancelled), `INTERRUPTED` (Interrupted by a restart) | INTERRUPTED: the server stopped while the task was waiting or running; nothing it would have written was written. Launch it again. |
+| `target` | Target | string | 0..1 |  | maxLength=1000 | The asset or the data product the task works on (its key). |
+| `launchedBy` | Launched by | string | 0..1 |  | maxLength=120 | Login of the user who started the task. |
+| `createdAt` | Launched at | dateTime | 0..1 |  |  | When the task was submitted. |
+| `startedAt` | Started at | dateTime | 0..1 |  |  | When it started running. |
+| `finishedAt` | Finished at | dateTime | 0..1 |  |  | When it ended (done, failed, cancelled or interrupted). |
+| `done` | Steps done | int | 0..1 | `0` |  | Language-model calls done. |
+| `total` | Steps in all | int | 0..1 | `0` |  | Language-model calls planned. Default 0. |
+| `message` | Message | text | 0..1 |  | maxLength=2000 | Why the task failed or was interrupted. |
+
+### Table `DQDimension` — Data quality dimensions
+
+*Schema description:* The axes data quality is measured on; every rule belongs to one.
+
+**Purpose.** The axes data quality is measured on. Every rule belongs to one dimension, and scores are also given per dimension.
+
+**Life cycle.** The seven shipped dimensions are created at startup by DQSeed.dimensions when missing; an edited row is never touched. An administrator may add others. The rule form and the Data quality tab show the shipped label in the reader's language while the row keeps the shipped label. No code deletes dimensions.
+
+**Identification.** Primary key `/code` (string, max 40). Record label `${./label}`.
+
+**Default data.** COMPLETENESS, VALIDITY, UNIQUENESS, CONFORMITY, CONSISTENCY, ACCURACY, TIMELINESS, positions 1 to 7, with the labels and descriptions of DQSeed.DIMENSIONS.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Rules. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/DQDimension`; primary key `/code`; record label `${./label}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `code` | Code | string | 1..1 |  | maxLength=40 | COMPLETENESS, VALIDITY, UNIQUENESS, CONFORMITY, CONSISTENCY, ACCURACY, TIMELINESS, or your own. |
+| `label` | Label | string | 1..1 |  | maxLength=120 | Name of the dimension. Mandatory. |
+| `description` | Description | text | 0..1 |  | maxLength=2000 | What the dimension measures. |
+| `position` | Position | int | 0..1 |  |  | Order on the quality tabs. |
+| `templates` | Rule templates | string | 0..0 |  | Association (inverse of /root/DQRuleTemplate/dimension) | Read-only association listing the rule templates of the dimension (inverse of /root/DQRuleTemplate/dimension). Computed by EBX, never stored. |
+
+### Table `DQRuleTemplate` — Data quality rule templates
+
+*Schema description:* Reusable business data quality rules: what good data means, for which glossary terms, with target, criticality and schedule.
+
+**Purpose.** A reusable business rule: what good data means for the columns of some glossary terms or classifications, with its target, criticality and schedule.
+
+**Life cycle.** Written by stewards. DQRuleTemplateTrigger: when an APPROVED template with automation on is saved, DQAutomation applies it to every column that carries one of its glossary terms or tags (one DQRuleOccurrence each), and the occurrences it created follow its later edits; occurrences are switched off, never deleted, when they no longer apply. When a column is created or its term or tags change, ColumnTrigger calls DQAutomation.columnClassified, which applies the matching templates to it. The data quality service can build a template's type and parameters from its description (DQRuleParser). No code creates or deletes templates.
+
+**Identification.** Primary key `/code` (string, max 80). Record label `${./name}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Rules. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/DQRuleTemplate`; primary key `/code`; record label `${./name}`; record form `CatalogForm`; trigger `DQRuleTemplateTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `code` | Code | string | 1..1 |  | maxLength=80 | e.g. LEI_FORMAT, COUNTRY_ISO2. |
+| `name` | Name | string | 1..1 |  | maxLength=200 | The business rule in plain words: "A legal entity identifier has 20 characters". |
+| `description` | Description | text | 0..1 |  | maxLength=4000 | The rule in words. The data quality service can read the type and parameters from it (DQRuleParser), and keeps the words in parsedFrom. |
+| `dimension` | Dimension | string | 1..1 |  | Foreign key → /root/DQDimension | Dimension the rule measures. Mandatory. |
+| `ruleType` | Rule type | string | 1..1 | `NOT_NULL` | maxLength=40; Values: `NOT_NULL` (Mandatory (not null)), `UNIQUE` (Unique key candidate), `RANGE_CHECK` (Numeric range), `FORMAT_REGEX` (Format / regex), `ENUM_WHITELIST` (Enumeration whitelist), `STRING_MAX_LENGTH` (Maximum string length), `STRING_MIN_LENGTH` (Minimum string length), `REFERENCE_CHECK` (Value exists in a reference column), `CROSS_FIELD` (Comparison with another column), `FRESHNESS` (Date not older than), `XPATH_PREDICATE` (EBX XPath condition), `EXTERNAL` (Measured by an external tool) | What the rule checks: NOT_NULL, UNIQUE, RANGE_CHECK, FORMAT_REGEX, ENUM_WHITELIST, STRING_MAX_LENGTH, STRING_MIN_LENGTH, REFERENCE_CHECK, CROSS_FIELD, FRESHNESS, XPATH_PREDICATE (an EBX XPath condition, created or changed by a catalog administrator only) or EXTERNAL (measured by another tool). Default NOT_NULL. |
+| `expression` | Expression | text | 0..1 |  | maxLength=2000 | Regex for a format, allowed values separated by \| for an enumeration, an EBX XPath condition, or a comparison operator (<, <=, =, !=, >=, >) for a comparison. |
+| `minValue` | Minimum | string | 0..1 |  | maxLength=80 | Lower bound (range), minimum length, or maximum age in days (freshness). |
+| `maxValue` | Maximum | string | 0..1 |  | maxLength=80 | Upper bound (range) or maximum length. |
+| `glossaryTerms` | Glossary terms | string | 0..n |  | Foreign key → /root/GlossaryTerm | With automation on, every column that carries one of these terms gets this rule. |
+| `automation` | Apply automatically | boolean | 0..1 | `true` |  | Create a rule occurrence on every column linked to one of the glossary terms, now and whenever a column gets the term. |
+| `policy` | Policy | string | 0..1 |  | maxLength=100 | Policy this rule evidences (Policy id). |
+| `criticality` | Criticality | string | 1..1 | `MEDIUM` | maxLength=40; Values: `LOW` (Low), `MEDIUM` (Medium), `HIGH` (High), `CRITICAL` (Critical) | LOW, MEDIUM (default), HIGH or CRITICAL. Weight in the roll-ups: 1, 2, 3, 5; HIGH and CRITICAL rules below acceptable make a score BAD; it also sets the ticket priority (P4 to P1). |
+| `target` | Target (%) | int | 1..1 | `95` |  | Score at or above which the rule is Good. |
+| `acceptable` | Acceptable from (%) | int | 1..1 | `80` |  | Below this score the rule is Bad and raises an alert. |
+| `frequency` | Run | string | 1..1 | `DAILY` | maxLength=40; Values: `ON_SCAN` (After every scan), `DAILY` (Daily), `WEEKLY` (Weekly), `MONTHLY` (Monthly), `MANUAL` (On demand) | When its rules run: ON_SCAN, DAILY (default), WEEKLY, MONTHLY or MANUAL. Read by DQRunTask through DQEngine.due. |
+| `method` | Measured | string | 1..1 | `EBX_EXACT` | maxLength=40; Values: `EBX_EXACT` (Exact, every record in EBX), `PROFILE_ESTIMATE` (Estimated from the profile and samples), `EXTERNAL` (Measured by an external tool), `MANUAL` (Entered by hand) | EBX_EXACT falls back to PROFILE_ESTIMATE for a column outside this EBX instance. |
+| `status` | Status | string | 1..1 | `DRAFT` | maxLength=40; Values: `DRAFT` (Draft), `APPROVED` (Approved), `DEPRECATED` (Deprecated) | Only approved templates are applied and run. |
+| `owner` | Rule owner | string | 0..1 |  | Foreign key → /root/Person | Who answers for this rule. |
+| `occurrences` | Occurrences | string | 0..0 |  | Association (inverse of /root/DQRuleOccurrence/template) | Read-only association listing the rules made from the template (inverse of /root/DQRuleOccurrence/template). Computed by EBX, never stored. |
+| `secondaryTerm` | Second glossary term | string | 0..1 |  | Foreign key → /root/GlossaryTerm | For a two-column rule (comparison, cross-field): the column of the same table carrying this term is the second input. |
+| `tags` | Classifications | string | 0..n |  | Foreign key → /root/Tag | With automation on, every column classified with one of these tags also gets this rule. |
+| `followers` | Followers | string | 0..n |  | Foreign key → /root/Person | Told when a rule of this template turns bad, changes or recovers. |
+| `parsedFrom` | Built from the words | text | 0..1 |  | maxLength=2000 | The plain-words description the rule type and parameters were read from. |
+
+### Table `DQRuleOccurrence` — Data quality rules
+
+*Schema description:* A quality rule on one column, with its latest score: a rule occurrence.
+
+**Purpose.** One data quality rule on one column, with its latest score: the unit that runs and is scored.
+
+**Life cycle.** Created by a steward, by DQAutomation from a template (origin TEMPLATE), or by DQAutomation.importModelConstraints from the constraints of an EBX data model (origin EBX_MODEL). DQRuleOccurrenceTrigger: before create, sets the asset from the column, the dimension from the rule type, a name and status NOT_RUN; a condition (XPATH_PREDICATE) rule may be created or changed only by a catalog administrator; after modify, a score typed by hand is recorded as a run, and a change of enabled, criticality, column or asset rolls the scores up again; after delete, the column and asset lose the rule from their score. DQEngine writes score, previousScore, totalRows, failedRows, status, lastRunAt, lastMethod, message and exceptionFile at each run. Run by the data quality service (Run quality rules), by the scheduled task DQRunTask (rules due by their frequency) and after a scan (ON_SCAN, with includeOnScan). No code deletes rules.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./name}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Score, Tickets, Runs. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD. A condition (XPATH_PREDICATE) rule is created or changed by ADMINISTER only (DQRuleOccurrenceTrigger).
+
+**Technical properties.** path `/root/DQRuleOccurrence`; primary key `/id`; record label `${./name}`; record form `CatalogForm`; trigger `DQRuleOccurrenceTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `name` | Name | string | 1..1 |  | maxLength=255 | Name of the rule; set by DQRuleOccurrenceTrigger when empty. Mandatory. |
+| `column` | Column | string | 1..1 |  | Foreign key → /root/Column | The primary data element the rule checks. |
+| `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Set from the column. |
+| `secondaryColumn` | Secondary column | string | 0..1 |  | Foreign key → /root/Column | Reference column (reference check) or the column compared with (comparison). |
+| `template` | Rule template | string | 0..1 |  | Foreign key → /root/DQRuleTemplate | Template the rule was made from (origin TEMPLATE); empty for a rule made by hand. |
+| `dimension` | Dimension | string | 1..1 |  | Foreign key → /root/DQDimension | Dimension of the rule; set from the rule type when empty. Mandatory. |
+| `ruleType` | Rule type | string | 1..1 | `NOT_NULL` | maxLength=40; Values: `NOT_NULL` (Mandatory (not null)), `UNIQUE` (Unique key candidate), `RANGE_CHECK` (Numeric range), `FORMAT_REGEX` (Format / regex), `ENUM_WHITELIST` (Enumeration whitelist), `STRING_MAX_LENGTH` (Maximum string length), `STRING_MIN_LENGTH` (Minimum string length), `REFERENCE_CHECK` (Value exists in a reference column), `CROSS_FIELD` (Comparison with another column), `FRESHNESS` (Date not older than), `XPATH_PREDICATE` (EBX XPath condition), `EXTERNAL` (Measured by an external tool) | What the rule checks: NOT_NULL, UNIQUE, RANGE_CHECK, FORMAT_REGEX, ENUM_WHITELIST, STRING_MAX_LENGTH, STRING_MIN_LENGTH, REFERENCE_CHECK, CROSS_FIELD, FRESHNESS, XPATH_PREDICATE (an EBX XPath condition, created or changed by a catalog administrator only) or EXTERNAL (measured by another tool). Default NOT_NULL. |
+| `expression` | Expression | text | 0..1 |  | maxLength=2000 | Regex for a format, allowed values separated by \| for an enumeration, an EBX XPath condition, or a comparison operator (<, <=, =, !=, >=, >) for a comparison. |
+| `minValue` | Minimum | string | 0..1 |  | maxLength=80 | Lower bound (range), minimum length, or maximum age in days (freshness). |
+| `maxValue` | Maximum | string | 0..1 |  | maxLength=80 | Upper bound (range) or maximum length. |
+| `criticality` | Criticality | string | 1..1 | `MEDIUM` | maxLength=40; Values: `LOW` (Low), `MEDIUM` (Medium), `HIGH` (High), `CRITICAL` (Critical) | LOW, MEDIUM (default), HIGH or CRITICAL; roll-up weight 1, 2, 3, 5. |
+| `target` | Target (%) | int | 1..1 | `95` |  | Score at or above which the rule is GOOD. Default 95. |
+| `acceptable` | Acceptable from (%) | int | 1..1 | `80` |  | Score below which the rule is BAD. Default 80. |
+| `frequency` | Run | string | 1..1 | `DAILY` | maxLength=40; Values: `ON_SCAN` (After every scan), `DAILY` (Daily), `WEEKLY` (Weekly), `MONTHLY` (Monthly), `MANUAL` (On demand) | When the rule runs: ON_SCAN, DAILY (default), WEEKLY, MONTHLY or MANUAL. |
+| `method` | Measured | string | 1..1 | `EBX_EXACT` | maxLength=40; Values: `EBX_EXACT` (Exact, every record in EBX), `PROFILE_ESTIMATE` (Estimated from the profile and samples), `EXTERNAL` (Measured by an external tool), `MANUAL` (Entered by hand) | How the rule is measured: EBX_EXACT (default; every record of a table of this EBX instance), PROFILE_ESTIMATE (from the latest profile), EXTERNAL (score sent by a tool) or MANUAL (typed by hand). An exact rule on a column outside this instance is estimated; lastMethod says what really happened. |
+| `enabled` | Enabled | boolean | 0..1 | `true` |  | Default true. A disabled rule does not run and leaves the roll-ups; a template switches off, never deletes, the rules it no longer applies to. |
+| `origin` | Origin | string | 1..1 | `MANUAL` | maxLength=40; Values: `MANUAL` (Created by hand), `TEMPLATE` (From a template linked to a glossary term), `SUGGESTION` (From an accepted suggestion), `EBX_MODEL` (Enforced by the EBX data model), `IMPORT` (Imported from another tool) | How the rule was created: MANUAL (default), TEMPLATE, SUGGESTION, EBX_MODEL (from a constraint of an EBX data model) or IMPORT. |
+| `externalProvider` | External tool | string | 0..1 |  | maxLength=80 | For example DBT or GREAT_EXPECTATIONS: the tool that sent the score. |
+| `technicalReference` | Technical rule reference | string | 0..1 |  | maxLength=255 | The rule in the tool that measures it (external method). |
+| `score` | Score (%) | decimal | 0..1 |  |  | Latest score. With the manual method, type it here: a run is recorded. |
+| `previousScore` | Previous score (%) | decimal | 0..1 |  |  | Score of the run before the latest. Written by DQEngine; used for the change notification (TrustSettings.dqNotifyChange). |
+| `totalRows` | Rows evaluated | decimal | 0..1 |  |  | Records evaluated by the latest run. |
+| `failedRows` | Rows failed | decimal | 0..1 |  |  | Records that failed the latest run. |
+| `status` | Against target | string | 0..1 | `NOT_RUN` | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | The latest score against the targets: GOOD, ACCEPTABLE, BAD, NOT_RUN (default) or ERROR. Written by DQEngine. |
+| `lastRunAt` | Last run | dateTime | 0..1 |  |  | When the rule last ran. Written by DQEngine; read by DQEngine.due. |
+| `lastMethod` | Last measured | string | 0..1 |  | maxLength=40; Values: `EBX_EXACT` (Exact, every record in EBX), `PROFILE_ESTIMATE` (Estimated from the profile and samples), `EXTERNAL` (Measured by an external tool), `MANUAL` (Entered by hand), `EBX_PARTIAL` (Partial: the first records in EBX only) | How the last run really measured the rule: an exact rule on a column outside this instance is estimated, and a table above the record cap is partial. |
+| `message` | Last message | text | 0..1 |  | maxLength=2000 | What the latest run found, or why it failed (at most 2000 characters). |
+| `runs` | Runs | string | 0..0 |  | Association (inverse of /root/DQRuleRun/occurrence) | Read-only association listing the runs of the rule (inverse of /root/DQRuleRun/occurrence). Computed by EBX, never stored. |
+| `followers` | Followers | string | 0..n |  | Foreign key → /root/Person | Told when the rule turns bad, changes by the notify threshold, or recovers (with the template followers and the asset watchers). |
+| `exceptionFile` | Failed rows file | string | 0..1 |  | maxLength=500 | Written by the latest exact run. |
+| `issues` | Tickets | string | 0..0 |  | Association (inverse of /root/DQIssue/occurrence) | Read-only association listing the tickets of the rule (inverse of /root/DQIssue/occurrence). Computed by EBX, never stored. |
+
+### Table `DQScoreSnapshot` — Data quality score history
+
+*Schema description:* One score a day per column, asset, term, product, domain and scorecard: the trend charts.
+
+**Purpose.** One score a day for each column, asset, glossary term, data product, domain and scorecard: the trend charts of the Data quality tab.
+
+**Life cycle.** Written by DQOperations.snapshot each time DQEngine writes a score: the row of the day for that scope and key is created or replaced. Read by DataQualityPane. Deleted by Retention (dqScoreSnapshotDays or ebx.catalog.retention.activityDays, off unless set), which keeps the newest keepProfileSnapshots rows of each scope and key.
+
+**Identification.** Primary key `/scope` (string, max 20) + `/scopeKey` (string, max 255) + `/day` (date). Record label `${./scope} ${./scopeKey} ${./day}`.
+
+**Form and rights.** No record form is declared: EBX draws its default form. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/DQScoreSnapshot`; primary key `/scope`, `/scopeKey`, `/day`; record label `${./scope} ${./scopeKey} ${./day}`; no record form.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `scope` | Scope | string | 1..1 |  | maxLength=20; Values: `COLUMN` (Column), `ASSET` (Asset), `TERM` (Glossary term), `PRODUCT` (Data product), `DOMAIN` (Domain), `SCORECARD` (Scorecard) | What the score is of: COLUMN, ASSET, TERM, PRODUCT, DOMAIN or SCORECARD. |
+| `scopeKey` | Key | string | 1..1 |  | maxLength=255 | Key of that record. |
+| `day` | Day | date | 1..1 |  |  | Day of the score; one row per scope, key and day. |
+| `score` | Score (%) | decimal | 0..1 |  |  | Score of the day, in percent (the latest written that day). |
+| `status` | Status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Status of the day (GOOD, ACCEPTABLE, BAD, NOT_RUN, ERROR); empty when no rule had a score. |
+| `ruleCount` | Rules | int | 0..1 |  |  | Rules counted in that score. |
+| `dimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | Scores by dimension (JSON), as in dqDimensions. |
+
+### Table `DQIssue` — Data quality tickets
+
+*Schema description:* Remediation tickets: a failing rule assigned to someone, with a due date, until its data is fixed.
+
+**Purpose.** A remediation ticket: a failing rule given to someone to fix, with a due date, until its data is fixed.
+
+**Life cycle.** Opened automatically by DQOperations when TrustSettings.dqAutoTickets is on and a rule falls below its acceptable threshold (origin AUTO), or by an automation rule with openTicket, or by hand (origin MANUAL). DQIssueTrigger fills a ticket made by hand from its rule (asset, column, score, assignee, due date, priority and title when empty) and stamps resolvedAt when it is RESOLVED or WONT_FIX. At each run of the rule DQOperations updates latestScore, sets RECOVERED when the rule is good again and OPEN again when it falls back. Deleted by Retention when closed (dqIssueDays or ebx.catalog.retention.activityDays, off unless set), unless an alert names it.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `#${./id} ${./title}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/DQIssue`; primary key `/id`; record label `#${./id} ${./title}`; record form `CatalogForm`; trigger `DQIssueTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `title` | Title | string | 1..1 |  | maxLength=255 | Title of the ticket: the rule name and the failing count for an automatic ticket, the rule name for one made by hand when empty. Mandatory. |
+| `occurrence` | Rule | string | 1..1 |  | Foreign key → /root/DQRuleOccurrence | The failing rule. Mandatory. |
+| `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Asset of the rule; filled from the rule. |
+| `column` | Column | string | 0..1 |  | Foreign key → /root/Column | Column of the rule; filled from the rule. |
+| `status` | Status | string | 1..1 | `OPEN` | maxLength=40; Values: `OPEN` (Open), `IN_PROGRESS` (In progress), `RECOVERED` (Score recovered, to verify), `RESOLVED` (Resolved), `WONT_FIX` (Won't fix (accepted)) | OPEN (default), IN_PROGRESS, RECOVERED (the score is good again, to verify; set by DQOperations), RESOLVED or WONT_FIX. A RECOVERED ticket goes back to OPEN when the rule fails again. |
+| `priority` | Priority | string | 1..1 | `P3` | maxLength=40; Values: `P1` (P1 - urgent), `P2` (P2 - high), `P3` (P3 - normal), `P4` (P4 - low) | P1 to P4 (default P3), from the criticality of the rule: CRITICAL P1, HIGH P2, MEDIUM P3, LOW P4. |
+| `assignee` | Assigned to | string | 0..1 |  | Foreign key → /root/Person | Who fixes the data. |
+| `origin` | Opened | string | 0..1 | `MANUAL` | maxLength=40; Values: `AUTO` (Automatically (rule below acceptable)), `MANUAL` (By hand) | AUTO (opened by the module) or MANUAL (default). |
+| `openedBy` | Opened by | string | 0..1 |  | maxLength=120 | Who opened the ticket: the login, or data-catalog for a ticket the module opened. |
+| `openedAt` | Opened at | dateTime | 0..1 |  |  | When the ticket was opened. |
+| `dueDate` | Due | date | 0..1 |  |  | Due date: the opening day plus TrustSettings.dqTicketDueDays (default 5). |
+| `scoreAtOpen` | Score when opened (%) | decimal | 0..1 |  |  | Score of the rule when the ticket was opened. |
+| `failedAtOpen` | Failing rows when opened | decimal | 0..1 |  |  | Failing records when the ticket was opened. |
+| `latestScore` | Latest score (%) | decimal | 0..1 |  |  | Score of the latest run of the rule; updated by DQOperations at each run. |
+| `description` | Description | text | 0..1 |  | maxLength=4000 | What is wrong, in words. |
+| `resolution` | Resolution | text | 0..1 |  | maxLength=4000 | What was done. |
+| `resolvedAt` | Resolved at | dateTime | 0..1 |  |  | When the ticket was RESOLVED or closed as WONT_FIX; stamped by DQIssueTrigger, cleared if it is reopened. |
+
+### Table `DQScorecard` — Data quality scorecards
+
+*Schema description:* A named set of rules across tables, terms and products, with its score and trend: a report for a regulation, a project or a team.
+
+**Purpose.** A named set of rules across assets, glossary terms and single rules, with its score and trend: a report for a regulation, a project or a team.
+
+**Life cycle.** Written by stewards. DQScorecardTrigger scores the scorecard as soon as it is saved (DQEngine.scoreScorecard); DQEngine scores it again when its rules run. No code creates or deletes scorecards.
+
+**Identification.** Primary key `/code` (string, max 80). Record label `${./name}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/DQScorecard`; primary key `/code`; record label `${./name}`; record form `CatalogForm`; trigger `DQScorecardTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `code` | Code | string | 1..1 |  | maxLength=80 | Identifier of the scorecard. Mandatory. |
+| `name` | Name | string | 1..1 |  | maxLength=200 | Name of the scorecard. Mandatory. |
+| `description` | Description | text | 0..1 |  | maxLength=4000 | What the scorecard reports on. |
+| `owner` | Owner | string | 0..1 |  | Foreign key → /root/Person | Who answers for this scorecard. |
+| `assets` | Assets | string | 0..n |  | Foreign key → /root/Asset | Every rule of these assets counts. |
+| `glossaryTerms` | Glossary terms | string | 0..n |  | Foreign key → /root/GlossaryTerm | Every rule on a column carrying one of these terms counts. |
+| `rules` | Rules | string | 0..n |  | Foreign key → /root/DQRuleOccurrence | Rules added one by one. |
+| `dqScore` | Data quality score (%) | decimal | 0..1 |  |  | Weighted average of the latest scores of the quality rules of this scorecard (criticality weights: low 1, medium 2, high 3, critical 5). Empty: no rule has run. |
+| `dqStatus` | Data quality status | string | 0..1 |  | maxLength=40; Values: `GOOD` (Good (meets target)), `ACCEPTABLE` (Acceptable (below target)), `BAD` (Bad (below acceptable)), `NOT_RUN` (Not run yet), `ERROR` (Could not run) | Worst status of its rules that matter: BAD if a high or critical rule is below its acceptable threshold. |
+| `dqRuleCount` | Quality rules | int | 0..1 |  |  | Number of rules with a score that the roll-up counted. Written by DQEngine with the score; 0 when no rule has a score. |
+| `dqDimensions` | Scores by dimension (JSON) | text | 0..1 |  | maxLength=4000 | {"COMPLETENESS": 98.5, ...}: written with the score. |
+| `dqUpdatedAt` | Quality score updated at | dateTime | 0..1 |  |  | When DQEngine last wrote the score. Each write also writes the score of the day in DQScoreSnapshot. |
+
+### Table `AssetVolumeSnapshot` — Volume and freshness readings
+
+*Schema description:* Daily row count and last update of each asset: the history data observability learns its expected ranges from.
+
+**Purpose.** The daily row count and last update of each asset: the history from which the volume and freshness watch learns what to expect.
+
+**Life cycle.** Written by DQObservability when the watch is on (TrustSettings.obsEnabled): the scheduled task DQRunTask observes every asset once a day (up to 1000), and the data quality service can check one asset. One row per asset and day; anomaly marks a reading outside the expected band. A steward's answer Expected to a volume alert marks the reading as a new baseline (DQObservability.learn, called by AlertTrigger). Deleted by Retention (assetVolumeSnapshotDays or ebx.catalog.retention.activityDays, off unless set), which keeps the newest keepProfileSnapshots readings of each asset.
+
+**Identification.** Primary key `/asset` (string) + `/day` (date). Record label `${./asset} ${./day}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/AssetVolumeSnapshot`; primary key `/asset`, `/day`; record label `${./asset} ${./day}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | The asset read. |
+| `day` | Day | date | 1..1 |  |  | Day of the reading; one row per asset and day. |
+| `rowCount` | Rows | decimal | 0..1 |  |  | Row count read that day. |
+| `lastUpdatedAt` | Data last updated | dateTime | 0..1 |  |  | When the data of the asset was last updated, as far as the catalog knows. |
+| `origin` | Read from | string | 0..1 |  | maxLength=40; Values: `EBX_EXACT` (EBX table (exact)), `PROFILE` (Profile), `SCAN` (Scan) | Where the reading came from: EBX_EXACT (counted in a table of this EBX instance), PROFILE (the latest profile) or SCAN (the row count of the last scan). |
+| `anomaly` | Anomaly | boolean | 0..1 | `false` |  | true when the reading was outside the expected band. Default false. |
+| `baseline` | New level confirmed | boolean | 0..1 | `false` |  | A steward answered Expected to the volume alert of that day: the expected range is learned again from this reading. |
+
+### Table `PipelineGateCheck` — Pipeline gate checks
+
+*Schema description:* Every time a pipeline asked the catalog whether it may run on an asset, and what it was told.
+
+**Purpose.** The log of the questions pipelines asked the catalog before running on an asset (GET /v1/gate), and the answer they got.
+
+**Life cycle.** Written by PipelineGate, with all privileges, when the answer is new or the last check of the same asset and job is older than -Debx.catalog.gate.recordMinutes (default 15). Read by the Gate checks tab of the asset and the Data quality tab. Deleted by Retention (pipelineGateCheckDays or ebx.catalog.retention.activityDays, off unless set).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./asset} ${./checkedAt}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/PipelineGateCheck`; primary key `/id`; record label `${./asset} ${./checkedAt}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `asset` | Asset | string | 1..1 |  | Foreign key → /root/Asset | Asset the pipeline asked about. |
+| `job` | Pipeline or job | string | 0..1 |  | maxLength=255 | Pipeline or job named in the question (parameter job), at most 255 characters. |
+| `checkedAt` | Checked at | dateTime | 1..1 |  |  | When the question was answered. |
+| `verdict` | Verdict | string | 1..1 |  | maxLength=40; Values: `PASS` (Pass), `WARN` (Pass with warnings), `BLOCK` (Blocked) | PASS, WARN (pass with reasons) or BLOCK. |
+| `mode` | Gate mode | string | 0..1 |  | maxLength=40; Values: `OFF` (Off (always pass)), `WARN` (Warn (pass, with the reasons)), `BLOCK` (Block (stop the pipeline)) | Gate mode of the asset at that time: OFF, WARN or BLOCK. |
+| `score` | Quality score (%) | decimal | 0..1 |  |  | Data quality score of the asset at that time. |
+| `reasons` | Reasons | text | 0..1 |  | maxLength=4000 | Why the verdict is not PASS: the rules below acceptable, open anomalies. |
+| `caller` | Asked by | string | 0..1 |  | maxLength=120 | Login of the caller, at most 120 characters. |
+
+### Table `MetadataPush` — Pushes to platforms
+
+*Schema description:* Catalog metadata to write back to a platform: prepared by one steward and approved by another, with its SQL. The catalog does not run it; the statuses Applied and Failed and the fields Applied at and Result are not used yet.
+
+**Purpose.** Catalog metadata to write back to a platform (descriptions and classifications as comments, platform tags, masking or column access for a role), prepared by one steward and approved by another, with its SQL. The catalog never runs the SQL.
+
+**Life cycle.** Prepared by MetadataPushes (catalog tools service Prepare a push to the platform, or an automation rule with preparePush): status DRAFT, the SQL built for the source's platform (at most 200,000 characters). MetadataPushTrigger: a push is always created as a DRAFT of the person who creates it; status, approval and result change only through the Approve and Reject actions (MetadataPushes.decide), which refuse the person who prepared the push and, for a push of an automation rule, the person who last edited that rule; a change of the SQL by hand makes the editor its author and sends it back to DRAFT. Nothing sets APPLIED or FAILED, appliedAt or result. No code deletes pushes.
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./title}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD. Status and approval change only through the Approve and Reject actions, never by the person who prepared the push (MetadataPushTrigger).
+
+**Technical properties.** path `/root/MetadataPush`; primary key `/id`; record label `${./title}`; record form `CatalogForm`; trigger `MetadataPushTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `title` | Title | string | 1..1 |  | maxLength=255 | Title of the push, built from the source label and what is written. Mandatory. |
+| `source` | Platform (source) | string | 1..1 |  | Foreign key → /root/Source | The platform the SQL is for. Mandatory. |
+| `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Empty: every asset of the source. |
+| `kinds` | What is written | string | 0..n |  | maxLength=40; Values: `DESCRIPTIONS` (Descriptions, terms and classification as comments), `TAGS` (Classification as platform tags), `ACCESS` (Masking or column access for a role) | What the push writes: DESCRIPTIONS (descriptions, terms and classification as comments), TAGS (classification as platform tags), ACCESS (masking or column access for a role). |
+| `role` | Role | string | 0..1 |  | maxLength=120 | The platform role whose access is restricted (ACCESS). |
+| `status` | Status | string | 1..1 | `DRAFT` | maxLength=40; Values: `DRAFT` (To approve), `APPROVED` (Approved, to apply), `APPLIED` (Applied on the platform), `FAILED` (Failed on the platform), `REJECTED` (Rejected) | DRAFT (default), APPROVED or REJECTED, set by the Approve and Reject actions only. APPLIED and FAILED are never set: the catalog does not run the SQL. |
+| `origin` | Prepared | string | 0..1 | `MANUAL` | maxLength=40; Values: `MANUAL` (By hand), `AUTOMATION` (By an automation rule) | MANUAL (default) or AUTOMATION (prepared by an automation rule). |
+| `automationRule` | Automation rule | string | 0..1 |  | Foreign key → /root/AutomationRule | The automation rule that prepared the push. |
+| `statements` | Statements | int | 0..1 |  |  | Number of SQL statements in sqlText; recomputed when the SQL is changed by hand. |
+| `sqlText` | SQL | text | 0..1 |  | maxLength=200000 | The SQL to run on the platform, one statement per line. A change by hand makes the editor the author and puts the push back to DRAFT. |
+| `preparedBy` | Prepared by | string | 0..1 |  | maxLength=120 | Who prepared the push (or changed its SQL last). |
+| `preparedAt` | Prepared at | dateTime | 0..1 |  |  | When. |
+| `approvedBy` | Decided by | string | 0..1 |  | maxLength=120 | Who approved or rejected the push: never who prepared it. |
+| `approvedAt` | Decided at | dateTime | 0..1 |  |  | When the push was approved or rejected. |
+| `appliedAt` | Applied at | dateTime | 0..1 |  |  | Not written by any code. |
+| `result` | Result | text | 0..1 |  | maxLength=8000 | Not written by any code. |
+
+### Table `AutomationRule` — Automation rules
+
+*Schema description:* When something happens in the catalog and the conditions match, the catalog acts: notify, open a ticket, set the pipeline gate, prepare a push to the platform.
+
+**Purpose.** When something happens in the catalog and the conditions match, the catalog acts: it notifies people, opens a ticket, sets the pipeline gate of the asset or prepares a push to the platform.
+
+**Life cycle.** Written by stewards. AutomationRuleTrigger records who last changed the rule by hand (editedBy). Automation fires the active rules on six events and writes fireCount and lastFiredAt; a firing does not start another firing. Two example rules, inactive, are created at startup only with -Debx.catalog.seedAutomationExamples=true (DQSeed.automationRules), and are not created again once deleted. No code deletes rules.
+
+**Identification.** Primary key `/code` (string, max 80). Record label `${./name}`.
+
+**Default data.** None by default. With -Debx.catalog.seedAutomationExamples=true: CONFIDENTIAL_TO_PLATFORM (a column classified CONFIDENTIAL or RESTRICTED: notify the owners and prepare a push of descriptions, plus ACCESS for the role of -Debx.catalog.push.role when it is set) and CRITICAL_RULE_BLOCKS (a HIGH or CRITICAL rule falls below acceptable: notify the owners and set the gate to BLOCK). Both inactive.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Firings. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with STEWARD, deleted with STEWARD.
+
+**Technical properties.** path `/root/AutomationRule`; primary key `/code`; record label `${./name}`; record form `CatalogForm`; trigger `AutomationRuleTrigger`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `code` | Code | string | 1..1 |  | maxLength=80 | Identifier of the rule. Mandatory. |
+| `name` | Name | string | 1..1 |  | maxLength=200 | Name of the rule. |
+| `active` | Active | boolean | 0..1 | `true` |  | Only active rules fire. |
+| `description` | Description | text | 0..1 |  | maxLength=4000 | What the rule does, in words. |
+| `event` | When | string | 1..1 |  | maxLength=40; Values: `COLUMN_CLASSIFIED` (A column is classified), `COLUMN_TERM_LINKED` (A column gets a glossary term), `DQ_RULE_BAD` (A quality rule falls below acceptable), `DQ_RULE_RECOVERED` (A quality rule recovers), `ANOMALY_RAISED` (A volume or freshness anomaly is raised), `GATE_BLOCKED` (A pipeline gate blocks) | What makes the rule fire: COLUMN_CLASSIFIED, COLUMN_TERM_LINKED, DQ_RULE_BAD, DQ_RULE_RECOVERED, ANOMALY_RAISED or GATE_BLOCKED. |
+| `ifSensitivity` | If the classification is | string | 0..n |  | maxLength=40; Values: `PUBLIC` (Public), `INTERNAL` (Internal), `CONFIDENTIAL` (Confidential), `RESTRICTED` (Restricted) | Condition: the sensitivity of the column (or asset) is one of these. |
+| `ifGlossaryTerms` | If the glossary term is | string | 0..n |  | Foreign key → /root/GlossaryTerm | Condition: the column carries one of these glossary terms. |
+| `ifDomain` | If the domain is | string | 0..1 |  | Foreign key → /root/Domain | Condition: the asset belongs to this domain. |
+| `ifMinCriticality` | If the rule is at least | string | 0..1 |  | maxLength=40; Values: `LOW` (Low), `MEDIUM` (Medium), `HIGH` (High), `CRITICAL` (Critical) | Condition on quality events: the rule is at least this critical. |
+| `notify` | Notify | string | 0..n |  | Foreign key → /root/Person | People told when the rule fires. |
+| `notifyOwners` | Notify the owner and steward of the asset | boolean | 0..1 | `false` |  | Also tell the owner and steward of the asset. |
+| `openTicket` | Open a quality ticket | boolean | 0..1 | `false` |  | Open a data quality ticket for the failing rule. |
+| `setGate` | Set the pipeline gate to | string | 0..1 |  | maxLength=40; Values: `OFF` (Off (always pass)), `WARN` (Warn (pass, with the reasons)), `BLOCK` (Block (stop the pipeline)) | Set the gate mode of the asset (OFF, WARN or BLOCK). |
+| `preparePush` | Prepare a push to the platform | string | 0..n |  | maxLength=40; Values: `DESCRIPTIONS` (Descriptions, terms and classification as comments), `TAGS` (Classification as platform tags), `ACCESS` (Masking or column access for a role) | Prepare a push to the platform of these kinds (DESCRIPTIONS, TAGS, ACCESS); it waits for the approval of another steward. |
+| `pushRole` | Role for the push | string | 0..1 |  | maxLength=120 | Platform role an ACCESS push restricts. |
+| `fireCount` | Fired | int | 0..1 | `0` |  | How many times the rule fired. Written by Automation. |
+| `lastFiredAt` | Last fired | dateTime | 0..1 |  |  | When it last fired. Written by Automation. |
+| `editedBy` | Last edited by | string | 0..1 |  | maxLength=120 | Who last changed this rule by hand (firing it does not count). They may not approve a push the rule prepares. |
+| `owner` | Owner | string | 0..1 |  | Foreign key → /root/Person | Who answers for this rule. |
+
+### Table `AutomationRun` — Automation log
+
+*Schema description:* Every time an automation rule fired: on what, and what it did.
+
+**Purpose.** The log of every firing of an automation rule: on what, and what it did.
+
+**Life cycle.** Written by Automation, with all privileges, one row per firing (outcome DONE, PARTLY or FAILED). Deleted by Retention (automationRunDays or ebx.catalog.retention.activityDays, off unless set).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./rule} ${./firedAt}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/AutomationRun`; primary key `/id`; record label `${./rule} ${./firedAt}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `rule` | Rule | string | 1..1 |  | Foreign key → /root/AutomationRule | The rule that fired. |
+| `event` | Event | string | 0..1 |  | maxLength=40; Values: `COLUMN_CLASSIFIED` (A column is classified), `COLUMN_TERM_LINKED` (A column gets a glossary term), `DQ_RULE_BAD` (A quality rule falls below acceptable), `DQ_RULE_RECOVERED` (A quality rule recovers), `ANOMALY_RAISED` (A volume or freshness anomaly is raised), `GATE_BLOCKED` (A pipeline gate blocks) | The event that made it fire. |
+| `firedAt` | Fired at | dateTime | 1..1 |  |  | When. |
+| `asset` | Asset | string | 0..1 |  | Foreign key → /root/Asset | Asset of the event. |
+| `column` | Column | string | 0..1 |  | Foreign key → /root/Column | Column of the event, when there is one. |
+| `subject` | About | string | 0..1 |  | maxLength=500 | What the event was about, in words (at most 500 characters). |
+| `actions` | What it did | text | 0..1 |  | maxLength=4000 | What the rule did, one line per action (at most 4000 characters). |
+| `outcome` | Outcome | string | 0..1 |  | maxLength=40; Values: `DONE` (Done), `PARTLY` (Partly done), `FAILED` (Failed) | DONE, PARTLY (some actions failed) or FAILED. |
+
+### Table `SavedSearch` — Saved searches
+
+*Schema description:* A catalog search kept by a user, to run again or to feed a dashboard widget.
+
+**Purpose.** A catalog search a user kept, to run it again or to feed a widget of their dashboard.
+
+**Life cycle.** Written by SearchViews through POST /v1/searches (the search page) and deleted through DELETE /v1/searches/{id}, by its owner only. Each user sees their own searches and the shared ones (OwnRowsAccessRule).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./name}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/SavedSearch`; primary key `/id`; record label `${./name}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `name` | Name | string | 1..1 |  | maxLength=200 | Name the user gave the search (at most 200 characters). |
+| `query` | Query | text | 1..1 |  | maxLength=4000 | The search text, in the syntax of the search page (at most 4000 characters). |
+| `owner` | Owner (login) | string | 0..1 |  | maxLength=120 | Login of the user who saved it. |
+| `shared` | Shared with everyone | boolean | 0..1 | `false` |  | Whether every catalog user sees it. |
+| `createdAt` | Created on | dateTime | 0..1 |  |  | When it was saved. |
+
+### Table `DashboardWidget` — Dashboard widgets
+
+*Schema description:* A widget on a user's catalog dashboard.
+
+**Purpose.** One widget of a user's catalog dashboard (CatalogDashboard).
+
+**Life cycle.** Written by SearchViews through POST /v1/dashboard/widgets and deleted through DELETE /v1/dashboard/widgets/{id}, by its owner only. A COUNT, LIST or BREAKDOWN widget must be built on a saved search of the owner or a shared one. Each user sees their own widgets (OwnRowsAccessRule). When a user has none, the dashboard shows three starter widgets that are not stored (what waits for me, data quality, certified assets).
+
+**Identification.** Primary key `/id` (auto-increment int). Record label `${./title}`.
+
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields only. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+
+**Technical properties.** path `/root/DashboardWidget`; primary key `/id`; record label `${./title}`; record form `CatalogForm`.
+
+| Attribute | Label | Type | Card. | Default | Constraints | Definition |
+|---|---|---|---|---|---|---|
+| `id` | Id | id (int) | 1..1 |  | autoIncrement | Technical key assigned by EBX (auto-increment). |
+| `owner` | Owner (login) | string | 0..1 |  | maxLength=120 | Login of the user whose dashboard it is. |
+| `title` | Title | string | 1..1 |  | maxLength=200 | Title of the widget (at most 200 characters). |
+| `kind` | Shows | string | 1..1 | `COUNT` | maxLength=40; Values: `COUNT` (A count), `LIST` (A list), `BREAKDOWN` (A breakdown by a field), `DQ` (Data quality scores), `PENDING` (What waits for me) | COUNT, LIST, BREAKDOWN (by a field), DQ (data quality scores) or PENDING (what waits for me). Default COUNT. |
+| `search` | Saved search | string | 0..1 |  | Foreign key → /root/SavedSearch | Saved search the widget is built on (COUNT, LIST, BREAKDOWN). |
+| `breakdownBy` | Breakdown by | string | 0..1 |  | maxLength=40; Values: `kind` (Kind), `domain` (Domain), `sensitivity` (Classification), `source` (Source), `dqStatus` (Quality status), `certified` (Certified) | Field of a BREAKDOWN widget: kind, domain, sensitivity, source, dqStatus or certified. |
+| `position` | Position | int | 0..1 | `0` |  | Order on the dashboard. |
+| `width` | Width | string | 0..1 | `1` | maxLength=40; Values: `1` (One column), `2` (Two columns), `3` (Full width) | 1 (one column, default), 2 or 3 (full width). |
+
+---
+
 ## 5. Known gaps and documentation discrepancies
 
 Points where the handover guides and the code disagree, or where a feature is incomplete.
+
+*Note for 1.6.0:* items 1 to 34 and the tables of 5.2 were recorded on revision `34913fb` (2026-09-14) against the guides
+of that date; the guide sections they cite (GUIDE, USER-GUIDE, README lots) have been rewritten since, so a cited section
+number may no longer match. For 1.6.0 only the points marked *1.6.0* were checked again against the code; the others
+were not re-checked.
 
 ### 5.1 Catalog engine: scanning, profiling, lineage, classification, governance
 #### 5.1.1 Documentation versus code
@@ -2953,7 +4277,7 @@ Points where the handover guides and the code disagree, or where a feature is in
 17. **`TagSuggestionTrigger`**: `handleBeforeModify` and `handleAfterModify` ignore the `enabled` property. Only `handleAfterCreate` honours it.
 18. **`SourceTrigger`** does not check `Source.active` (flows are created for an inactive source on create). A change of `grantSql` or `revokeSql` does not update the `sql` input of an existing access flow, and a change of `active` is not watched.
 19. **`CatalogFlows.syncInput`** *creates* a `schemas` input on usage, lineage and jobs flows that were created without one (non-BI usage and lineage). The creation code deliberately omitted it.
-20. **`AccessRevocationTask`** launches a new revocation workflow at every run for every request still GRANTED past `revokeAt`, with no guard against an instance already running.
+20. **`AccessRevocationTask`** launches a new revocation workflow at every run for every request still GRANTED past `revokeAt`, with no guard against an instance already running. *1.6.0: corrected.* A launch is stamped on the request (`revocationLaunchedAt`); while the request stays GRANTED it is launched again only after the task property `retryMinutes` (default one day).
 21. **`Tagging` name hints are substring matches** on short tokens (`tel`, `pay`, `pan`, `rib`, `nom`, `rue`, `zip`, `mail`, `city`, `secu`, `dob`). They yield NAME suggestions on unrelated names (for example "hotel_id", "company", "nominal", "attribute"), all PENDING with confidence 60.
 22. **Language-model queueing** happens only when no candidate at all was found. A column whose candidates were all filtered out by `write` (open suggestion or remembered rejection) is not queued.
 23. **`LlmTagging.run` write procedure** runs without `setAllPrivileges`, unlike the other background procedures. It relies on the permissions of the module system session or of the calling user.
@@ -2967,44 +4291,53 @@ Points where the handover guides and the code disagree, or where a feature is in
 
 #### 5.1.3 Unwritten or unused model and code elements
 
-31. No backend code writes these fields:
-    - Source: `lastScanAt`, `lastScanStatus` (other than NEVER), `lastScanMessage`;
-    - Alert: `sentAt`, `acknowledgedBy`, `acknowledgedAt`, statuses FAILED and ACKNOWLEDGED;
+31. No backend code writes these fields (*1.6.0: list checked again*):
+    - Source: `lastScanMessage` (`lastScanAt` and `lastScanStatus` are written by the scan flow in Connectors, as the
+      comment of `SourceTrigger` says; the catalog reacts to the change, section 2.14);
+    - Alert: `sentAt`; status FAILED; kinds METADATA_PUSH, SCHEMA_CHANGE and OTHER (ACKNOWLEDGED, `acknowledgedBy` and
+      `acknowledgedAt` are written since September: see the table Alert);
     - AccessRequest: `grantRunId`;
     - ProfileSnapshot: `stdDev`, `runId`;
-    - Asset: `tags`; Asset and Column: DEPRECATED and DELETED statuses;
+    - Asset: `tags`, `scanConfidence`, `scanRationale` (Asset DEPRECATED is now written by a rejected onboarding,
+      `CatalogCuration`; Column DELETED by `ColumnPresence.sweep`);
+    - Column: `sampleFilled`, `sampleExample`, `lastTagSyncAt`, `tagSyncStatus`;
     - LineageEdge: origins DBT and MANUAL; TagSuggestion: origin MANUAL;
-    - Alert kinds SCHEMA_CHANGE and OTHER (these only come from the demo scripts).
+    - GlossaryTerm: `termType`, `formula`, `unit`; Source: `dbtManifestUrl`, `dbtManifestFetchedAt`;
+    - TrustSettings: the weight and threshold fields (the stored trust score uses fixed points, section 2.9);
+    - MetadataPush: `appliedAt`, `result`, statuses APPLIED and FAILED (a push is prepared and approved, never applied
+      by the module);
+    - DQRuleRun: `failureSamples` (kept for old rows; new runs write `failedKeys`).
 32. `CatalogFlows.flowIds` is dead code, and `CatalogFlows.platformFlows(…)` without an operations set (the 6-argument overload) is unused within scope.
 33. `GovernanceSettings.notifyExternal` is read into `Stewardship.Settings` but only used outside this scope (`AccessRouteBean`).
-34. **Status per GUIDE §1 and §8**: The access-revocation schedule must be registered by hand. Data-product output ports (§8.1) are design only.
+34. **Status per GUIDE §1 and §8**: The access-revocation schedule must be registered by hand. Data-product output ports (§8.1) are design only. *1.6.0:* output ports exist (table `OutputPort`, process `PORT_PUBLISH`, workflow `CatalogPortPublish`, section 3.8).
+35. *1.6.0:* two schema descriptions contradict the code: `AssetView` (rows are written only with `-Debx.catalog.usage.recordViews=true`, one per user, asset and day) and `AssetAuditLog` (13 audited fields and a CREATE row, no DELETE row, no screen reads it). The table sections of chapter 4 give the code's behaviour.
 
 ### 5.2 User interface, workflows, REST API and tooling
 #### 5.2.1 Documentation vs code
 
 | Topic | Documentation | Code |
 |---|---|---|
-| Perspective sections | USER-GUIDE §2: four sections (Marketplace, Catalog, Governance, Pipelines), Governance = 5 items | `DataMarketplace.json` has five sections (a **Workflow** section first) and Governance has 8 items (adds Tagging settings, People, Governance settings) |
+| Perspective sections | USER-GUIDE §2: four sections (Marketplace, Catalog, Governance, Pipelines), Governance = 5 items | *1.6.0:* eight sections (Workflow, Marketplace, Catalog, Quality and observability, Data quality, Governance, Pipelines, Settings), 59 menu items, installed by the module at start-up (section 3.9) |
 | Reviewing tag suggestions | USER-GUIDE §7: open a suggestion and set its status by hand; `form.rel.suggestions.help` says "accept or reject them from the suggestion record" | The `TagReview` service (bulk decisions, LLM panel) and the `CatalogTagReview` workflow are the intended path since lot 14; the guide and the help text were not updated |
 | Tag review routing | `TagReviews` Javadoc and README lot 14: steward else owner "when that is an EBX user, else to the administrators" | Since lot 17: asset steward → asset owner → domain steward → domain owner, role offering and governance profile (`Stewardship`) |
 | Access request flow | USER-GUIDE §6: the reviewer finds the task in the inbox | Also role offering, governance stand-in and signed approval links (not mentioned in the user guide) |
 | Stylesheets | GUIDE §5.1 lists `marketplace`, `record-form`, `explorer` css | `tag-review.css` also exists |
-| `module.xml` | GUIDE §5.1: "the AccessRequestStatusBean declaration" | Four beans declared |
-| REST resources | GUIDE §5.1: `rest/{CatalogRestApplication, CatalogResource}` `/openlineage` | Also `ApprovalResource` and `/tagging/llm`, `/tagging/reviews` |
-| Workflow models | GUIDE §5.1 / §5.4: "the three workflow models" | Five models (`CatalogSample`, `CatalogTagReview` added) |
+| `module.xml` | GUIDE §5.1: "the AccessRequestStatusBean declaration" | *1.6.0:* five beans and one AJAX component (section 3.1.1) |
+| REST resources | GUIDE §5.1: `rest/{CatalogRestApplication, CatalogResource}` `/openlineage` | *1.6.0:* `CatalogResource`, `ApprovalResource`, the MCP endpoint and the `CsrfGuard` filter (sections 3.6, 3.7) |
+| Workflow models | GUIDE §5.1 / §5.4: "the three workflow models" | *1.6.0:* six models (`CatalogPortPublish` added, section 3.8) |
 | UI class list | GUIDE §5.1 omits `TagReviewUserService`, `TagReviewServiceDeclaration` | Present |
-| Record forms count | README lot 12: CatalogForm declared on the 15 tables | 18 `recordForm` declarations; 17 layouts (`TaggingSettings` has none and shows only "Other fields") |
+| Record forms count | README lot 12: CatalogForm declared on the 15 tables | *1.6.0:* 41 `recordForm` declarations on 44 tables; 31 layouts (section 3.3.1) |
 | Companion material location | GUIDE §5.1/§5.5: a local folder outside the repository | Shipped in the repository under `tools/` |
 | Approval page | Label "Comment (required to refuse)" | No server-side check: a refusal without comment is accepted |
 | Marketplace duration | Modal `max=730` | Server enforces only ≥ 1 |
 | "View my requests" | Link label | Opens the whole `AccessRequest` table, not filtered on the user |
-| Config kit | GUIDE §5.5: `--export` captures tags, domains and glossary | Also exports `Person`; `catalog-config.json` contains only Tag and Domain, so domain owners must already exist as People |
+| Config kit | GUIDE §5.5: `--export` captures tags, domains and glossary | Also exports `Person`; *1.6.0:* `catalog-config.json` holds Tag, Domain and GlossaryTerm, and is packaged with the module (section 3.10.1) |
 
 #### 5.2.2 Code-level observations
 
 - `MarketplaceUserService.number` returns 999 for a missing number; the marketplace shows a trust badge of 999 ("high")
-  for a record with no score (the explorer handles 999, the marketplace does not). Trust scores are computed
-  functions, so this should only happen if the function returns null.
+  for a record with no score (the explorer handles 999, the marketplace does not). *1.6.0:* trust scores are stored
+  (section 2.9); a record never scored yet has none until its first computation. Not re-checked in the marketplace code.
 - Source explorer calls `script(pWriter, "platform")`: the sessionStorage handoff looks for `platform`, which no button
   sets; only the asset explorer's `source` handoff is used. The `data-jump-source` handler has no emitting element
   (dead code).
@@ -3031,28 +4364,6 @@ Points where the handover guides and the code disagree, or where a feature is in
 - Approval links are a bearer secret; GUIDE §3.14 recommends keeping them off while the alert channel is a shared chat
   webhook (the demo default).
 - Data products published as a whole (contract, output ports, per-port access requests, port chips on marketplace
-  cards): design only (GUIDE §8.1), nothing in the UI code.
-
-## Gone columns (2026-10-17)
-
-A scan only upserts, so a column the source no longer has used to stay in `/root/Column` as if present (for instance a CSV first
-scanned with the wrong separator: the merged column `card_number,civilite,...` stayed next to the 13 real ones, and the MDM
-Factory planned it as an empty landing field).
-
-- **Asset.columnsComplete** (boolean) and **Asset.columnsScannedAt** (dateTime): written by the scan flow (rules above) from the
-  `columnsComplete` and `scannedAt` of the connector's table document. `columnsComplete` is true only when that scan re-read ALL
-  the columns of the asset (today: the file connectors, for a file really read, without error, below the 200-field cap and
-  within `columnsMax`). Empty or false: the columns of the asset are never marked gone.
-- **Column.goneSince** (dateTime): empty = present. Set by `ColumnPresence.sweep`, called by `SourceTrigger` when the source's
-  `lastScanAt` changes (Connectors writes `lastScanAt` / `lastScanStatus` once the whole run is over) and `lastScanStatus` is
-  `OK` (PARTIAL and ERROR never mark). For each asset of the source with `columnsComplete = true`, a column whose `lastSeen` is
-  older than `columnsScannedAt` gets `goneSince = columnsScannedAt` and `status = DELETED` ("Deleted at source", which
-  `describe_asset`, the data contract and the MDM Factory's `CatalogReader` already skip). Nothing is deleted: glossary term,
-  tags, description and lineage stay on the row. A column without any `lastSeen` is not judged.
-- **Come back**: `ColumnTrigger` clears `goneSince` (and restores `status = ACTIVE` when it was DELETED) when a scan writes a
-  `lastSeen` later than the mark; the scan flow writes `status = ACTIVE` on every pass anyway.
-- **Consumers**: skip a column when `status = DELETED` (already the rule) or `goneSince` is not empty; Java: `ColumnPresence.isGone(row)`.
-- **Model change, restart**: `Asset.columnsComplete`, `Asset.columnsScannedAt` and `Column.goneSince` are new fields of the
-  module XSD `DataCatalog.xsd` (additive evolution): they need a Tomcat restart. The two scan rules are added to existing scan flows
-  by the same start (flow edit) or by saving the source.
-- Test: `ColumnPresenceTest`, and the flow assertions of `ConnectorsContractClientTest`.
+  cards): design only (GUIDE §8.1), nothing in the UI code. *1.6.0:* output ports, their contract and their
+  publication exist (sections 3.7.1, 3.8, tables `DataProduct` and `OutputPort`); per-port access requests and
+  marketplace port chips were not re-checked.
