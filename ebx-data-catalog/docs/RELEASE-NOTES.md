@@ -1,9 +1,16 @@
 # ebx-data-catalog — release notes
 
 One section per version, newest first. For each change that a user or an operator can see: what you see, and what to do. How to move an
-installation is in [UPGRADE.md](UPGRADE.md) (section 3.14 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
+installation is in [UPGRADE.md](UPGRADE.md) (section 3.15 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
 package built by `tools/package.sh` also carries a `RELEASE-NOTES.md` generated from the git log; this file is the one written by hand.
-Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13 and 1.5.0 by 3.14.
+Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14 and 1.5.1 by 3.15.
+
+## 1.5.1 (2026-12-02)
+
+The code, the data model, the workflow models and the settings of 1.5.0, unchanged: only these notes and UPGRADE.md section 3.15
+differ. 1.5.1 is the number under which the 1.5.0 content is published in the public repository `on-ebx/ebx-data-catalog`, where
+the tag `v1.5.0` points at an earlier commit (the 1.4.5 content) and cannot be moved. **What to do:** on an installation that runs
+1.5.0, nothing (replacing the war changes only the version shown). From 1.4.5 or earlier, follow UPGRADE.md section 3.14, as for 1.5.0.
 
 ## 1.5.0 (2026-12-01)
 

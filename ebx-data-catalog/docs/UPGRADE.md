@@ -540,6 +540,12 @@ What was written meanwhile in the new tables (rules, scores, tickets, pushes, sa
 section 6 gives what EBX documents for a model that returns to a previous state and comes back. For a clean way back, restore the
 backup taken before the upgrade (section 4).
 
+### 3.15 From 1.5.0 to 1.5.1: no change in the module
+
+1.5.1 carries the code, data model, workflow models and settings of 1.5.0; only the release notes and this guide differ. Replacing
+the war of a 1.5.0 installation changes the version shown on the About page and in `/rest/v1/status`, nothing else. Rollback: put
+the 1.5.0 war back. From 1.4.5 or earlier, section 3.14 applies as written.
+
 ## 4. What to back up first
 
 There is no export of its own in the module. Use what EBX offers, in this order of strength:
