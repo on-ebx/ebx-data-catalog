@@ -853,7 +853,7 @@ public final class TagReviewUserService implements UserService<RecordEntitySelec
 	{
 		this.reader = pSession;
 		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/record-form.css")).add("?v=16\"/>");
-		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/tag-review.css")).add("?v=4\"/>");
+		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/tag-review.css")).add("?v=5\"/>");
 		final Adaptation asset = this.asset();
 		if (asset == null)
 		{

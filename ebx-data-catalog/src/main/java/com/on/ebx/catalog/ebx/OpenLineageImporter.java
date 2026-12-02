@@ -50,6 +50,8 @@ public final class OpenLineageImporter
 	public static final class Report
 	{
 		public int events, declarations, jobs, runs, edges, edgesRetired, assetsCreated, columnsCreated, columnsPruned, sourcesCreated, assetsRefreshed;
+		/** 2026-12-02: assets whose empty description came from a {@code documentation} facet, whose empty owner from an {@code ownership} facet. */
+		public int assetsDocumented, ownersSet;
 		public boolean dryRun;
 		public final List<String> errors = new ArrayList<String>();
 		public final List<String> details = new ArrayList<String>();
@@ -69,6 +71,8 @@ public final class OpenLineageImporter
 			out.put("columnsPruned", this.columnsPruned);
 			out.put("sourcesCreated", this.sourcesCreated);
 			out.put("assetsRefreshed", this.assetsRefreshed);
+			out.put("assetsDocumented", this.assetsDocumented);
+			out.put("ownersSet", this.ownersSet);
 			final ArrayNode errors = out.putArray("errors");
 			for (final String e : this.errors) errors.add(e);
 			final ArrayNode details = out.putArray("details");
@@ -550,12 +554,113 @@ public final class OpenLineageImporter
 		{
 			return null;
 		}
+		this.document(pContext, asset, pDataset.path("facets"), pReport);
 		// schema facet: columns with their types
 		for (final JsonNode f : pDataset.path("facets").path("schema").path("fields"))
 		{
 			this.column(pContext, asset, f.path("name").asText(""), f.path("type").asText(null), pWhen, pReport);
 		}
 		return asset;
+	}
+
+	/**
+	 * 2026-12-02: what a dataset's facets say of the table, written only where the catalog holds nothing yet: the
+	 * {@code documentation} facet's description when the asset has no description or only the lineage placeholder, and the
+	 * first {@code ownership} owner that names a person of the catalog (by code, then by e-mail; a "user:" or "team:" prefix
+	 * dropped) when the asset has no owner. A description or an owner set by a person or a scan is never replaced. The
+	 * column descriptions of the {@code schema} facet are NOT read: a column's description is also how the catalog tells a
+	 * column only named by lineage from a scanned one ({@link ColumnPlaceholders#isPlaceholder}).
+	 */
+	private void document(final ProcedureContext pContext, final Adaptation pAsset, final JsonNode pFacets, final Report pReport) throws Exception
+	{
+		final String description = OpenLineageImporter.cut(pFacets.path("documentation").path("description").asText("").trim(), 4000);
+		final List<String> owners = OpenLineageImporter.ownerCandidates(pFacets.path("ownership").path("owners"));
+		if (description.isEmpty() && owners.isEmpty())
+		{
+			return;
+		}
+		// the row as it is now: an earlier event of the same call may have filled it
+		final Adaptation current = this.dataset.getTable(CatalogPaths.ASSET).lookupAdaptationByPrimaryKey(pAsset.getOccurrencePrimaryKey());
+		if (current == null)
+		{
+			return;
+		}
+		final String had = current.getString(CatalogPaths.Asset.DESCRIPTION);
+		final boolean describe = !description.isEmpty() && (had == null || had.trim().isEmpty() || ColumnPlaceholders.DESCRIPTION.equals(had));
+		final String hadOwner = current.getString(CatalogPaths.Asset.OWNER);
+		String owner = null;
+		if (!owners.isEmpty() && (hadOwner == null || hadOwner.trim().isEmpty()))
+		{
+			owner = this.person(owners);
+		}
+		if (!describe && owner == null)
+		{
+			return;
+		}
+		final ValueContextForUpdate row = pContext.getContext(current.getAdaptationName());
+		if (describe)
+		{
+			row.setValue(description, CatalogPaths.Asset.DESCRIPTION);
+			pReport.assetsDocumented++;
+		}
+		if (owner != null)
+		{
+			row.setValue(owner, CatalogPaths.Asset.OWNER);
+			pReport.ownersSet++;
+			pReport.details.add("owner of " + current.getString(CatalogPaths.Asset.ASSET_KEY) + " set to " + owner + " from the ownership facet");
+		}
+		pContext.doModifyContent(current, row);
+	}
+
+	/** The person keys an {@code ownership.owners} list may name, in order: each name as written, then without its "user:"/"team:"-like prefix. Pure. */
+	static List<String> ownerCandidates(final JsonNode pOwners)
+	{
+		final List<String> out = new ArrayList<String>();
+		if (pOwners == null || !pOwners.isArray())
+		{
+			return out;
+		}
+		for (final JsonNode o : pOwners)
+		{
+			final String name = (o.isTextual() ? o.asText("") : o.path("name").asText("")).trim();
+			if (name.isEmpty()) continue;
+			if (!out.contains(name)) out.add(name);
+			final int colon = name.indexOf(':');
+			if (colon > 0 && colon < name.length() - 1)
+			{
+				final String bare = name.substring(colon + 1).trim();
+				if (!bare.isEmpty() && !out.contains(bare)) out.add(bare);
+			}
+		}
+		return out;
+	}
+
+	/** The key of the first active person named by one of these (code, then e-mail, case ignored for the e-mail); null when none. */
+	private String person(final List<String> pNames)
+	{
+		final AdaptationTable people = this.dataset.getTable(CatalogPaths.PERSON);
+		for (final String name : pNames)
+		{
+			final Adaptation byCode = people.lookupAdaptationByPrimaryKey(com.onwbp.adaptation.PrimaryKey.parseString(name));
+			if (byCode != null && !Boolean.FALSE.equals(byCode.get(CatalogPaths.Person.ACTIVE))) return byCode.getOccurrencePrimaryKey().format();
+		}
+		for (final String name : pNames)
+		{
+			if (name.indexOf('@') < 0) continue;
+			final Request request = people.createRequest();
+			request.setXPathFilter("osd:contains-case-insensitive(./email," + ColumnPlaceholders.q(name) + ")");
+			try (RequestResult result = request.execute())
+			{
+				for (Adaptation p; (p = result.nextAdaptation()) != null;)
+				{
+					if (name.equalsIgnoreCase(String.valueOf(p.getString(CatalogPaths.Person.EMAIL)).trim()) && !Boolean.FALSE.equals(p.get(CatalogPaths.Person.ACTIVE)))
+					{
+						return p.getOccurrencePrimaryKey().format();
+					}
+				}
+			}
+		}
+		return null;
 	}
 
 	private Adaptation assetByName(final ProcedureContext pContext, final String pNamespace, final String pName, final Date pWhen, final Report pReport) throws Exception

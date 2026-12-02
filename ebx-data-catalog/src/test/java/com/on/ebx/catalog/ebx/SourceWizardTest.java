@@ -108,6 +108,30 @@ public final class SourceWizardTest
 		check("db.local:5432".equals(SourceWizard.host("postgres://user:secret@db.local:5432/dwh")), "user and password left out");
 		check("".equals(SourceWizard.host("jdbc:h2:mem:test")) && "".equals(SourceWizard.host(null)), "nothing for a JDBC URL");
 
+		// 2026-12-02: a source filled from an OpenLineage file needs the namespace of its tables in the file
+		final SourceWizard.Draft file = copy(ok);
+		file.connector = "";
+		file.noConnection = true;
+		file.olFile = true;
+		check(has(SourceWizard.problems(file, ref), "lineageNamespace", "source.wizard.problem.namespaceFile"), "a file source without namespace is refused on step 3");
+		file.lineageNamespace = "snowflake://acme/ANALYTICS";
+		check(SourceWizard.problems(file, ref).isEmpty(), "a file source with its namespace passes: " + SourceWizard.problems(file, ref));
+		check("SNOWFLAKE".equals(SourceWizard.platformForNamespace("snowflake://acme/ANALYTICS")) && "POSTGRESQL".equals(SourceWizard.platformForNamespace("postgres://db:5432"))
+			&& "FILES".equals(SourceWizard.platformForNamespace("s3://bucket")) && "SQLSERVER".equals(SourceWizard.platformForNamespace("mssql://h"))
+			&& "OTHER".equals(SourceWizard.platformForNamespace("airflow")) && "OTHER".equals(SourceWizard.platformForNamespace(null)), "platform from a namespace scheme");
+		// what the importer reads of an ownership facet: each name, then without its "user:" prefix
+		final com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+		try
+		{
+			check(OpenLineageImporter.ownerCandidates(json.readTree("[{\"name\":\"user:alice\",\"type\":\"MAINTAINER\"},{\"name\":\"bob@acme.com\"},\"team:data\",{\"name\":\"\"},{}]"))
+				.equals(Arrays.asList("user:alice", "alice", "bob@acme.com", "team:data", "data")), "owner candidates in order");
+			check(OpenLineageImporter.ownerCandidates(json.readTree("{}")).isEmpty() && OpenLineageImporter.ownerCandidates(null).isEmpty(), "no owners: nothing");
+		}
+		catch (final java.io.IOException ex)
+		{
+			throw new AssertionError(ex);
+		}
+
 		System.out.println("SourceWizardTest: OK");
 	}
 
@@ -122,6 +146,7 @@ public final class SourceWizardTest
 		final SourceWizard.Draft d = new SourceWizard.Draft();
 		d.connector = pDraft.connector;
 		d.noConnection = pDraft.noConnection;
+		d.olFile = pDraft.olFile;
 		d.id = pDraft.id;
 		d.label = pDraft.label;
 		d.description = pDraft.description;

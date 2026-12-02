@@ -117,10 +117,26 @@ final class SourceWizardPage
 	{
 		final Map<String, String> texts = new LinkedHashMap<String, String>();
 		for (final String key : new String[] { "required", "idFree", "idTaken", "idInvalid", "namespace", "revokeMissing", "chooseConnection", "progress", "noMatch", "none", "noConnection",
-			"flowsUnknown", "flowsNone", "inactive", "used", "flow.scan", "flow.profile", "flow.sample", "flow.usage", "flow.lineage", "flow.jobs", "flow.grant", "flow.revoke" })
+			"flowsUnknown", "flowsNone", "reviewLeadNone", "inactive", "used", "flow.scan", "flow.profile", "flow.sample", "flow.usage", "flow.lineage", "flow.jobs", "flow.grant", "flow.revoke" })
 		{
 			texts.put(key, SourceWizardPage.m(pModel, "source.wizard.js." + key));
 		}
+		SourceWizardPage.fileMessages(pModel.locale, texts);
+		return SourceWizardPage.json(texts);
+	}
+
+	/** 2026-12-02: the texts of the OpenLineage file, on the wizard and on the page that follows. */
+	static final String[] FILE_KEYS = { "chooseFile", "reading", "unreadable", "tooBig", "empty", "summary", "runs", "declarations", "namespaceRow", "namespacePick", "otherNamespaces",
+		"fileRow", "fileFlow", "importing", "imported", "importedNone", "importFailed", "otherSources", "documented", "owners", "errors", "retry", "noPending", "refused",
+		"columnsNote", "fileKind", "reviewLead", "reviewHint" };
+
+	static void fileMessages(final Locale pLocale, final Map<String, String> pTexts)
+	{
+		for (final String key : FILE_KEYS) pTexts.put("ol." + key, Messages.get(SourceWizardPage.class, pLocale, "source.wizard.ol." + key));
+	}
+
+	static String json(final Map<String, String> texts)
+	{
 		final StringBuilder json = new StringBuilder("{");
 		for (final Map.Entry<String, String> t : texts.entrySet())
 		{
@@ -212,8 +228,14 @@ final class SourceWizardPage
 			.append("<input type=\"radio\" name=\"ftswConnector\" value=\"\" id=\"ftswNone\"").append(pDraft.noConnection ? " checked" : "").append("/><span class=\"ftsw-card-type\">")
 			.append(SourceWizardPage.e(pModel, "source.wizard.none.kind")).append("</span><b>").append(SourceWizardPage.e(pModel, "source.wizard.none.title")).append("</b><small>")
 			.append(SourceWizardPage.e(pModel, "source.wizard.none.text")).append("</small></label>");
+		// 2026-12-02: a source filled from an OpenLineage file: no connection either, its tables come from the file
+		pOut.append("<label class=\"ftsw-card ftsw-none ftsw-file\" data-id=\"\" data-label=\"\" data-type=\"\" data-platform=\"OTHER\" data-family=\"sql\" data-scannable=\"false\" data-grant=\"false\" data-flows=\"\" data-used=\"\" data-text=\"\">")
+			.append("<input type=\"radio\" name=\"ftswConnector\" value=\"\" id=\"ftswFile\"").append(pDraft.olFile ? " checked" : "").append("/><span class=\"ftsw-card-type\">")
+			.append(SourceWizardPage.e(pModel, "source.wizard.ol.kind")).append("</span><b>").append(SourceWizardPage.e(pModel, "source.wizard.ol.title")).append("</b><small>")
+			.append(SourceWizardPage.e(pModel, "source.wizard.ol.text")).append("</small></label>");
 		pOut.append("<p class=\"ftmk-empty\" id=\"ftswEmpty\" hidden>").append(SourceWizardPage.e(pModel, "source.wizard.js.noMatch")).append("</p></div>");
 		pOut.append("<p class=\"ftpw-msg ftsw-cards-msg\" aria-live=\"polite\"></p>");
+		SourceWizardPage.fileBox(pOut, pModel, "ftswOl", pDraft.olFile);
 		// the connection is missing: created in the Connectors module (another tab), then the list read again here, entry kept
 		pOut.append("<div class=\"ftsw-missing\"><p>").append(SourceWizardPage.e(pModel, pModel.connections.isEmpty() ? "source.wizard.connections.none" : "source.wizard.connections.missing"))
 			.append("</p><div>");
@@ -224,7 +246,17 @@ final class SourceWizardPage
 		}
 		pOut.append("<button type=\"button\" class=\"ftmk-btn\" id=\"ftswReload\">").append(SourceWizardPage.e(pModel, "source.wizard.connections.reload")).append("</button></div></div>");
 		pOut.append("<input type=\"hidden\" name=\"ftswNoConnection\" id=\"ftswNoConnection\" value=\"").append(pDraft.noConnection ? "1" : "").append("\"/>");
+		pOut.append("<input type=\"hidden\" name=\"ftswOlFile\" id=\"ftswOlFile\" value=\"").append(pDraft.olFile ? "1" : "").append("\"/>");
 		pOut.append("<input type=\"hidden\" name=\"ftswReloading\" id=\"ftswReloading\" value=\"\"/></section>");
+	}
+
+	/** The place where an OpenLineage file is chosen and what was read in it is summed up (filled by the script). */
+	static void fileBox(final StringBuilder pOut, final Model pModel, final String pId, final boolean pShown)
+	{
+		pOut.append("<div class=\"ftsw-ol\" id=\"").append(pId).append("\"").append(pShown ? "" : " hidden").append("><label class=\"ftsw-ol-drop\"><b>").append(SourceWizardPage.e(pModel, "source.wizard.ol.drop"))
+			.append("</b><small>").append(SourceWizardPage.e(pModel, "source.wizard.ol.drop.hint")).append("</small><input type=\"file\" id=\"").append(pId)
+			.append("Input\" accept=\".json,.ndjson,.jsonl,application/json,application/x-ndjson\"/></label><div class=\"ftsw-ol-summary\" id=\"").append(pId)
+			.append("Summary\" aria-live=\"polite\"></div></div>");
 	}
 
 	// ------------------------------------------------------------------ 2. description
@@ -284,6 +316,8 @@ final class SourceWizardPage
 		pOut.append(filter);
 		SourceWizardPage.field(pOut, pModel, "lineageNamespace", false, SourceWizardPage.input("lineageNamespace", "ftswNamespace", pDraft.lineageNamespace, SourceWizard.NAMESPACE_MAX,
 			" spellcheck=\"false\" placeholder=\"snowflake://account/DATABASE\""));
+		// 2026-12-02: the namespaces of the OpenLineage file, as buttons that fill the field (the script writes them)
+		pOut.append("<div class=\"ftsw-ol-ns\" id=\"ftswOlNamespaces\" hidden></div>");
 		final boolean open = !pDraft.grantSql.isEmpty() || !pDraft.revokeSql.isEmpty() || SourceWizardPage.refused(pModel, "grantSql") || SourceWizardPage.refused(pModel, "revokeSql");
 		pOut.append("<details class=\"ftsw-access\" id=\"ftswAccess\"").append(open ? " open" : "").append("><summary>").append(SourceWizardPage.e(pModel, "source.wizard.access.title"))
 			.append("</summary><p class=\"ftpw-hint\">").append(SourceWizardPage.e(pModel, "source.wizard.access.lead")).append("</p>");
@@ -300,11 +334,11 @@ final class SourceWizardPage
 	{
 		SourceWizardPage.open(pOut, pModel, SourceWizard.STEP_REVIEW);
 		pOut.append("<div class=\"ftpw-review\"><dl id=\"ftswSummary\">");
-		for (final String row : new String[] { "connector", "label", "id", "platform", "environment", "owner", "description", "schemaFilter", "lineageNamespace", "grantSql" })
+		for (final String row : new String[] { "connector", "olFile", "label", "id", "platform", "environment", "owner", "description", "schemaFilter", "lineageNamespace", "grantSql" })
 		{
 			pOut.append("<div data-row=\"").append(row).append("\"><dt>").append(SourceWizardPage.e(pModel, "source.wizard.field." + row)).append("</dt><dd></dd></div>");
 		}
-		pOut.append("</dl><aside><h3>").append(SourceWizardPage.e(pModel, "source.wizard.review.flows")).append("</h3><ul class=\"ftsw-flows\" id=\"ftswFlows\"></ul><p class=\"ftpw-hint\">")
+		pOut.append("</dl><aside><h3>").append(SourceWizardPage.e(pModel, "source.wizard.review.flows")).append("</h3><ul class=\"ftsw-flows\" id=\"ftswFlows\"></ul><p class=\"ftpw-hint\" id=\"ftswFlowsHint\">")
 			.append(SourceWizardPage.e(pModel, "source.wizard.review.flows.hint")).append("</p></aside></div></section>");
 	}
 
@@ -322,6 +356,11 @@ final class SourceWizardPage
 		/** Why the flows could not be declared (the Connectors right), or null. */
 		String flowProblem;
 		boolean noConnection;
+		/** 2026-12-02: the source was asked to be filled from an OpenLineage file: the page imports the file the wizard kept. */
+		boolean olFile;
+		String namespace = "";
+		/** {@code POST /rest/v1/openlineage} of this module. */
+		String importURI = "";
 		String recordURI = "";
 		String explorerURI = "";
 		String againURI = "";
@@ -338,7 +377,8 @@ final class SourceWizardPage
 			.append("\" data-record-origin=\"").append(SourceWizardPage.esc(com.on.ebx.catalog.core.CatalogPaths.SOURCE.format() + "|" + pDone.id)).append("\" data-explorer=\"")
 			.append(SourceWizardPage.esc(pDone.explorerURI)).append("\"><div class=\"ftpw-done-box\"><p class=\"ftpw-done-mark\" aria-hidden=\"true\">✓</p><h1>")
 			.append(SourceWizardPage.e(model, "source.wizard.done.title", pDone.label)).append("</h1><p>");
-		if (pDone.noConnection) sb.append(SourceWizardPage.e(model, "source.wizard.done.noConnection", pDone.id));
+		if (pDone.olFile) sb.append(SourceWizardPage.e(model, "source.wizard.done.olFile", pDone.id, pDone.namespace));
+		else if (pDone.noConnection) sb.append(SourceWizardPage.e(model, "source.wizard.done.noConnection", pDone.id));
 		else if (pDone.flows.isEmpty()) sb.append(SourceWizardPage.e(model, "source.wizard.done.noFlow", pDone.id));
 		else sb.append(SourceWizardPage.e(model, "source.wizard.done.text", pDone.id, Integer.valueOf(pDone.flows.size())));
 		sb.append("</p>");
@@ -351,6 +391,17 @@ final class SourceWizardPage
 			sb.append("<ul class=\"ftsw-flows ftsw-flows-done\">");
 			for (final String flow : pDone.flows) sb.append("<li class=\"ok\">").append(SourceWizardPage.esc(flow)).append("</li>");
 			sb.append("</ul>");
+		}
+		if (pDone.olFile)
+		{
+			final Map<String, String> texts = new LinkedHashMap<String, String>();
+			SourceWizardPage.fileMessages(pDone.locale, texts);
+			sb.append("<section class=\"ftsw-import\" id=\"ftswImport\" data-uri=\"").append(SourceWizardPage.esc(pDone.importURI)).append("\" data-source=\"").append(SourceWizardPage.esc(pDone.id))
+				.append("\" data-namespace=\"").append(SourceWizardPage.esc(pDone.namespace)).append("\" data-messages=\"").append(SourceWizardPage.esc(SourceWizardPage.json(texts))).append("\"><h2>")
+				.append(SourceWizardPage.e(model, "source.wizard.ol.importTitle")).append("</h2><p class=\"ftsw-import-status\" id=\"ftswImportStatus\" aria-live=\"polite\">")
+				.append(SourceWizardPage.e(model, "source.wizard.ol.reading")).append("</p><ul class=\"ftsw-import-result\" id=\"ftswImportResult\" hidden></ul>");
+			SourceWizardPage.fileBox(sb, model, "ftswImportPick", false);
+			sb.append("<p class=\"ftpw-hint\">").append(SourceWizardPage.e(model, "source.wizard.ol.next", pDone.importURI)).append("</p></section>");
 		}
 		sb.append("<div class=\"ftpw-done-actions\">");
 		if (!pDone.scanURI.isEmpty())

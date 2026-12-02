@@ -1,7 +1,7 @@
 {
   "key": "DataMarketplace",
-  "labelEn": "Data marketplace",
-  "labelFr": "Data marketplace",
+  "labelEn": "Data Catalog",
+  "labelFr": "Data Catalogue",
   "activated": true,
   "perspectiveType": "Simplified",
   "defaultSelection": "Data marketplace",
@@ -153,7 +153,7 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/home.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/home.svg"
         },
         {
           "type": "action",
@@ -178,7 +178,7 @@
               "value": "/root/Favorite"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/favorite.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/favorite.svg"
         },
         {
           "type": "action",
@@ -203,7 +203,7 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/marketplace.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/marketplace.svg"
         },
         {
           "type": "action",
@@ -228,7 +228,7 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/search.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/search.svg"
         },
         {
           "type": "action",
@@ -253,7 +253,7 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dashboard.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dashboard.svg"
         },
         {
           "type": "action",
@@ -278,7 +278,7 @@
               "value": "/root/DataProduct"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dataproduct.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dataproduct.svg"
         },
         {
           "type": "action",
@@ -306,7 +306,7 @@
               "value": "/root/GlossaryTerm"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/glossary.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/glossary.svg"
         },
         {
           "type": "action",
@@ -334,7 +334,7 @@
               "value": "/root/GlossaryTerm"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/glossary.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/glossaryreview.svg"
         }
       ]
     },
@@ -366,7 +366,7 @@
               "value": "/root/Source"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/source.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/source.svg"
         },
         {
           "type": "action",
@@ -391,7 +391,7 @@
               "value": "/root/Source"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/source-new.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/sourcenew.svg"
         },
         {
           "type": "action",
@@ -416,14 +416,14 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/asset.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/asset.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Domain",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/domain.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/domain.svg"
         },
         {
           "type": "action",
@@ -456,14 +456,14 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Column",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/column.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/column.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/LineageEdge",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/lineage.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/lineage.svg"
         },
         {
           "type": "action",
@@ -502,14 +502,14 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Alert",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/alert.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/alert.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/ProfileSnapshot",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/profile.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/profile.svg"
         },
         {
           "type": "action",
@@ -530,49 +530,49 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQRuleOccurrence",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrule.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqrule.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQIssue",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqticket.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqissue.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQScorecard",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqscorecard.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQRuleTemplate",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqtemplate.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqtemplate.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQDimension",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqdimension.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqdimension.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/DQRuleRun",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrun.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqrun.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/AssetVolumeSnapshot",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqvolume.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/dqvolume.svg"
         },
         {
           "type": "action",
@@ -597,35 +597,35 @@
               "value": "/root/Asset"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/usage.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/AutomationRule",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrule.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/automationrule.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/AutomationRun",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqrun.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/automationrun.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/MetadataPush",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqscorecard.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/metadatapush.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/PipelineGateCheck",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/dqticket.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/gatecheck.svg"
         }
       ]
     },
@@ -639,21 +639,21 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/AccessRequest",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/accessrequest.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/accessrequest.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/TagSuggestion",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/tagsuggestion.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/tagsuggestion.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Tag",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/tag.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/tag.svg"
         },
         {
           "type": "action",
@@ -678,7 +678,7 @@
               "value": "/root/Person"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/person.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/person.svg"
         },
         {
           "type": "action",
@@ -687,7 +687,7 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Policy",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/settings.svg"
         }
       ]
     },
@@ -701,14 +701,14 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Job",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/job.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/job.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/Run",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/run.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/run.svg"
         },
         {
           "type": "action",
@@ -780,14 +780,14 @@
               "value": "/root/GovernanceSettings"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/governancesettings.svg"
         },
         {
           "type": "action",
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/TaggingSettings",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/taggingsettings.svg"
         },
         {
           "type": "action",
@@ -812,7 +812,7 @@
               "value": "/root/ProcessWorkflow"
             }
           ],
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/processworkflow.svg"
         },
         {
           "type": "action",
@@ -821,7 +821,7 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/CustomAttributeDefinition",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/customattribute.svg"
         },
         {
           "type": "action",
@@ -830,7 +830,7 @@
           "dataspace": "DataCatalog",
           "dataset": "DataCatalog",
           "xpath": "/root/TrustSettings",
-          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/navigation/settings.svg"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/trustsettings.svg"
         },
         {
           "type": "action",
@@ -855,7 +855,7 @@
               "value": "/root/Asset"
             }
           ],
-          "iconCss": "fa-info-circle"
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/about.svg"
         }
       ]
     }

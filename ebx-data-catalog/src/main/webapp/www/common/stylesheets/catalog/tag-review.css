@@ -32,6 +32,10 @@
 .ftrv-comment{margin-top:3px;font-style:italic}
 .ftrv-rejected tbody tr{opacity:.8}
 @media (max-width:900px){.ftrv-toolbar{grid-template-columns:1fr}.ftrv-head{flex-direction:column}}
+/* 2026-12-02: the glossary review puts three filters and a button in this toolbar, made for three cells (auto 1fr auto):
+   the third select ran 170 px past the page. One column per filter, the button last; the selects follow their column. */
+.ftrv-toolbar.ftgr-filters{grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end}.ftgr-filters label{min-width:0}.ftgr-filters select{display:block;width:100%;max-width:100%;box-sizing:border-box}
+@media (max-width:900px){.ftrv-toolbar.ftgr-filters{grid-template-columns:minmax(0,1fr)}}
 /* lot 19: the language model on demand */
 .ftrv-llm{border:1px solid var(--ebx-selection,#cfe3ea);background:var(--ebx-selection,#f5fafc);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 .ftrv-llm h3{font-size:13px;margin:0 0 4px;color:var(--ebx-main-ink,#0e6f8f)}

@@ -16,6 +16,7 @@ import com.onwbp.adaptation.AdaptationName;
 import com.onwbp.adaptation.AdaptationReference;
 import com.onwbp.adaptation.AdaptationTable;
 import com.onwbp.base.text.UserMessage;
+import com.onwbp.base.text.UserMessageLocalized;
 import com.orchestranetworks.instance.HomeKey;
 import com.orchestranetworks.instance.Repository;
 import com.orchestranetworks.schema.Path;
@@ -290,7 +291,7 @@ public final class PerspectiveInstaller
 				pContext.setAllPrivileges(true);
 				final Adaptation child = pContext.doCreateChild(parent.getAdaptationName(), AdaptationReference.forPersistentName(definition.key),
 					Profile.ADMINISTRATOR);
-				pContext.setInstanceLabel(child, UserMessage.createInfo(definition.labelEn == null ? definition.key : definition.labelEn));
+				pContext.setInstanceLabel(child, PerspectiveInstaller.name(definition));
 				final AdaptationTable menu = child.getTable(PerspectiveInstaller.MENU);
 				final Map<Item, String> ids = new LinkedHashMap<Item, String>();
 				counts[0] = PerspectiveInstaller.create(pContext, menu, definition.items, null, ids);
@@ -423,5 +424,16 @@ public final class PerspectiveInstaller
 			pGroup.getNode(Path.parse(pSecond)).executeWrite(pSecondValue, occurrence);
 		}
 		return occurrence;
+	}
+
+	/** The perspective's name in each language of the definition: the English one by default, the French one for French. */
+	static UserMessage name(final Definition pDefinition)
+	{
+		final String en = pDefinition.labelEn == null ? pDefinition.key : pDefinition.labelEn;
+		final UserMessageLocalized name = new UserMessageLocalized();
+		name.setMessage(en);
+		name.setMessage(Locale.forLanguageTag("en-US"), en);
+		name.setMessage(Locale.forLanguageTag("fr-FR"), pDefinition.labelFr == null ? en : pDefinition.labelFr);
+		return name;
 	}
 }

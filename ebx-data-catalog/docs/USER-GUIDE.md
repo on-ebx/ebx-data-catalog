@@ -620,7 +620,10 @@ source explorer, opens the guided creation in four steps:
    API, for instance) are shown on request. A card says when the connection is inactive and when it is already the connection
    of another source. The connection is not there? **Create a connection** opens the Connectors connection catalog in another
    tab; come back and **Refresh the list**: what you typed is kept. A source can also be created **without connection**: it is
-   then known only from the lineage events that name it.
+   then known only from the lineage events that name it. Or **from an OpenLineage file** (no connection either): choose a file of
+   OpenLineage events (a JSON array, `{"events": [...]}` or one event per line, as Airflow, Spark, dbt or a Marquez export write
+   them, 200 MB at most); the page reads it in your browser and says what it holds (events, jobs, tables per namespace, columns
+   given by a schema). The file is not sent with the form: it waits in your browser (a day at most) until the source exists.
 2. **Description.** Name, identifier, platform, environment, owner, description. The name, the identifier and the platform are
    proposed from the connection. The identifier (capital letters, digits and underscores, starting with a letter) names the
    source in its flows and in the keys of its assets: it cannot be changed afterwards.
@@ -628,6 +631,18 @@ source explorer, opens the guided creation in four steps:
    lineage namespace if pipelines report lineage for this system, and, for a connection that can run statements, the grant and
    revoke statements of the access requests. Everything is optional.
 4. **Review.** What will be created, and the flows the catalog will most likely create for this type of connection.
+
+For a source filled from a file, step 3 lists the namespaces of the file: the namespace in the field is the one whose tables
+the source takes (required; the most frequent one is proposed, with a name, an identifier and a platform drawn from it). The
+tables of the file's other namespaces go to a source of their own (`OL_<namespace>`), as any lineage event does. The page that
+follows imports the file (`POST /rest/v1/openlineage`, 500 events per call, with your rights: you need the right to write
+lineage) and sums up what was added: tables, columns, lineage links, runs, other sources created, refused events. What the file
+gives: the tables and views its jobs read or write, their columns and types, table- and column-level lineage, the jobs and their
+last run, a table's description (`documentation` facet) and owner (`ownership` facet: a person of the catalog by code or e-mail)
+when the catalog holds none. What it does not give: tables no job touches, values (so no profile, no sample, no tag suggestion,
+no preview), access statements, and column descriptions (a column's description is how the catalog tells a column named only by
+lineage from a scanned one). A file is a picture: to keep the lineage current, have the pipelines send their events to that
+same route. When the file is no longer in the browser (another browser, more than a day), the page asks for it again.
 
 The page that follows lists the flows really created and offers **Run the first scan**. **Use the standard form** opens EBX's own
 creation form at any step; **Catalog › Sources**, **Table view**, then **+** still works. The fields:

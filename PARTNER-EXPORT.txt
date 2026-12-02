@@ -1,3 +1,3 @@
-Exported from EBX-Data-Catalog commit f58a0516d2a351571f48f14eef1331baf559ca8a
-1.5.1: the 1.5.0 content under a new number
+Exported from EBX-Data-Catalog commit da2ccc9dd2bcfcaea581aa0ed8078150c6e892ad
+Merge release/1.6.0
 This repository is generated: every sync replaces its whole content. A change made here is lost at the next sync.

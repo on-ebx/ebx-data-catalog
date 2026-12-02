@@ -546,6 +546,14 @@ backup taken before the upgrade (section 4).
 the war of a 1.5.0 installation changes the version shown on the About page and in `/rest/v1/status`, nothing else. Rollback: put
 the 1.5.0 war back. From 1.4.5 or earlier, section 3.14 applies as written.
 
+### 3.16 From 1.5.1 to 1.6.0: no model change
+
+Classes, page scripts, stylesheets, icons, message bundles and guides change (RELEASE-NOTES.md, section 1.6.0); the data model,
+the workflow models, the jars and the settings do not. Replace the war and restart. The new perspective name and icons reach an
+installed perspective only through one start with `-Debx.catalog.perspective=replace`, which deletes it and installs it again
+(entries added by hand are lost; set the property back to `true` afterwards). Rollback: put the 1.5.1 war back; a source
+created from an OpenLineage file stays a source without a connection, which 1.5.1 reads as such.
+
 ## 4. What to back up first
 
 There is no export of its own in the module. Use what EBX offers, in this order of strength:

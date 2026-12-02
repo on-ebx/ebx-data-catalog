@@ -67,6 +67,12 @@ public final class SourceWizard
 		/** The Connectors connection; empty with {@link #noConnection} for a source known only from lineage events. */
 		public String connector = "";
 		public boolean noConnection;
+		/**
+		 * 2026-12-02: the source is filled from an OpenLineage file the user gives the page (no connection). The file never
+		 * reaches this class: the page reads it in the browser, keeps it until the source exists, then posts it to
+		 * {@code POST /rest/v1/openlineage}, whose events land on this source through {@link #lineageNamespace}, required here.
+		 */
+		public boolean olFile;
 		public String id = "";
 		public String label = "";
 		public String description = "";
@@ -150,13 +156,39 @@ public final class SourceWizard
 		if (!pDraft.owner.isEmpty() && !pReference.people.contains(pDraft.owner)) out.add(new Problem(STEP_DESCRIPTION, "owner", "source.wizard.problem.owner"));
 		if (pDraft.description.length() > DESCRIPTION_MAX) out.add(new Problem(STEP_DESCRIPTION, "description", "source.wizard.problem.tooLong"));
 		if (pDraft.schemaFilter.length() > SCHEMA_FILTER_MAX) out.add(new Problem(STEP_SCOPE, "schemaFilter", "source.wizard.problem.tooLong"));
-		if (pDraft.lineageNamespace.length() > NAMESPACE_MAX) out.add(new Problem(STEP_SCOPE, "lineageNamespace", "source.wizard.problem.tooLong"));
+		if (pDraft.olFile && pDraft.lineageNamespace.isEmpty()) out.add(new Problem(STEP_SCOPE, "lineageNamespace", "source.wizard.problem.namespaceFile"));
+		else if (pDraft.lineageNamespace.length() > NAMESPACE_MAX) out.add(new Problem(STEP_SCOPE, "lineageNamespace", "source.wizard.problem.tooLong"));
 		else if (!pDraft.lineageNamespace.isEmpty() && !pDraft.lineageNamespace.contains("://")) out.add(new Problem(STEP_SCOPE, "lineageNamespace", "source.wizard.problem.namespace"));
 		if (pDraft.grantSql.length() > SQL_MAX) out.add(new Problem(STEP_SCOPE, "grantSql", "source.wizard.problem.tooLong"));
 		if (pDraft.revokeSql.length() > SQL_MAX) out.add(new Problem(STEP_SCOPE, "revokeSql", "source.wizard.problem.tooLong"));
 		// an access opened by the catalog must be closable by it
 		if (!pDraft.grantSql.isEmpty() && pDraft.revokeSql.isEmpty()) out.add(new Problem(STEP_SCOPE, "revokeSql", "source.wizard.problem.revokeMissing"));
 		return out;
+	}
+
+	/**
+	 * 2026-12-02: the platform an OpenLineage dataset namespace stands for, by its scheme ({@code snowflake://…}: SNOWFLAKE);
+	 * {@code OTHER} when the scheme says nothing. The page proposes it for a source filled from a file (same table in
+	 * {@code source-wizard.js}, kept equal by {@code SourceWizardTest}).
+	 */
+	public static String platformForNamespace(final String pNamespace)
+	{
+		final String n = pNamespace == null ? "" : pNamespace.trim().toLowerCase(Locale.ENGLISH);
+		final int at = n.indexOf("://");
+		final String scheme = at > 0 ? n.substring(0, at) : "";
+		if (scheme.isEmpty()) return "OTHER";
+		if (scheme.startsWith("snowflake")) return "SNOWFLAKE";
+		if (scheme.startsWith("databricks")) return "DATABRICKS";
+		if (scheme.startsWith("bigquery")) return "BIGQUERY";
+		if (scheme.startsWith("postgres")) return "POSTGRESQL";
+		if (scheme.startsWith("oracle")) return "ORACLE";
+		if (scheme.equals("sqlserver") || scheme.equals("mssql") || scheme.equals("azuresql")) return "SQLSERVER";
+		if (scheme.equals("mysql") || scheme.equals("mariadb")) return "MYSQL";
+		if (scheme.equals("h2")) return "H2";
+		if (scheme.equals("kafka")) return "KAFKA";
+		if (scheme.equals("ebx")) return "EBX";
+		if (scheme.equals("s3") || scheme.equals("s3a") || scheme.equals("gs") || scheme.equals("abfss") || scheme.equals("wasbs") || scheme.equals("hdfs") || scheme.equals("file")) return "FILES";
+		return "OTHER";
 	}
 
 	/** The platform a connection type stands for; {@code OTHER} for a generic or unknown type. */

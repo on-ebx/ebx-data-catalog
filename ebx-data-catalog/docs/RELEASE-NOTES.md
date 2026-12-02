@@ -1,9 +1,46 @@
 # ebx-data-catalog — release notes
 
 One section per version, newest first. For each change that a user or an operator can see: what you see, and what to do. How to move an
-installation is in [UPGRADE.md](UPGRADE.md) (section 3.15 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
+installation is in [UPGRADE.md](UPGRADE.md) (section 3.16 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
 package built by `tools/package.sh` also carries a `RELEASE-NOTES.md` generated from the git log; this file is the one written by hand.
-Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14 and 1.5.1 by 3.15.
+Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14, 1.5.1 by 3.15 and 1.6.0 by 3.16.
+
+## 1.6.0 (2026-12-02)
+
+Module classes, static files and guides only: no data model, no workflow model, no jar, no setting. Replace the war and
+restart ON EBX (UPGRADE.md section 3.16).
+
+- **New source › Filled from an OpenLineage file.** A third choice in the source wizard, besides a connection and "without
+  connection": the page reads a file of OpenLineage events in the browser (JSON array, `{"events": [...]}` or NDJSON, 200 MB at
+  most), shows what it holds and proposes the namespace, name, identifier and platform; the namespace becomes required. The file
+  waits in the browser (`ftdcStore(user).file`, IndexedDB, keyed by the EBX user, kept a day at most) and the page after the
+  creation posts it to `POST /rest/v1/openlineage` in batches of 500 events, with the user's rights, then sums up the answer.
+  Nothing new on the server for the file itself: same route, same limits, same rights as a pipeline's events.
+- **OpenLineage import: a table's description and owner.** The `documentation` facet of a dataset now gives the asset its
+  description, and the first `ownership` owner that names a person of the catalog (by code, then by e-mail, a `user:` prefix
+  dropped) its owner, only when the asset has none (the lineage placeholder text counts as none). Report counters
+  `assetsDocumented` and `ownersSet`. Column descriptions of the `schema` facet are still not read.
+- Classes changed: `OpenLineageImporter`, `SourceWizard`, `SourceWizardPage`, `SourceWizardUserService`; `source-wizard.js`,
+  `source-wizard.css`, `user-storage.js`, both message bundles, both user guides; tests `SourceWizardTest`, `SourceWizardPageTest`,
+  `tools/test_user_storage.cjs`. No data model, no workflow, no jar, no setting. **What to do:** nothing.
+- **Source wizard, review texts.** For a source filled from a file, the review says that no flow is created and that the next page
+  imports the file, and counts the tables of the chosen namespace only; the schemas to inventory are no longer asked for a file.
+  For a source known from lineage only, it says that its tables come from lineage events. Going back to the file card after a
+  connection card brings back the name, identifier and platform read from the file. **What to do:** nothing.
+- **The perspective is named Data Catalog** ("Data Catalogue" in French), each language written by the installer; the marketplace
+  page keeps its menu label "Data marketplace", and the perspective key stays `DataMarketplace`. A perspective that exists is left
+  as it is. **What to do:** nothing, or start once with `-Debx.catalog.perspective=replace` to take the new name and icons (that
+  start deletes the perspective and installs it again: menu entries added by hand are lost; set the property back afterwards).
+- **A colour icon for every menu entry** of the packaged perspective: 21 new 16 x 16 icons in the module's palette, so entries that
+  shared one icon now have their own. **What to do:** as above.
+- **Glossary page, Card / Table switch.** A click on Table kept the cards on screen and opened the table below them, out of sight;
+  one view is now shown at a time. **What to do:** nothing (the stylesheet version changes, browsers fetch it again).
+- **Record forms no longer run past the page.** In the two-column grid of the catalog's record forms, a panel of native EBX fields
+  needs about 640 px and a half column inside a perspective has 500-550 px: the editors ran over the next panel with a sideways
+  scroll bar (data quality rule form). Below 1,340 px such a panel now takes the whole width; text panels keep their half column.
+  **What to do:** nothing.
+- **Glossary review, filter bar.** Three filters and a button shared a bar made for three cells, and the third filter ran past
+  the page at 1,440 px; each filter now has its own column. **What to do:** nothing.
 
 ## 1.5.1 (2026-12-02)
 
