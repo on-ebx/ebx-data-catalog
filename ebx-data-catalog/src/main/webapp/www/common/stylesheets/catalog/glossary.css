@@ -175,6 +175,10 @@
   font-weight: 700;
 }
 
+/* 2026-12-02: the Card / Table switch hides one view with the hidden attribute; a display rule of the page (.ftg-layout is a grid)
+   wins over the browser's own [hidden] rule, so the cards stayed on screen and the table opened below them, out of sight */
+.ft-glossary [hidden] { display: none !important; }
+
 /* ── Card (alphabetical) view ── */
 .ftg-layout {
   display: grid;

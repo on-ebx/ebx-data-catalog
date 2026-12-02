@@ -28,7 +28,7 @@ import com.on.ebx.catalog.core.ContextPaths;
 final class FormHtml
 {
 	static final String STYLESHEET = "catalog/record-form.css";
-	static final String VERSION = "?v=12";
+	static final String VERSION = "?v=13";
 	/**
 	 * sessionStorage key prefix: where a record was opened from (an explorer page), to return there on Close. The real key is
 	 * {@code ftdcOrigin:<user>} ({@link BrowserStorage}, {@code user-storage.js}).

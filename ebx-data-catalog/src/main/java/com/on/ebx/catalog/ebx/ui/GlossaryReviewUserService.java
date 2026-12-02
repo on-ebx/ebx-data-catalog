@@ -176,7 +176,7 @@ public final class GlossaryReviewUserService implements UserService<TableViewEnt
 	void write(final UserServicePaneWriter pWriter, final Session pSession)
 	{
 		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/record-form.css")).add("?v=16\"/>");
-		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/tag-review.css")).add("?v=4\"/>");
+		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/tag-review.css")).add("?v=5\"/>");
 		if (this.dataset == null)
 		{
 			pWriter.add("<div class=\"ftas-empty\">").add(FormHtml.esc(this.message("glossaryReview.unavailable"))).add("</div>");

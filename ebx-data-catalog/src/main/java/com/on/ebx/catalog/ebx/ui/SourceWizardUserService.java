@@ -115,7 +115,8 @@ public final class SourceWizardUserService implements UserService<TableViewEntit
 	static SourceWizard.Draft read(final UserServiceEventContext pContext)
 	{
 		final SourceWizard.Draft d = new SourceWizard.Draft();
-		d.noConnection = "1".equals(MarketplaceUserService.param(pContext, "ftswNoConnection"));
+		d.olFile = "1".equals(MarketplaceUserService.param(pContext, "ftswOlFile"));
+		d.noConnection = d.olFile || "1".equals(MarketplaceUserService.param(pContext, "ftswNoConnection"));
 		d.connector = d.noConnection ? "" : MarketplaceUserService.param(pContext, "ftswConnector");
 		d.id = MarketplaceUserService.param(pContext, "ftswId").toUpperCase(Locale.ENGLISH);
 		d.label = MarketplaceUserService.param(pContext, "ftswLabel");
@@ -163,7 +164,7 @@ public final class SourceWizardUserService implements UserService<TableViewEntit
 	{
 		FacetedPage.stylesheets(pWriter);
 		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/product-wizard.css")).add("?v=2\"/>");
-		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/source-wizard.css")).add("?v=2\"/>");
+		pWriter.add("<link rel=\"stylesheet\" href=\"").add(pWriter.getURLForResource(ResourceType.STYLESHEET, "catalog/source-wizard.css")).add("?v=3\"/>");
 		if (this.created != null)
 		{
 			pWriter.add(SourceWizardPage.created(this.done()));
@@ -235,6 +236,9 @@ public final class SourceWizardUserService implements UserService<TableViewEntit
 		done.id = FormHtml.text(this.created, CatalogPaths.Source.ID);
 		done.label = FormHtml.text(this.created, CatalogPaths.Source.LABEL);
 		done.noConnection = this.draft.noConnection;
+		done.olFile = this.draft.olFile;
+		done.namespace = FormHtml.text(this.created, CatalogPaths.Source.LINEAGE_NAMESPACE);
+		done.importURI = com.on.ebx.catalog.core.ContextPaths.catalog() + "rest/v1/openlineage";
 		done.recordURI = FormHtml.recordURI(this.created);
 		done.explorerURI = this.explorerURI;
 		done.againURI = this.wizardURI();

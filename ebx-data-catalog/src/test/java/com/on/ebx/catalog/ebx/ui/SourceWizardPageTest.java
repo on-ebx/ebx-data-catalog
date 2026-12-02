@@ -31,6 +31,11 @@ public final class SourceWizardPageTest
 		check(html.contains("acme.snowflakecomputing.com") && !html.contains("secret"), "the host is shown, never the credentials");
 		check(!html.contains("<b><img") && html.contains("&lt;img src=x onerror=alert(1)&gt;"), "connection label escaped");
 		check(html.contains("id=\"ftswNone\"") && html.contains("Known from lineage only"), "a source without connection can be chosen");
+		check(html.contains("id=\"ftswFile\"") && html.contains("Filled from an OpenLineage file") && html.contains("id=\"ftswOlInput\" accept=\".json,.ndjson,.jsonl")
+			&& html.contains("name=\"ftswOlFile\" id=\"ftswOlFile\" value=\"\"") && html.contains("id=\"ftswOlNamespaces\" hidden") && html.contains("&quot;ol.summary&quot;:"),
+			"a source filled from an OpenLineage file can be chosen, its texts handed to the script");
+		check(html.contains("id=\"ftswFlowsHint\"") && html.contains("&quot;ol.reviewLead&quot;:&quot;Creating the source creates no flow")
+			&& html.contains("&quot;reviewLeadNone&quot;:"), "the review's lead and hint have their texts for a source without connection");
 		check(html.contains("id=\"ftswNewConnection\" target=\"_blank\"") && html.contains("Connectors/root/Connector?service=ConnectorCatalog&amp;serviceMode=TABLE_VIEW"),
 			"a missing connection is created in the Connectors module, in another tab");
 		check(html.contains("id=\"ftswReload\""), "the list can be read again");
@@ -82,6 +87,21 @@ public final class SourceWizardPageTest
 		// after the creation
 		final SourceWizardPage.Done done = done(Locale.ENGLISH);
 		final String page = SourceWizardPage.created(done);
+		check(!page.contains("ftswImport"), "no import block without a file");
+		final SourceWizardPage.Done fromFile = done(Locale.ENGLISH);
+		fromFile.olFile = true;
+		fromFile.noConnection = true;
+		fromFile.namespace = "snowflake://acme/<A>";
+		fromFile.importURI = "/ebx-data-catalog/rest/v1/openlineage";
+		final String filled = SourceWizardPage.created(fromFile);
+		check(filled.contains("id=\"ftswImport\" data-uri=\"/ebx-data-catalog/rest/v1/openlineage\" data-source=\"SNOW_DEMO\" data-namespace=\"snowflake://acme/&lt;A&gt;\"")
+			&& filled.contains("namespace snowflake://acme/&lt;A&gt; in the file") && filled.contains("id=\"ftswImportPickInput\"") && filled.contains("&quot;ol.imported&quot;:"),
+			"page after a file source: the import block, its namespace escaped, its texts");
+		final SourceWizardPage.Done fromFileFr = done(Locale.FRENCH);
+		fromFileFr.olFile = true;
+		fromFileFr.namespace = "s3://b";
+		fromFileFr.importURI = "/x";
+		check(SourceWizardPage.created(fromFileFr).contains("Import du fichier OpenLineage") && SourceWizardPage.created(fromFileFr).contains("l’espace de noms s3://b du fichier"), "the import block in French");
 		check(page.contains("Source “Snowflake &lt;demo&gt;” created") && page.contains("SNOW_DEMO is in the catalog with 3 flow(s)") && page.contains("id=\"ftswScan\""), "page after the creation");
 		check(page.contains("<li class=\"ok\">Catalog scan: SNOW_DEMO</li>") && page.contains("data-record-origin=\"/root/Source|SNOW_DEMO\""), "flows listed, way back to the explorer");
 		final SourceWizardPage.Done refusedFlows = done(Locale.FRENCH);
@@ -94,6 +114,14 @@ public final class SourceWizardPageTest
 		final java.util.List<String> labels = new java.util.ArrayList<String>(Arrays.asList("Catalog sample: X", "Catalog access grant: X", "Catalog scan: X", "Other flow", "Catalog profile: X"));
 		SourceWizardUserService.order(labels);
 		check(labels.equals(Arrays.asList("Catalog scan: X", "Catalog profile: X", "Catalog sample: X", "Catalog access grant: X", "Other flow")), "flows listed in the order they run: " + labels);
+		// the page script carries the same table (source-wizard.js platformOfNamespace)
+		final String script = SourceWizardUserService.script();
+		for (final String scheme : new String[] { "snowflake", "databricks", "bigquery", "postgres", "oracle", "sqlserver", "mssql", "azuresql", "mysql", "mariadb", "'h2'", "'kafka'", "'ebx'",
+			"'s3'", "'s3a'", "'gs'", "'abfss'", "'wasbs'", "'hdfs'", "'file'" })
+		{
+			check(script.contains(scheme), "the page script maps the scheme " + scheme);
+		}
+
 		check(SourceWizardUserService.script().contains("storeOf(root)") && SourceWizardUserService.script().contains("ftswReloadSubmit"), "the wizard script is packaged");
 
 		if (args.length > 0)

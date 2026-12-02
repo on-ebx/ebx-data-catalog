@@ -992,7 +992,7 @@ public final class CatalogForm extends UIForm
 
 	static void panel(final UIFormPaneWriter pWriter, final UIFormContext pContext, final String pTitle, final List<Path> pPaths, final boolean pWide, final boolean pReadOnly)
 	{
-		pWriter.add("<section class=\"ftdc-panel").add(pWide ? " ftdc-span" : "").add("\"><header><h3>").add(FormHtml.esc(pTitle)).add("</h3></header>");
+		pWriter.add("<section class=\"ftdc-panel ftdc-native").add(pWide ? " ftdc-span" : "").add("\"><header><h3>").add(FormHtml.esc(pTitle)).add("</h3></header>");
 		pWriter.startTableFormRow();
 		for (final Path p : pPaths)
 		{

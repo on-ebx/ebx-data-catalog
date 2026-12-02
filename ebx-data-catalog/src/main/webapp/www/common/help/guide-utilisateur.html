@@ -76,7 +76,12 @@ avec des facettes qui comptent ce que garde chaque valeur, un tri, cartes ou lis
 <strong>Mes favoris</strong> (200 au plus, personnels ; un favori ne donne aucun accès).</p>
 <p><strong>Ajouter une source</strong> (administrateurs) : <strong>Catalog › New source</strong>, ou <strong>+ Nouvelle source</strong> dans l’explorateur des sources.
 Quatre étapes : la <strong>connexion</strong> (une carte par connexion du module Connectors, celles que le catalogue sait scanner
-d’abord ; une connexion absente se crée dans Connectors, dans un autre onglet, puis <strong>Rafraîchir la liste</strong> garde la saisie),
+d’abord ; une connexion absente se crée dans Connectors, dans un autre onglet, puis <strong>Rafraîchir la liste</strong> garde la saisie ;
+ou <strong>Sans connexion</strong> ; ou <strong>Remplie depuis un fichier OpenLineage</strong> : le fichier, lu dans le navigateur, y attend la création
+de la source puis est importé par la page suivante, avec vos droits ; l’espace de noms choisi à l’étape 3 dit quelles tables du
+fichier vont à la source, les autres vont à des sources <code>OL_…</code> à elles ; le fichier donne tables, colonnes et types, lineage,
+jobs, description et propriétaire d’une table quand le catalogue n’en a pas, mais ni les tables qu’aucun job ne touche, ni
+valeurs, profil, tags ou aperçu, ni les descriptions de colonnes),
 la <strong>description</strong> (nom, identifiant et plateforme proposés d’après la connexion ; l’identifiant ne change plus ensuite), le
 <strong>périmètre</strong> (schémas, espaces de travail Power BI ou dataspaces selon la plateforme, espace de noms du lineage, ordres
 d’ouverture et de fermeture des accès) et le <strong>récapitulatif</strong>. La page suivante liste les flux créés et propose <strong>Lancer le

@@ -26,7 +26,7 @@ public final class GlossaryUserService implements UserService<TableViewEntitySel
    // Ajax endpoint for glossary data
    String endpoint=FormHtml.esc(w.getURLForAjaxRequest(pages));
    // CSS
-   w.add("<link rel='stylesheet' href='"+FormHtml.esc(w.getURLForResource(ResourceType.STYLESHEET,"catalog/glossary.css"))+"?v=4'>");
+   w.add("<link rel='stylesheet' href='"+FormHtml.esc(w.getURLForResource(ResourceType.STYLESHEET,"catalog/glossary.css"))+"?v=5'>");
    // Main shell
    // double-quoted attributes: FormHtml.esc escapes the double quote, not the apostrophe a text of the bundles may hold
    w.add("<main class='ft-glossary' data-table=\""+FormHtml.esc(table)+"\""+BrowserStorage.attribute(c.getSession())+" data-messages=\""+FormHtml.esc(Messages.dictionary(GlossaryUserService.class,locale,"glossary.js."))+"\">");
