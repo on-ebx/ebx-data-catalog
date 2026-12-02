@@ -14,7 +14,8 @@
 <main>
 <h1 id="on-ebx-data-catalog-guide-de-lutilisateur-resume">ON EBX Data Catalog — guide de l’utilisateur (résumé)</h1>
 <p>Mis à jour le 7 octobre 2026, complété le 1er décembre 2026 (sections 11 à 17 : recherche, qualité des données, surveillance,
-contrôle des pipelines, automatisation, envois, certification, usage). Ce résumé reprend l’essentiel du guide complet, en anglais
+contrôle des pipelines, automatisation, envois, certification, usage), puis le 2 décembre 2026 pour la 1.6.0 (source remplie depuis
+un fichier OpenLineage, bascule <strong>Cartes</strong> / <strong>Table</strong> du glossaire, nom de la perspective). Ce résumé reprend l’essentiel du guide complet, en anglais
 (<a href="user-guide.html">user-guide.html</a>), qui détaille chaque écran. Ce que vous voyez dépend de la version installée, du
 modèle et de vos droits.</p>
 <h2 id="1-a-quoi-sert-le-catalogue">1. À quoi sert le catalogue</h2>
@@ -23,7 +24,8 @@ en dépend, <strong>comment y accéder</strong>. Il vit dans ON EBX : tout ce qu
 l’historique et les workflows d’EBX. Il inventorie les sources (via le module ebx-connectors), mesure les colonnes, trace
 le lineage colonne par colonne, détecte les données personnelles, alerte les bons interlocuteurs et ouvre les accès.</p>
 <h2 id="2-ou-le-trouver">2. Où le trouver</h2>
-<p>Choisissez la perspective du catalogue (<strong>Data Catalog</strong> ou <strong>Data marketplace</strong>). Sections principales :</p>
+<p>Choisissez la perspective du catalogue, <strong>Data Catalogue</strong> (<strong>Data Catalog</strong> en anglais ; une perspective installée avant la 1.6.0
+garde son nom, <strong>Data marketplace</strong>). Sections principales :</p>
 <table>
 <thead>
 <tr>
@@ -74,6 +76,9 @@ gouvernance.</p>
 <p>Les <strong>explorateurs</strong> (Catalog › Assets, Catalog › Sources, Marketplace › Data products) présentent tout l’inventaire,
 avec des facettes qui comptent ce que garde chaque valeur, un tri, cartes ou liste. L’<strong>étoile</strong> d’une carte l’épingle dans
 <strong>Mes favoris</strong> (200 au plus, personnels ; un favori ne donne aucun accès).</p>
+<p>Le <strong>glossaire métier</strong> (Marketplace › Termes du glossaire) présente les termes en dictionnaire A–Z ; <strong>Cartes</strong> / <strong>Table</strong> en haut
+de la page montre les mêmes termes en tableau (terme, définition, responsable, domaine, synonymes), et la page garde ce choix
+pour votre utilisateur EBX.</p>
 <p><strong>Ajouter une source</strong> (administrateurs) : <strong>Catalog › New source</strong>, ou <strong>+ Nouvelle source</strong> dans l’explorateur des sources.
 Quatre étapes : la <strong>connexion</strong> (une carte par connexion du module Connectors, celles que le catalogue sait scanner
 d’abord ; une connexion absente se crée dans Connectors, dans un autre onglet, puis <strong>Rafraîchir la liste</strong> garde la saisie ;

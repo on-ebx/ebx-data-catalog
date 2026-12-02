@@ -1,7 +1,8 @@
 # ON EBX Data Catalog — guide de l’utilisateur (résumé)
 
 Mis à jour le 7 octobre 2026, complété le 1er décembre 2026 (sections 11 à 17 : recherche, qualité des données, surveillance,
-contrôle des pipelines, automatisation, envois, certification, usage). Ce résumé reprend l’essentiel du guide complet, en anglais
+contrôle des pipelines, automatisation, envois, certification, usage), puis le 2 décembre 2026 pour la 1.6.0 (source remplie depuis
+un fichier OpenLineage, bascule **Cartes** / **Table** du glossaire, nom de la perspective). Ce résumé reprend l’essentiel du guide complet, en anglais
 ([user-guide.html](user-guide.html)), qui détaille chaque écran. Ce que vous voyez dépend de la version installée, du
 modèle et de vos droits.
 
@@ -14,7 +15,8 @@ le lineage colonne par colonne, détecte les données personnelles, alerte les b
 
 ## 2. Où le trouver
 
-Choisissez la perspective du catalogue (**Data Catalog** ou **Data marketplace**). Sections principales :
+Choisissez la perspective du catalogue, **Data Catalogue** (**Data Catalog** en anglais ; une perspective installée avant la 1.6.0
+garde son nom, **Data marketplace**). Sections principales :
 
 | Section | Contenu | Pour |
 |---|---|---|
@@ -42,6 +44,10 @@ gouvernance.
 Les **explorateurs** (Catalog › Assets, Catalog › Sources, Marketplace › Data products) présentent tout l’inventaire,
 avec des facettes qui comptent ce que garde chaque valeur, un tri, cartes ou liste. L’**étoile** d’une carte l’épingle dans
 **Mes favoris** (200 au plus, personnels ; un favori ne donne aucun accès).
+
+Le **glossaire métier** (Marketplace › Termes du glossaire) présente les termes en dictionnaire A–Z ; **Cartes** / **Table** en haut
+de la page montre les mêmes termes en tableau (terme, définition, responsable, domaine, synonymes), et la page garde ce choix
+pour votre utilisateur EBX.
 
 **Ajouter une source** (administrateurs) : **Catalog › New source**, ou **+ Nouvelle source** dans l’explorateur des sources.
 Quatre étapes : la **connexion** (une carte par connexion du module Connectors, celles que le catalogue sait scanner

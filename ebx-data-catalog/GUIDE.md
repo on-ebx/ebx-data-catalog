@@ -1310,7 +1310,7 @@ once an age is set (OPERATIONS.md section 6); the newest rows each chart reads a
 ## 4. Data model reference
 
 Dataspace `DataCatalog` (child of the reference dataspace), dataset `DataCatalog`, model
-`/WEB-INF/ebx/schemas/DataCatalog.xsd` — **generated** by `tools/build_xsd.py` (never edit the XSD by hand). Twenty-seven flat tables under `/root` (this list omits four
+`/WEB-INF/ebx/schemas/DataCatalog.xsd` — **generated** by `tools/build_xsd.py` (never edit the XSD by hand). Forty-four flat tables under `/root` (this list omits four
 technical/governance-only tables — `Favorite`, `BackgroundTask`, `CustomAttributeDefinition`, `Policy` — kept out of the
 functional tour):
 
@@ -1339,6 +1339,23 @@ functional tour):
 | `OutputPort` | id (auto) | admin, `OutputPorts.ensureNativePorts` (NATIVE), `PortPublishedBean`, `PortSlaTask` (slaLaunchedAt) | code, name, description, dataProduct, kind, contractVersion, targetSource, targetSchema, connectorsMappings, authoritative, format, schemaUrl, maxLagMinutes, maxRecords (D-19), autoPublish, slaLaunchedAt (lot 26), accessMode, status, lastRunId, lastPublishedAt, lastStatus (OK, DRY_RUN, ERROR, TRUNCATED), lastMessage, rowsPublished, tables, freshness (fn), lastLaunchedBy/At and lastChangedBy/At (D-20) — lot 25, §3.17 |
 | `AccessRight` | profile | EBX administrator only | profile (a directory role, or Everyone), right (`CONSUME`, `STEWARD`, `OWN`, `ADMINISTER`), comment — audit D-09, §3.18 |
 | `ProductField` | id (auto) | `PortPublishedBean`, once per (port, contractVersion) | outputPort, contractVersion, tableName, name, businessName, type, kind, key, sourcePath, sourceTable, sourceColumn, glossaryTerm (§3.7), description, position — lot 25, §3.17 |
+| `TrustSettings` | code (`DEFAULT`) | admin (row created at start when missing) | trust-score weights (documentation, freshness, quality, governance), profile recency, freshness SLA, drift thresholds, trust bands; data quality switches dqAutoTickets, dqAlerts, dqTicketDueDays, dqNotifyChange, dqExceptionFolder; watch obsEnabled, obsMinHistory, obsSensitivity — all switches off until set |
+| `AssetView` | id (auto) | asset form, once per session and asset | asset, viewedBy, viewedAt, sessionRef (off by default; purged by age, §3.19) |
+| `AssetAuditLog` | id (auto) | `Asset` trigger, one row per changed field | asset, changedBy, changedAt, fieldPath, fieldLabel, previousValue, newValue, changeType |
+| `DQRuleRun` | id (auto) | rule runs (`DQRunTask`, Run quality rules) | occurrence, asset, column, executedAt, method, recordsEvaluated, recordsFailed, score, scoreStatus, failedKeys, exceptionFile |
+| `DQDimension` | code | seed (the seven DAMA dimensions), catalog administrators | label, description, position |
+| `DQRuleTemplate` | code | stewards | name, dimension, ruleType, expression, minValue, maxValue, glossaryTerms, criticality, target, acceptable, frequency, status, owner |
+| `DQRuleOccurrence` | id (auto) | stewards, Apply to glossary terms, Import rules from the EBX data model; scores by the runs | column, asset, template, dimension, ruleType, expression, criticality, target, acceptable, enabled, origin, score, previousScore, status, lastRunAt |
+| `DQScoreSnapshot` | scope + scopeKey + day | rule runs (one score a day per column, asset, term, product, domain, scorecard) | score, status, ruleCount, dimensions |
+| `DQIssue` | id (auto) | stewards, automation, *Open a ticket when a rule turns bad* | title, occurrence, asset, column, status, priority, assignee, dueDate, scoreAtOpen, latestScore, resolution |
+| `DQScorecard` | code | stewards | name, owner, assets[], glossaryTerms[], rules[], dqScore, dqStatus |
+| `AssetVolumeSnapshot` | asset + day | daily task when *Watch volume and freshness* is on | rowCount, lastUpdatedAt, origin, anomaly, baseline |
+| `PipelineGateCheck` | id (auto) | `GET /rest/v1/gate` (a new answer, or one older than `ebx.catalog.gate.recordMinutes`) | asset, job, checkedAt, verdict, mode, score, reasons, caller |
+| `MetadataPush` | id (auto) | Prepare a push to the platform, automation | title, source, asset, kinds, role, status (to approve, approved, rejected; applied and failed are not used yet), statements, sqlText, preparedBy, approvedBy — never applied by the catalog |
+| `AutomationRule` | code | stewards (right STEWARD) | active, event, ifSensitivity, ifGlossaryTerms, ifDomain, ifMinCriticality, notify, openTicket, setGate, preparePush, fireCount, lastFiredAt, editedBy |
+| `AutomationRun` | id (auto) | the catalog, each time a rule fires | rule, event, firedAt, asset, column, subject, actions, outcome |
+| `SavedSearch` | id (auto) | users (search page) | name, query, owner, shared, createdAt |
+| `DashboardWidget` | id (auto) | users (My dashboard) | owner, title, kind, search, breakdownBy, position, width |
 
 Big counters are `xs:decimal` (EBX has no `xs:long`). Triggers, declared in the XSD: `Source`,
 `Column`, `ProfileSnapshot`, `Alert`, `AccessRequest`, `TagSuggestion`, `ColumnSample`. Functions:

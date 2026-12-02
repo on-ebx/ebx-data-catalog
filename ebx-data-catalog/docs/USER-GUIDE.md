@@ -4,11 +4,12 @@ Updated 7 October 2026 for the production-audit build (wave 8): rights per role,
 ports, contracts, usage guidance), favorites, windowed explorers, approval links, the MCP server, background language-model
 passes, keyboard use of the lineage views, English and French screens. Extended on 1 December 2026 with the search page and its query language, the personal dashboard, data
 quality rules, tickets, the volume and freshness watch, the pipeline gate, automation rules, pushes to platforms, certification
-and the usage page (sections 17 to 27). Feature availability depends on the deployed build,
+and the usage page (sections 17 to 27). Brought up to date on 2 December 2026 for 1.6.0: the source wizard and a source filled from
+an OpenLineage file (section 11), the glossary's **Card** / **Table** switch (section 9), the perspective's name. Feature availability depends on the deployed build,
 schema and your permissions. [Enhancement boundaries](ENHANCEMENT-PILOT.md) describes rollout limits.
 Existing screenshots are illustrative and may show an earlier layout.
 
-*Module `ebx-data-catalog` for ON EBX 6.3 — finding, understanding, governing and requesting data from the Data marketplace perspective.*
+*Module `ebx-data-catalog` for ON EBX 6.3 — finding, understanding, governing and requesting data from the Data Catalog perspective.*
 
 This guide is for the people who **use** the catalog in the EBX user interface: data consumers looking for data, data stewards
 and owners who document and approve, and administrators who add sources. How the
@@ -23,7 +24,7 @@ French summary opens for a French session).
 ## Contents
 
 1. [What the catalog does](#1-what-the-catalog-does)
-2. [Getting there: the Data marketplace perspective](#2-getting-there-the-data-marketplace-perspective)
+2. [Getting there: the Data Catalog perspective](#2-getting-there-the-data-catalog-perspective)
 3. [Finding data: the marketplace](#3-finding-data-the-marketplace)
 4. [Understanding an asset: the record form](#4-understanding-an-asset-the-record-form)
 5. [Browsing the estate: the asset, source and product explorers](#5-browsing-the-estate-the-asset-source-and-product-explorers)
@@ -69,9 +70,10 @@ It is *active*: it does not wait for someone to document it.
 | warns the right people | an alert lists what breaks downstream and who owns it, and goes to Slack or Teams | the *Alerts* table and your chat channel |
 | opens access | a request, an approval in the EBX inbox, the `GRANT` run on the source, the `REVOKE` at expiry | the marketplace, the inbox, *Access requests* |
 
-## 2. Getting there: the Data marketplace perspective
+## 2. Getting there: the Data Catalog perspective
 
-Select the catalog perspective (labelled **Data Catalog** or **Data marketplace**, according to deployment) using the
+Select the catalog perspective, **Data Catalog** (**Data Catalogue** in French; a perspective installed before 1.6.0 keeps its
+name, **Data marketplace**), using the
 *Select perspective* icon at the top right. Menu names and visibility depend on configuration and permissions. Core sections are:
 
 | Section | Items | For |
@@ -83,7 +85,7 @@ Select the catalog perspective (labelled **Data Catalog** or **Data marketplace*
 | **Data quality** | Data quality rules, tickets, scorecards, rule templates, dimensions, rule runs, Volume and freshness readings, Usage analytics, Automation rules, Automation log, Pushes to platforms, Pipeline gate checks | stewards who measure and follow quality (sections 19 to 25, 27) |
 | **Settings** | Governance settings, Tagging settings, Trust and data quality settings… | administrators |
 
-![The Data marketplace perspective, marketplace open](img/marketplace.png)
+![The Data Catalog perspective, marketplace open](img/marketplace.png)
 
 > **No perspective in the selector?** An administrator grants it per profile: Administration › DataMarketplace › Actions ›
 > Permissions.
@@ -533,7 +535,9 @@ owners, stewards and experts of the impacted assets, not a mailing list.
 domain and its owner. Linking a column to a term is what makes the marketplace search understand business words: the steward
 links once, everybody finds. A term's **Columns** tab lists the columns that use it.
 The default **Business glossary** view presents terms as a searchable A–Z dictionary. Use the alphabet rail, status filter,
-or definition search; results are loaded in bounded pages, and **Table view** remains available for technical administration.
+or definition search; results are loaded in bounded pages. **Card** / **Table** at the top switches the same terms to a table
+(term, definition, owner, domain, synonyms); the page remembers your choice for your EBX user. **Table view** (the native EBX
+table) remains available for technical administration.
 Each card has **Edit**. Administrators with form write permission open the standard EBX form directly; other users see
 **Request edit**, which opens the registered native `GlossaryEdit` workflow-invocation service. Configure the published
 edit-item workflow with `ebx.catalog.glossaryEditWorkflow`; the service passes the term's dataspace, dataset, predicate,
