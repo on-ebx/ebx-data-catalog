@@ -1,6 +1,8 @@
 # ON EBX Data Catalog — Functional and Data Model Reference
 
-*Module `ebx-data-catalog` · updated for version 1.6.0 (source revision `da2ccc9`, 2026-12-02) from the source code and the `DataCatalog.xsd` data model. First written on revision `34913fb` (2026-09-14).*
+*Module `ebx-data-catalog` · updated for version 1.7.0 (source revision `e23742f`, 2026-12-03) from the source code and the `DataCatalog.xsd` data model. First written on revision `34913fb` (2026-09-14).*
+
+*Added for 1.7.0: section 3.17 (data preview, Governance policies tab, model of a source), the two relation rules of the column scan flow (section 2.2), the three routes of section 3.7, the tab lists and the two relation fields of `Column` in chapter 4. Nothing else was re-read for 1.7.0.*
 
 *What was checked again for 1.6.0: chapter 4 (all 44 tables, regenerated from `tools/build_xsd.py`), sections 2.9, 2.13 (additions), 2.14, 3.1.1 to 3.1.4, 3.3.1 (note), 3.5 (note), 3.6, 3.7.1, 3.8 (process table and start-up rows), 3.9, 3.10, 3.14 to 3.16 and the notes of chapter 5. The other sections of chapters 1 to 3 describe the code as of `34913fb` and were not re-read line by line: where they disagree with the sections above or with the code, the sections above and the code win.*
 
@@ -275,7 +277,7 @@ Descriptions written on each mapping:
 **Rules** (source → target [transformation] policy):
 
 - Scan (Asset, 12 rules): `source → ./source` IF_EMPTY; `assetKey → ./assetKey` IF_EMPTY; `qualifiedName → ./qualifiedName` ALWAYS; `schema → ./schemaName [nullifempty]` ALWAYS; `name → ./physicalName` ALWAYS; `kind → ./kind` ALWAYS; `remarks → ./description` IF_EMPTY; `rowCount → ./rowCount` ALWAYS; `url → ./url` ALWAYS; `scannedAt → ./lastSeen` ALWAYS; `scannedAt → ./firstSeen` IF_EMPTY; `[constant(ACTIVE)] → ./status` ALWAYS; (2026-10-17) `columnsComplete → ./columnsComplete` ALWAYS and `scannedAt → ./columnsScannedAt` ALWAYS (flows created before learn the two rules from the flow edit at the next start or when the source is saved).
-- Scan columns (Column, 12 rules): `name` ALWAYS; `columnKey` IF_EMPTY; `position`, `dataType`, `nativeType`, `nullable`, `primaryKey`, `expression` ALWAYS; `remarks → ./description` IF_EMPTY; `scannedAt → ./lastSeen` ALWAYS; `scannedAt → ./firstSeen` IF_EMPTY; `constant(ACTIVE) → ./status` ALWAYS. `Column.lastSeen` is written by this rule only, with the scan's own time, for the columns the scan returns.
+- Scan columns (Column, 12 rules): `name` ALWAYS; `columnKey` IF_EMPTY; `position`, `dataType`, `nativeType`, `nullable`, `primaryKey`, `expression` ALWAYS; `remarks → ./description` IF_EMPTY; `scannedAt → ./lastSeen` ALWAYS; `scannedAt → ./firstSeen` IF_EMPTY; `constant(ACTIVE) → ./status` ALWAYS; (1.7.0) `referencedTable → ./referencedTable` and `referencedColumn → ./referencedColumn` ALWAYS: the relation the source declares on the column, sent by the database (JDBC), EBX and Salesforce scans of Connectors 1.6.0; a null sent by the scan clears the field, so a relation dropped at the source is dropped in the catalog (flows created before learn the two rules from the flow edit at the next start or when the source is saved). `Column.lastSeen` is written by this rule only, with the scan's own time, for the columns the scan returns.
 - Profile (ProfileSnapshot, 19 rules, all ALWAYS except `./column` and `./profileDate`, the primary key, which are IF_EMPTY): `columnKey → ./column [lookup(/root/Column,./columnKey,./columnKey)]`; `assetKey → ./asset [lookup(/root/Asset,./assetKey,./assetKey)]`; then `columnKey`, `profiledAt`, `profileDate`, `rowCount`, `nullCount`, `nullRate`, `distinctCount`, `uniqueRate`, `minValue`, `maxValue`, `meanValue`, `minLength`, `maxLength`, `avgLength`, `method`, `sampleSize`, each to the field of the same name. No rule writes `stdDev` or `runId`.
 - Sample (ColumnSample, 7 rules, all ALWAYS): `columnKey → ./columnKey`; `columnKey → ./column [lookup Column]`; `assetKey → ./asset [lookup Asset]`; `sampledAt`; `sampleSize`; `valuesText → ./values`; `constant(false) → ./processed`.
 - Usage (Asset, 1 rule): `queryCount30d → ./queryCount30d` ALWAYS.
@@ -1498,7 +1500,8 @@ have no record form); ten of them have no layout (`TaggingSettings`, `TrustSetti
 each table are listed in its section of chapter 4. The *Data quality* tab of an asset, column, glossary term, domain,
 data product and scorecard is computed only when it is opened: the tab writes an empty box, and its script asks the AJAX
 component `ebx-data-catalog@DataQuality` (`DataQualityAjax`, declared in `module.xml`) once the box is displayed. The
-subsections 3.3.2 to 3.3.7 describe the layouts as of September and were not re-checked.
+subsections 3.3.2 to 3.3.7 describe the layouts as of September and were not re-checked. *1.7.0:* the Data preview and
+Governance policies tabs and the Model tab of a source are described in section 3.17.
 
 #### 3.3.2 Layouts per table
 
@@ -1521,7 +1524,7 @@ Columns lists used by related tabs (`CatalogForm` constants):
 | Table | Title / subtitle / chips / score | Panels (section key: fields) | Tabs (key: content, filter, sort) |
 |---|---|---|---|
 | `Asset` | businessName → qualifiedName / qualifiedName / kind, status, sensitivity / trustScore | identity: source, kind, schemaName, physicalName, qualifiedName, url · documentation: businessName, description, domain · people: owner, steward, technicalExpert · service: refreshFrequency, slaDescription, lastRefreshedAt · health: trustScore, sensitivity, tags, status · technical: rowCount, queryCount30d, assetKey, firstSeen, lastSeen | columns: `AssetPanes.ColumnsPane` · lineage: `AssetPanes.LineagePane` · requests: AccessRequest `./asset={key}`, requestedAt desc · alerts: Alert `./asset={key}`, createdAt desc |
-| `Source` | label / id / platform, environment, lastScanStatus, active | identity: id, label, description, platform, environment, active · connection: connector, schemaFilter, lineageNamespace, owner · access: grantSql, revokeSql · scan: lastScanAt, lastScanStatus, lastScanMessage | assets: Asset `./source={key}`, qualifiedName asc · flows: `SourcePanes.FlowsPane` |
+| `Source` | label / id / platform, environment, lastScanStatus, active | identity: id, label, description, platform, environment, active · connection: connector, schemaFilter, lineageNamespace, owner · access: grantSql, revokeSql · scan: lastScanAt, lastScanStatus, lastScanMessage | assets: Asset `./source={key}`, qualifiedName asc · model (1.7.0): `SourceModelPane` (section 3.17.3) · flows: `SourcePanes.FlowsPane` |
 | `Column` | businessName → name / columnKey / dataType, sensitivity, status, driftFlag, primaryKey | identity: asset, name, position, dataType, nativeType, nullable, primaryKey, expression · documentation: businessName, description, glossaryTerm · classification: sensitivity, tags · profile: lastProfiledAt, lastNullRate, lastDistinctCount, driftFlag, driftReason · changes: previousDataType, dataTypeChangedAt, status, columnKey, firstSeen, lastSeen | history: ProfileSnapshot `./column={key}`, profileDate desc, with a header sparkline of the last 30 profiles · lineage (title key `form.rel.edges`): LineageEdge `./fromColumn={key} or ./toColumn={key}`, lastSeen desc · suggestions: TagSuggestion `./column={key}`, suggestedAt desc · alerts: Alert `./column={key}` · samples: ColumnSample `./column={key}`, sampledAt desc |
 | `Domain` | label / code / — | identity: code, label, description · governance: owner, steward, displayOrder | assets: `./domain={key}` · products: DataProduct `./domain={key}`, name asc · terms: GlossaryTerm `./domain={key}`, label asc |
 | `Tag` | label / code / family, sensitivity, autoApply, active | identity: code, label, family, sensitivity, description · detection: detectionPattern, detectionThreshold, autoApply, active | taggedColumns: Column whose multi-valued `tags` contains the tag code (Java matcher), name asc · taggedAssets: Asset whose `tags` contains it · suggestions: TagSuggestion `./tag={key}` |
@@ -1600,7 +1603,7 @@ Content, top to bottom:
 |---|---|
 | # | position |
 | Column | name (link to column record), **PK** badge when `primaryKey`, business name or description below |
-| Type | `dataType`; `nativeType` below when different (case-insensitive); expression (DAX/SQL) truncated to 117 chars + "..." with full text as tooltip; "was <previousDataType>" when it differs; "NOT NULL" when `nullable=false` |
+| Type | `dataType`; `nativeType` below when different (case-insensitive); expression (DAX/SQL) truncated to 117 chars + "..." with full text as tooltip; "was <previousDataType>" when it differs; "NOT NULL" when `nullable=false`; (1.7.0) "FK → table" or "FK → table.column" when the scan stored `referencedTable` (the column is left out when several tables are named) |
 | Glossary term | term label, else code |
 | Classification | sensitivity chip; one chip per tag (label, family colour); "N to review" chip for pending suggestions |
 | Nulls | `lastNullRate` as %, prefixed "≈" when estimated; "—" when missing |
@@ -2666,6 +2669,78 @@ lineage and jobs, not an inventory, values or access statements.
   target is gone.
 - **Home** (`CatalogHome` service) and **About** (`About` service: version, build and the help pages).
 
+### 3.17 Data preview, Governance policies tab, model of a source (1.7.0)
+
+#### 3.17.1 Data preview of an asset (`DataPreviewPane`, `preview.js`, `DataPreview`, `PreviewRules`)
+
+- **Tab** `dataPreview` of the Asset form (`DataPreviewPane`, stylesheet `catalog/preview.css`), shown with the pane right
+  `PANE_DATA_PREVIEW` (CONSUME). The tab holds no value and no column name. Its script (`preview.js`, read from the class path by
+  `ClasspathText`) asks `GET /v1/preview/plan` when the tab is first displayed, and the rows only on the button **Show the
+  first rows**. Every call carries `X-Requested-With` and `cache: no-store`.
+- **Two origins.** A table of this repository (`plan.local = true`) is read by the module: `POST /v1/preview`
+  (`DataPreview.rows`). Any other table is read at its source by ebx-connectors (`POST <connectors>/rest/v1/catalog/preview?asset=`),
+  which answers EBX administrators only: the button is enabled for those when the reader holds `PANE_DATA_PREVIEW_SOURCE`
+  (ADMINISTER) and the EBX role administrator; other readers see the plan and the reason (`remoteReserved`).
+- **Plan** (`DataPreview.plan`, no value): `local`, `columns` (name, label, type, `shown`, `reason`), `counts` (`columns`, `shown`, `masked`,
+  `hidden` = hidden by EBX), `problem` (`NO_CONNECTION`, `SOURCE_INACTIVE`, `NO_COLUMNS`, `TABLE_HIDDEN`, `NOT_A_TABLE`). A column whose
+  field EBX hides from the reader is counted, not named.
+- **Rule** (`PreviewRules`, pure, fail closed). A column is shown (`SHOWN`) only when its sensitivity is PUBLIC or INTERNAL,
+  none of its tags is protected and no protected tag is waiting for a review on it. A tag is protected when its own
+  sensitivity is not PUBLIC or INTERNAL, when its family is personal data, or when the reader cannot read it. Reasons of a
+  masked column: `UNCLASSIFIED`, `CONFIDENTIAL`, `RESTRICTED`, `PERSONAL_DATA`, `SENSITIVE_TAG`, `UNKNOWN_TAG`,
+  `PENDING_REVIEW`, `TABLE_PROTECTED` (a table read at its source whose own classification or tags are protected: masked as a
+  whole), `NOT_A_VALUE` (a file, a picture, a group of fields).
+- **Rows of a table of this repository** (`DataPreview.rows`): the reader's own permissions on the dataspace, the dataset and
+  the table node (`DQEngine.readableTable`), on each record, and on each field of each record; the values of a masked column
+  are not read; a foreign key is sent as its raw key; a list shows its first `LIST_VALUES` (5) values. `rows` are arrays
+  aligned with `columns`: a text, `null`, or `{"hidden": true}` for a field EBX hides on that record. Answer 409 for a table
+  that is not of this repository.
+- **Bounds** (`PreviewRules`): `ROWS` 20 (the first ones, no offset), `COLUMNS` 200, `VALUE_CHARS` 256.
+- **Trace and storage.** Nothing is stored. Each read that returns rows writes one line to the kernel log:
+  `[data-catalog] data preview: user= asset= rows= columnsShown= columnsMasked=`. Both routes answer with
+  `Cache-Control: no-store, private`, `Pragma: no-cache` and `X-Content-Type-Options: nosniff`.
+- **Screen.** Masked columns are folded (**Show the masked columns**, each cell reading *masked*); **Table** or **One record
+  at a time**; **Hide values (screen sharing)** replaces the displayed values by dots (display only); **Clear** removes the
+  rows from the page.
+
+#### 3.17.2 Governance policies tab (`PolicyAssociationsPane`)
+
+Tab `policies` of the Asset, Column and Tag forms (title "Governance policies", stylesheet `catalog/policies.css`), read with
+the pane right `PANE_POLICIES` (STEWARD). It lists, for each tag of the record, the versions of `/root/Policy` the tag is
+bound to (`Tag.policyBindings`, written by bulk governance in mode `bindPolicies`) as `PolicyRegistry.effectiveForRecord`
+returns them: policy and version, type, state in words (in force, not active, incomplete in the register, dates to correct, not in force yet, expired, version not in
+the register, old link never checked, tag switched off), accountable
+owner, period, authoritative reference (a link only for an `http(s)` address), and the conflicts between versions of the
+same type. It documents: nothing is enforced at a source and nothing is changed from the tab. With nothing to list, the
+tab says why (no policy registered, no tag on the record, or tags without a binding) and how a binding is made. The menu
+entry of the register keeps its label "Policies (catalog only)".
+
+#### 3.17.3 Model of a source (`SourceModelPane`, `source-model.js`, `SourceModel`, `ModelRelations`)
+
+- **Tab** `model` of the Source form, between Assets and Flows (stylesheet `catalog/source-model.css`), shown with the pane
+  right `PANE_SOURCE_MODEL` (CONSUME). The tab holds nothing of the model: its script asks
+  `GET /v1/sources/{id}/model?schema=&deduce=` when the tab is first displayed.
+- **Answer** (`SourceModel.model`, metadata only, read under the reader's session, no call to the source): `schemas` (name,
+  tables, `shown`), `tables` (key, schema, name, label, kind, description, sensitivity, rows, `columns` with name, type, key,
+  what the catalog says of them), `relations` (`from`, `fromColumn`, `to`, `toColumn`, `kind`), `outside` (relations to tables
+  of schemas not drawn), `truncated`, `limit`, `deduced`. An asset or a column EBX hides from the reader is not in the
+  answer. Assets without a schema name are grouped by the part of their qualified name before `/root/` (`dataspace/dataset` for an
+  EBX source), the others under "(no schema)" (`ModelRelations.group`).
+- **Bounds**: `TABLES` 80 and `COLUMNS` 300 per table in one answer. With no schema asked, a source of at most `WHOLE` (40)
+  tables is drawn whole, a larger one starts with its largest schema; the reader then picks schemas.
+- **Relations** (`ModelRelations`, pure). `DECLARED`: the column's `referencedTable` (qualified name of the table pointed to,
+  several separated by commas) and `referencedColumn`, written by the scan (section 2.2). A column scanned before the two
+  fields existed is still read the old way: an EBX foreign key from its native type `foreignKey -> [dataspace/][dataset]/root/Table`,
+  a Salesforce reference from the native type `reference` and a description ending with `→ Target`. `NAMED`: deduced from
+  names when nothing declares the relation: a column carrying the name of the single-column primary key of exactly one other
+  table, or named after one other table followed by `id`. Deduced relations are drawn dotted and can be switched off
+  (`deduce=false`).
+- **Screen** (`source-model.js`): one card per table grouped by schema, relation lines between cards. A long card is cut, the key
+  columns and the columns of a relation being kept first; **Keys only** reduces every card to those. Tools: search, schema picker,
+  **Tidy up**, **Fit**, zoom, **Deduced relations** (on / off), **Full screen**; a card can be dragged. Read-only: nothing is written and the positions
+  of a session are not kept. The layout, the routing of the lines and the grouping are the part of the script between
+  `// -- pure` and `// -- end pure`, tested by `tools/test_source_model.cjs`.
+
 ---
 
 ## 4. Data model reference
@@ -2766,7 +2841,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 
 **Default data.** 58 tags read from the packaged file `catalog-config.json` (module resources, section `Tag`) and created by the installer when missing, by family: OTHER (3): ANONYMISED, LEGAL_HOLD, REGULATORY_REPORTING; PAYMENT (6): BANK_ACCOUNT, BIC, CARD_EXPIRY, CARD_NUMBER, CARD_SECURITY_CODE, IBAN; PERSONAL_DATA (28): BIOMETRIC, CHILD_DATA, CRIMINAL_RECORD, DATE_OF_BIRTH, DRIVING_LICENCE, EMAIL, ETHNIC_ORIGIN, GENDER, GENETIC, GEOLOCATION, HEALTH, IP_ADDRESS, NATIONALITY, NATIONAL_ID, NIR, ONLINE_IDENTIFIER, PASSPORT_NUMBER, PERSONAL_DATA, PERSONAL_TAX_ID, PERSON_IDENTIFIER, PERSON_NAME, PHONE, POLITICAL_OPINION, POSTAL_ADDRESS, PSEUDONYMISED, RELIGIOUS_BELIEF, SEX_LIFE_ORIENTATION, TRADE_UNION; QUALITY (4): CERTIFIED, DEPRECATED, GOLDEN_SOURCE, KNOWN_ISSUE; BUSINESS (11): COMPANY_REGISTRATION, EXTERNAL_DATA, GTIN, KPI, LEI, MASTER_DATA, OPEN_DATA, REFERENCE_DATA, TRANSACTIONAL_DATA, UDI, VAT_NUMBER; CONFIDENTIAL (6): CONTRACT_TERMS, COST_AND_MARGIN, SALARY, SECRET, TRADE_SECRET, UNPUBLISHED_FINANCIALS. All active. A detection pattern on CARD_NUMBER, EMAIL, IBAN, IP_ADDRESS, LEI, NIR, PHONE, VAT_NUMBER; automatic application on EMAIL and IP_ADDRESS only; threshold 80 except IP_ADDRESS 90, LEI 90, PHONE 90. 43 tags carry name hints (nameHints, dataTypes, peopleOnly).
 
-**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Policies (catalog only), Tagged columns, Tagged assets, Suggestions. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. A change of policyBindings asks ADMINISTER (TagPolicyBindingTrigger).
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Governance policies, Tagged columns, Tagged assets, Suggestions. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER. A change of policyBindings asks ADMINISTER (TagPolicyBindingTrigger).
 
 **Technical properties.** path `/root/Tag`; primary key `/code`; record label `${./label}`; record form `CatalogForm`; trigger `TagPolicyBindingTrigger`.
 
@@ -3014,7 +3089,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 
 **Default data.** None by default. Only with -Debx.catalog.seedDemo=true: DEMO_H2 (label Demo warehouse (H2), platform H2, environment DEV, connector CatalogDemoH2, schemaFilter SALES,FINANCE,HR,PRODUCT,MARKETING,REFERENCE, lineageNamespace h2://localhost:9092/catalogdemo, grantSql GRANT SELECT ON ${asset} TO ${user}, revokeSql REVOKE SELECT ON ${asset} FROM ${user}, lastScanStatus NEVER, active). The same source is created without restart by tools/demo/seed_source.py; not part of catalog-config.json.
 
-**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Assets, Flows. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Assets, Model, Flows. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with ADMINISTER, rows created with ADMINISTER, deleted with ADMINISTER.
 
 **Technical properties.** path `/root/Source`; primary key `/id`; record label `${./label} (${./id})`; record form `CatalogForm`; trigger `SourceTrigger`.
 
@@ -3051,7 +3126,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 
 **Default data.** None seeded by the installer or the config kit. Assets appear when a source is scanned or OpenLineage events arrive; the demo kit produces them by scanning DEMO_H2 and via seed_ebx.py.
 
-**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Columns, Lineage, Data preview, Policies (catalog only), End-to-end lineage, Access requests, Alerts, Data quality, Gate checks, Pushes. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `sensitivity`, `tags`, `scanState`, `scanConfirmedBy`, `scanConfirmedAt`, `gateMode`, `gateMinScore`. Deletion is refused by the table's trigger below ADMINISTER.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Columns, Lineage, Data preview, Governance policies, End-to-end lineage, Access requests, Alerts, Data quality, Gate checks, Pushes. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `sensitivity`, `tags`, `scanState`, `scanConfirmedBy`, `scanConfirmedAt`, `gateMode`, `gateMinScore`. Deletion is refused by the table's trigger below ADMINISTER.
 
 **Technical properties.** path `/root/Asset`; primary key `/assetKey`; record label `${./qualifiedName}`; record form `CatalogForm`; trigger `AssetAuditTrigger`.
 
@@ -3169,7 +3244,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 
 **Default data.** None seeded by the installer or config kit; columns appear with scans and OpenLineage events.
 
-**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Policies (catalog only), Profile history, Lineage, Suggestions, Term suggestions, Alerts, Samples, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `glossaryTerm`, `sensitivity`, `tags`. Deletion is refused by the table's trigger below ADMINISTER.
+**Form and rights.** Record form `CatalogForm`: the home tab with the fields, then the tabs Governance policies, Profile history, Lineage, Suggestions, Term suggestions, Alerts, Samples, Data quality. Rights (`CatalogTableRights`): hidden without a catalog right; read with any catalog right; written with STEWARD, rows created with ADMINISTER, deleted with ADMINISTER. Below ADMINISTER, a STEWARD writes only `businessName`, `description`, `glossaryTerm`, `sensitivity`, `tags`. Deletion is refused by the table's trigger below ADMINISTER.
 
 **Technical properties.** path `/root/Column`; primary key `/columnKey`; record label `${./asset}.${./name}`; record form `CatalogForm`; trigger `ColumnTrigger`.
 
@@ -3194,7 +3269,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 | `previousDataType` | Previous data type | string | 0..1 |  | maxLength=120 | Data type before the last type change. Set only by ColumnTrigger (before-modify) when dataType changes between two non-empty values; the alert and the column pane read it. |
 | `dataTypeChangedAt` | Type changed at | dateTime | 0..1 |  |  | When the last type change was detected; set together with previousDataType by ColumnTrigger. |
 | `nullable` | Nullable? | boolean | 0..1 |  |  | Whether the column accepts nulls, as reported by the scan (JDBC: IS_NULLABLE). Overwritten by every scan; the Columns pane treats an empty value as nullable. Display only. |
-| `primaryKey` | Primary key? | boolean | 0..1 | `false` |  | Whether the column is part of the object's primary key; schema default false. Overwritten by every scan: the ON EBX connector reports the model's keys, the JDBC, Kafka and Power BI scans always report false. Display only (key badge in the Columns pane). |
+| `primaryKey` | Primary key? | boolean | 0..1 | `false` |  | Whether the column is part of the object's primary key; schema default false. Overwritten by every scan: the ON EBX connector reports the model's keys, a database (JDBC) scan the primary keys of its tables, the Salesforce scan the `Id` field; the Kafka and file scans always report false. Display only (key badge in the Columns pane). |
 | `referencedTable` | Points to (table) | string | 0..1 |  | maxLength=500 | Set by the scan: the qualified name of the table this column points to, as the source declares it (a foreign key of a database, of an EBX model, a Salesforce reference field), spelled as the qualified name of an asset of the same source; several targets separated by commas. Emptied when the scan no longer finds the relation. Read by the model diagram of the source (declared relations). |
 | `referencedColumn` | Points to (column) | string | 0..1 |  | maxLength=255 | Set by the scan: the column of that table, when the source says it; empty: the key of the table is meant. |
 | `businessName` | Business name | string | 0..1 |  | maxLength=255 | Business-friendly name entered by a user (max 255). A column with a business name or a description counts as described for the trust score (at least half the columns described earns 10 points); sent to the language model. |
@@ -3663,7 +3738,7 @@ The catalog rights (CONSUME < STEWARD < OWN < ADMINISTER, given by the table `Ac
 
 **Purpose.** A register of versioned policies that tags can be bound to (Tag.policyBindings). The catalog only records and shows them: it enforces nothing in the sources.
 
-**Life cycle.** Created and changed by a catalog administrator only (PolicyRegistryTrigger refuses everyone else, including for deletion). A binding added to a tag must name an existing ACTIVE version whose effective period includes now (TagPolicyBindingTrigger, PolicyRegistry.validateBindingChange); bindings already there are kept. The Policies (catalog only) tab of tags, assets and columns (PolicyAssociationsPane, steward right) lists the versions that apply. No code creates or deletes policies.
+**Life cycle.** Created and changed by a catalog administrator only (PolicyRegistryTrigger refuses everyone else, including for deletion). A binding added to a tag must name an existing ACTIVE version whose effective period includes now (TagPolicyBindingTrigger, PolicyRegistry.validateBindingChange); bindings already there are kept. The Governance policies tab of tags, assets and columns (PolicyAssociationsPane, steward right) lists the versions that apply. No code creates or deletes policies.
 
 **Identification.** Primary key `/id` (string, max 100) + `/version` (string, max 80). Record label `${./id} (${./version})`.
 

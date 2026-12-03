@@ -318,12 +318,10 @@ points to; nothing is stored, cached or sent to a language model; each preview t
 log (who, which table, how many rows and columns, never a value). Do not change a classification merely to get an unmasked
 preview.
 
-The server rechecks source/configuration and disclosure eligibility after the read. Limits are 20 rows, 200 fields,
-256 characters per displayed scalar and 64 KiB of serialized rows; the sample can be truncated. Nested EBX fields may not
-appear as flattened catalog paths. Preview does not persist samples, send them to AI, or change source data. A connector
-service account's access does not establish an end user's source entitlement.
-
-The **Mask all values** display toggle does not alter the source or the saved classification.
+**A table read at its source.** The Connectors module applies its own limits to what it reads: 20 rows, 200 fields,
+256 characters per value and 64 KiB of rows in all, so the sample can be shorter. It checks the source and what may be shown
+again after the read. A field of an EBX group read that way may not match a catalog column and is then left out. That the
+connection's account can read a table does not mean that you are entitled to its data at the source.
 
 ### 4.3 What each enrichment action populates
 
@@ -830,10 +828,10 @@ default roles `CatalogConsumer`, `CatalogSteward`, `CatalogOwner`, `CatalogAdmin
 
 | Right | Default role | Opens |
 |---|---|---|
-| **CONSUME** | CatalogConsumer | Home, marketplace and **Request access**, the explorers, the business glossary, My favorites, the lineage views, the data contracts, the MCP tools; **Search the catalog**, your saved searches and **My catalog dashboard**; the Data quality tab of the records you may read; the failing records of a rule, as far as you may read the table (section 20.3); asking the pipeline gate (section 23) |
+| **CONSUME** | CatalogConsumer | Home, marketplace and **Request access**, the explorers, the business glossary, My favorites, the lineage views, the data contracts, the MCP tools; **Search the catalog**, your saved searches and **My catalog dashboard**; the Data quality tab of the records you may read; the failing records of a rule, as far as you may read the table (section 20.3); asking the pipeline gate (section 23); the **Data preview** of a table of this EBX repository, as far as EBX lets you read it (section 4.2); the **Model** tab of a source (section 5.2) |
 | **STEWARD** | CatalogSteward | also the tag and glossary reviews, **Request glossary edit**, asking the language model about one asset you review, the Governance policies tab, deciding an access request for an owner without EBX access; the services **Data quality** and **Catalog tools** and the page **Usage analytics**; writing quality rules, rule templates, scorecards, tickets, automation rules and pushes; the pipeline gate fields of an asset; the answer to a volume or freshness alert; confirming a suggested lineage edge; the raw values the catalog keeps (most frequent values of a profile, keys of failing records) |
 | **OWN** | CatalogOwner | also the product wizard, the usage-guidance draft, **Simulate** / **Publish** on an output port |
-| **ADMINISTER** | CatalogAdmin | also bulk governance, the data preview, the settings tables (tagging, governance, trust and data quality, policies, custom attributes), OpenLineage ingestion, the module status; quality dimensions; creating, changing and running a condition (XPath) quality rule |
+| **ADMINISTER** | CatalogAdmin | also bulk governance, the data preview of a table read at its source (EBX administrators only), the settings tables (tagging, governance, trust and data quality, policies, custom attributes), OpenLineage ingestion, the module status; quality dimensions; creating, changing and running a condition (XPath) quality rule |
 
 A right opens a screen; what you then see and may change is still decided by EBX's permissions on the catalog data, and
 the record rules still apply (the reviewer of an asset, the owner of a product, the governance profile). The person
