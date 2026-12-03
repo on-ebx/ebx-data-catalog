@@ -58,17 +58,27 @@ const scripts = [
   ['glossary.js.', path.join(ui, 'glossary.js')],
   ['radial.js.', path.join(www, 'jscripts', 'catalog', 'radial-lineage.js')],
   ['attribute.js.', path.join(www, 'jscripts', 'catalog', 'attribute-lineage.js')],
+  ['preview.js.', path.join(ui, 'preview.js')],
+  ['model.js.', path.join(ui, 'source-model.js')],
 ];
 scripts.forEach(([prefix, file]) => expect(prefix, trKeys(read(file), 'tr'), path.basename(file)));
 expect('radial.js.', attrKeys(read(path.join(www, 'radial-lineage.html'))), 'radial-lineage.html');
 expect('attribute.js.', attrKeys(read(path.join(www, 'attribute-lineage.html'))), 'attribute-lineage.html');
-expect('preview.js.', trKeys(read(path.join(java, 'ebx', 'ui', 'DataPreviewPane.java')).split('w.addJS(')[1], 'tr'), 'DataPreviewPane.java (script)');
 
 // keys built at run time
 expect('glossary.js.', ['status.APPROVED', 'status.DRAFT', 'status.DEPRECATED'], 'glossary.js (status)');
 expect('journey.js.', ['col.from', 'col.to', 'col.origin', 'col.job', 'col.transformation', 'col.annotation'], 'journey.js (table)');
 expect('attribute.js.', ['count.mapping', 'count.column', 'count.system', 'count.attribute', 'count.columnMapping', 'count.lessLinked'], 'attribute-lineage.js (counts)');
 expect('radial.js.', ['origin.DECLARED', 'origin.OPENLINEAGE', 'origin.PLATFORM', 'origin.MIXED', 'origin.UNKNOWN'], 'radial-lineage.js (origins)');
+
+const REASONS = ['SHOWN', 'UNCLASSIFIED', 'CONFIDENTIAL', 'RESTRICTED', 'PERSONAL_DATA', 'SENSITIVE_TAG', 'UNKNOWN_TAG', 'PENDING_REVIEW', 'TABLE_PROTECTED', 'NOT_A_VALUE'];
+expect('preview.js.', REASONS.map(r => 'reason.' + r).concat(['reason.SOURCE'], REASONS.filter(r => r !== 'SHOWN').map(r => 'todo.' + r),
+  ['NO_CONNECTION', 'SOURCE_INACTIVE', 'NO_COLUMNS', 'TABLE_HIDDEN', 'NOT_A_TABLE'].map(p => 'problem.' + p),
+  ['remoteReserved', 'noneShown', 'loadingPlan', 'load', 'refresh', 'origin.local', 'origin.remote', 'rows.first', 'rows.all', 'masked.show', 'masked.hide', 'view.table', 'view.record',
+    'denied', 'expired', 'unavailable']), 'preview.js (built keys)');
+expect('model.js.', ['TABLE', 'VIEW', 'MATERIALIZED_VIEW', 'TOPIC', 'FILE', 'DASHBOARD', 'REPORT', 'MODEL', 'SEMANTIC_MODEL', 'DATAFLOW', 'API', 'OTHER'].map(k => 'kind.' + k)
+  .concat(['rel.DECLARED', 'rel.NAMED', 'sens.PUBLIC', 'sens.INTERNAL', 'sens.CONFIDENTIAL', 'sens.RESTRICTED', 'sens.none', 'more', 'moreCut', 'less', 'noMatch', 'noTables',
+    'denied', 'expired', 'unavailable']), 'source-model.js (built keys)');
 
 // Java screens: the helper each one reads its texts through
 const screens = [
@@ -80,6 +90,9 @@ const screens = [
   ['glossaryEdit.', path.join(java, 'ebx', 'ui', 'GlossaryEditUserService.java'), ['this.t']],
   ['', path.join(java, 'rest', 'CatalogResource.java'), ['this.t']],
   ['', path.join(java, 'ebx', 'ui', 'TagReviewUserService.java'), ['this.message', 'this.text']],
+  ['preview.', path.join(java, 'ebx', 'ui', 'DataPreviewPane.java'), ['DataPreviewPane.t']],
+  ['model.', path.join(java, 'ebx', 'ui', 'SourceModelPane.java'), ['SourceModelPane.t']],
+  ['policyAssoc.', path.join(java, 'ebx', 'ui', 'PolicyAssociationsPane.java'), ['PolicyAssociationsPane.text']],
 ];
 screens.forEach(([prefix, file, helpers]) => {
   const text = read(file).replace(/\blocale\s*,\s*/g, '');

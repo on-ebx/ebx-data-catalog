@@ -1,0 +1,18 @@
+/* Governance policies tab of an asset, a column or a tag (PolicyAssociationsPane). Meaning colours only (in force, not in force). */
+.ftpo{padding:18px 20px;color:#334155;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;max-width:100%;box-sizing:border-box}
+.ftpo h3{margin:0 0 4px;font-size:19px;color:var(--ebx-main-ink,#59447a)}
+.ftpo-lead{margin:0 0 6px;color:#475569;max-width:90ch}
+.ftpo-scope{margin:0 0 14px;color:#64748b;font-size:12px;max-width:90ch}
+.ftpo-empty{border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;padding:14px 16px;max-width:90ch}
+.ftpo-empty strong{display:block;color:#0f172a;margin-bottom:4px}
+.ftpo-empty p{margin:4px 0;color:#475569}
+.ftpo-scroll{overflow:auto;max-width:100%;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.ftpo-table{border-collapse:collapse;min-width:100%;font-size:12.5px}
+.ftpo-table th{background:#f8fafc;text-align:left;padding:8px 10px;border-bottom:1px solid #e2e8f0;white-space:nowrap;color:#0f172a}
+.ftpo-table td{padding:8px 10px;border-bottom:1px solid #f1f5f9;vertical-align:top;overflow-wrap:anywhere}
+.ftpo-table td small{display:block;color:#64748b}
+.ftpo-state{display:inline-block;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569}
+.ftpo-state.ok{border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+.ftpo-state.off{border-color:#fde68a;background:#fffbeb;color:#92400e}
+.ftpo-warn{margin:12px 0 0;border:1px solid #fde68a;background:#fffbeb;color:#78350f;border-radius:8px;padding:9px 12px;max-width:90ch}
+.ftpo-warn ul{margin:4px 0 0;padding-left:20px}

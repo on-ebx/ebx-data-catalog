@@ -1,3 +1,3 @@
-Exported from EBX-Data-Catalog commit 03a7d047d7bcd27d5aa7a1189c2ebae5eb0741c6
-Merge docs/catch-up-1.6.0: documentation brought up to date for 1.6.0
+Exported from EBX-Data-Catalog commit e23742fed76a8a25b2532c430e1381698c320f52
+Merge release/1.7.0
 This repository is generated: every sync replaces its whole content. A change made here is lost at the next sync.

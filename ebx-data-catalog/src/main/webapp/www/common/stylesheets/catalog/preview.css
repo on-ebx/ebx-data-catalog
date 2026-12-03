@@ -1,0 +1,69 @@
+/* Data preview tab of an asset (DataPreviewPane + preview.js). Colours of the perspective through --ebx-* tokens; the colours
+   that carry a meaning (shown, masked, warning) are fixed. */
+.ftpv{padding:18px 20px;color:#334155;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;max-width:100%;box-sizing:border-box}
+.ftpv [hidden]{display:none!important}
+.ftpv-head{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ftpv-head>div{min-width:0}
+.ftpv h3{margin:0 0 4px;font-size:19px;color:var(--ebx-main-ink,#59447a)}
+.ftpv h4{margin:0 0 8px;font-size:13px;color:#1f2937}
+.ftpv-lead{margin:0;color:#475569;max-width:70ch}
+.ftpv-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ftpv-actions button{height:auto;border-radius:6px;padding:7px 14px;font-weight:600;font-size:13px;line-height:1.2;font-family:inherit;cursor:pointer;border:1px solid #cbd5e1;background:#fff;color:#334155}
+.ftpv-actions button[data-pv-load]{background:var(--ebx-button,#59447a);border-color:var(--ebx-button,#59447a);color:var(--ebx-button-text,#fff)}
+.ftpv-actions button:disabled{opacity:.45;cursor:not-allowed}
+.ftpv-actions label{display:inline-flex;gap:6px;align-items:center;color:#475569;font-size:12px}
+.ftpv-summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 10px;min-height:26px}
+.ftpv-chip{display:inline-flex;align-items:baseline;gap:2px;border:1px solid #e2e8f0;background:#f8fafc;border-radius:99px;padding:3px 11px;font-size:12px;color:#475569}
+.ftpv-chip b{color:#0f172a;font-size:13px}
+.ftpv-chip.ftpv-ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}.ftpv-chip.ftpv-ok b{color:#065f46}
+.ftpv-chip.ftpv-lock{background:#fffbeb;border-color:#fde68a;color:#92400e}.ftpv-chip.ftpv-lock b{color:#92400e}
+.ftpv-chip.ftpv-off{background:#f1f5f9;border-color:#cbd5e1;color:#475569}
+.ftpv-origin{color:#64748b;font-size:12px;margin-left:4px}
+.ftpv-rules{margin:0 0 14px;border:1px solid #e2e8f0;border-radius:8px;background:#fff}
+.ftpv-rules>summary{cursor:pointer;padding:8px 12px;font-weight:600;color:#334155;list-style-position:inside}
+.ftpv-rules ul{margin:0;padding:2px 14px 12px 32px;color:#475569}
+.ftpv-rules li{margin:3px 0}
+.ftpv-muted{color:#64748b;margin:8px 0}
+.ftpv-note{border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;padding:9px 12px;margin:0 0 12px}
+.ftpv-note.ftpv-warn{border-color:#fde68a;background:#fffbeb;color:#78350f}
+.ftpv-plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.ftpv-plan-part{border:1px solid #e2e8f0;border-radius:10px;background:#fff;padding:12px 14px;min-width:0}
+.ftpv-names{display:flex;flex-wrap:wrap;gap:6px}
+.ftpv-name{border:1px solid #a7f3d0;background:#ecfdf5;color:#065f46;border-radius:6px;padding:2px 8px;font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftpv-reason{border-top:1px solid #f1f5f9;padding:6px 0}
+.ftpv-reason:first-of-type{border-top:0}
+.ftpv-reason>summary{cursor:pointer;color:#334155}
+.ftpv-reason>summary b{margin:0 2px 0 6px}
+.ftpv-lockdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f59e0b}
+.ftpv-todo{margin:6px 0 2px 18px;color:#475569}
+.ftpv-reason .ftpv-muted{margin:2px 0 4px 18px;font-size:12px;overflow-wrap:anywhere}
+.ftpv-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.ftpv-rows{font-weight:600;color:#1f2937}
+.ftpv-seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
+.ftpv-seg button{height:auto;border:0;background:#fff;color:#475569;padding:5px 12px;font-weight:600;font-size:12px;line-height:1.2;font-family:inherit;cursor:pointer}
+.ftpv-seg button+button{border-left:1px solid #cbd5e1}
+.ftpv-seg button.on{background:var(--ebx-selection,#f0eefa);color:var(--ebx-main-ink,#59447a)}
+.ftpv-link{height:auto;border:0;background:none;color:var(--ebx-main-ink,#59447a);font-weight:600;font-size:12px;line-height:1.2;font-family:inherit;cursor:pointer;text-decoration:underline;padding:0}
+.ftpv-scroll{overflow:auto;max-width:100%;max-height:560px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.ftpv-table{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+.ftpv-table th{position:sticky;top:0;z-index:1;background:#f8fafc;border-bottom:1px solid #e2e8f0;text-align:left;padding:7px 10px;vertical-align:bottom;white-space:nowrap;max-width:240px}
+.ftpv-th-name{display:flex;gap:6px;align-items:center;font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis}
+.ftpv-th-meta{font-weight:400;font-size:11px;color:#64748b;overflow:hidden;text-overflow:ellipsis}
+.ftpv-th-mask .ftpv-th-name{color:#92400e}
+.ftpv-table td{padding:6px 10px;border-bottom:1px solid #f1f5f9;white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.ftpv-table tbody tr:nth-child(even) td{background:#fbfcfe}
+.ftpv-table tbody tr:hover td{background:var(--ebx-selection,#f0eefa)}
+.ftpv-num{color:#94a3b8;text-align:right;width:1%;font-variant-numeric:tabular-nums}
+.ftpv-right,.ftpv-table th.ftpv-right{text-align:right;font-variant-numeric:tabular-nums}
+.ftpv-table th.ftpv-right .ftpv-th-name{justify-content:flex-end}
+.ftpv-key{font-size:9.5px;font-weight:800;color:#b45309;border:1px solid #fcd34d;background:#fffbeb;border-radius:4px;padding:0 4px;flex:none}
+.ftpv-empty{color:#94a3b8;font-style:italic}
+.ftpv-mask{display:inline-block;color:#92400e;font-size:11px;border-radius:4px;padding:0 7px;background:repeating-linear-gradient(135deg,#fef3c7,#fef3c7 5px,#fffbeb 5px,#fffbeb 10px)}
+.ftpv-recnav{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+.ftpv-recnav button{height:auto;width:30px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:16px;line-height:1.4;cursor:pointer;color:#334155}
+.ftpv-recnav button:disabled{opacity:.4;cursor:not-allowed}
+.ftpv-record{display:grid;grid-template-columns:minmax(180px,34%) minmax(0,1fr);margin:0;border:1px solid #e2e8f0;border-radius:10px;background:#fff;overflow:hidden}
+.ftpv-record dt,.ftpv-record dd{margin:0;padding:7px 12px;border-bottom:1px solid #f1f5f9;min-width:0}
+.ftpv-record dt{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-weight:600;color:#0f172a;background:#f8fafc}
+.ftpv-record dt small{font-weight:400;color:#64748b;font-size:11px}
+.ftpv-record dd{overflow-wrap:anywhere}

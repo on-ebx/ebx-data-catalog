@@ -375,12 +375,14 @@ public final class CatalogForm extends UIForm
 				.section("access", Source.GRANT_SQL, Source.REVOKE_SQL)
 				.readOnly("scan", Source.LAST_SCAN_AT, Source.LAST_SCAN_STATUS, Source.LAST_SCAN_MESSAGE)
 				.tab("assets", CatalogForm.related("assets", CatalogPaths.ASSET, "./source={key}", CatalogForm.ASSET_COLUMNS).sort(Asset.QUALIFIED_NAME, false))
+				.tab("model", new SourceModelPane())
 				.tab("flows", new SourcePanes.FlowsPane());
 		}
 		else if (pTable.equals(CatalogPaths.COLUMN))
 		{
 			l.title(Column.BUSINESS_NAME, Column.NAME).subtitle(Column.COLUMN_KEY).chips(Column.DATA_TYPE, Column.SENSITIVITY, Column.STATUS, Column.DRIFT_FLAG, Column.PRIMARY_KEY)
-				.section("identity", Column.ASSET, Column.NAME, Column.POSITION, Column.DATA_TYPE, Column.NATIVE_TYPE, Column.NULLABLE, Column.PRIMARY_KEY, Column.EXPRESSION)
+				.section("identity", Column.ASSET, Column.NAME, Column.POSITION, Column.DATA_TYPE, Column.NATIVE_TYPE, Column.NULLABLE, Column.PRIMARY_KEY, Column.REFERENCED_TABLE,
+					Column.REFERENCED_COLUMN, Column.EXPRESSION)
 				.section("documentation", Column.BUSINESS_NAME, Column.DESCRIPTION, Column.GLOSSARY_TERM)
 				.section("classification", Column.SENSITIVITY, Column.TAGS)
                 .tab("policies",new PolicyAssociationsPane())

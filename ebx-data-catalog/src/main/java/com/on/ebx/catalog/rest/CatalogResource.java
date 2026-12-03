@@ -26,6 +26,7 @@ import com.on.ebx.catalog.ebx.CatalogInstaller;
 import com.on.ebx.catalog.ebx.CatalogJobs;
 import com.on.ebx.catalog.ebx.CatalogRights;
 import com.on.ebx.catalog.ebx.CatalogStatus;
+import com.on.ebx.catalog.ebx.DataPreview;
 import com.on.ebx.catalog.ebx.GlossaryLlm;
 import com.on.ebx.catalog.ebx.GlossaryMatching;
 import com.on.ebx.catalog.ebx.LlmTagging;
@@ -33,6 +34,7 @@ import com.on.ebx.catalog.ebx.OpenLineageImporter;
 import com.on.ebx.catalog.ebx.OpenLineageLimits;
 import com.on.ebx.catalog.ebx.OutputPorts;
 import com.on.ebx.catalog.ebx.People;
+import com.on.ebx.catalog.ebx.SourceModel;
 import com.on.ebx.catalog.ebx.Stewardship;
 import com.on.ebx.catalog.ebx.TagReviews;
 import com.on.ebx.catalog.ebx.ui.LineageNeighbors;
@@ -695,9 +697,33 @@ public final class CatalogResource
 	}
 
 	/**
-	 * 2026-11-26: {@code POST /preview?asset=} — at most 20 records of an asset that is a table of this EBX instance, read with the
-	 * caller's own EBX permissions (hidden records and fields stay out). Values of columns not classified Public or Internal are
-	 * masked, as in the Connectors preview. Other assets: 409 (the Connectors preview serves them).
+	 * {@code GET /preview/plan?asset=} — what a data preview of the asset would show, without any value: its columns in order, each
+	 * with whether its values are shown or masked and why ({@link com.on.ebx.catalog.core.PreviewRules}), where the rows come from
+	 * (this repository, or the source through ebx-connectors) and what stands in the way, if anything. See {@link DataPreview#plan}.
+	 */
+	@GET
+	@Path("/preview/plan")
+	public Response previewPlan(@QueryParam("asset") final String pAsset)
+	{
+		final Response refused = this.refused("GET /v1/preview/plan");
+		if (refused != null)
+		{
+			return refused;
+		}
+		final Adaptation asset = this.previewAsset(pAsset);
+		if (asset == null)
+		{
+			return this.previewAssetProblem(pAsset);
+		}
+		return CatalogResource.notStored(Response.ok(DataPreview.plan(this.sessionContext.getSession(), asset.getContainer(), asset).toString()));
+	}
+
+	/**
+	 * {@code POST /preview?asset=} — the first rows (20 at most, never an offset) of an asset that is a table of this EBX instance,
+	 * read with the caller's own EBX permissions (a table, a record or a field EBX hides stays out) and masked column by column
+	 * ({@link DataPreview#rows}). The answer carries the plan ({@code columns}, {@code counts}) and {@code rows}, each an array
+	 * aligned with {@code columns}: a text, null (empty, or a masked column: its value is not read), or {@code {"hidden":true}}.
+	 * Other assets: 409 (ebx-connectors serves them). Nothing is stored; the answer is marked {@code no-store}.
 	 */
 	@POST
 	@Path("/preview")
@@ -708,110 +734,77 @@ public final class CatalogResource
 		{
 			return refused;
 		}
-		if (pAsset == null || pAsset.isEmpty() || pAsset.length() > 1000)
+		final Adaptation asset = this.previewAsset(pAsset);
+		if (asset == null)
+		{
+			return this.previewAssetProblem(pAsset);
+		}
+		final ObjectNode out = DataPreview.rows(this.sessionContext.getSession(), asset.getContainer(), asset);
+		return out == null ? CatalogResource.fail(409, this.t("rest.preview.notLocal")) : CatalogResource.notStored(Response.ok(out.toString()));
+	}
+
+	/** The asset of a preview call when the caller reads it; null otherwise ({@link #previewAssetProblem} says which answer to give). */
+	private Adaptation previewAsset(final String pAsset)
+	{
+		if (!CatalogKeys.plausible(pAsset, CatalogKeys.ASSET_KEY_MAX))
+		{
+			return null;
+		}
+		final Adaptation asset = CatalogResource.record(People.dataset(this.sessionContext.getRepository()), CatalogPaths.ASSET, pAsset.trim());
+		return asset != null && CatalogAccess.canRead(this.sessionContext.getSession(), asset) ? asset : null;
+	}
+
+	private Response previewAssetProblem(final String pAsset)
+	{
+		if (!CatalogKeys.plausible(pAsset, CatalogKeys.ASSET_KEY_MAX))
 		{
 			return CatalogResource.fail(400, this.t("rest.assetRequired"));
+		}
+		if (People.dataset(this.sessionContext.getRepository()) == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.notInstalled"));
+		}
+		// an asset the caller may not read is unknown to them
+		return CatalogResource.fail(404, this.t("rest.assetNotFound", pAsset.trim()));
+	}
+
+	/** An answer that holds values of the data, or what protects them: never kept by a browser or a proxy. */
+	private static Response notStored(final Response.ResponseBuilder pAnswer)
+	{
+		return pAnswer.header("Cache-Control", "no-store, private").header("Pragma", "no-cache").header("X-Content-Type-Options", "nosniff").build();
+	}
+
+	/**
+	 * {@code GET /sources/{id}/model?schema=&schema=&deduce=} — the model of a source for its diagram: schemas, the tables of the
+	 * schemas asked for (the choice is the module's when none is) with their columns, and the relations between them, declared by
+	 * the source or deduced from column names ({@code deduce=false} leaves those out). Metadata only, as the last scan found it,
+	 * limited to what the caller reads. See {@link SourceModel}.
+	 */
+	@GET
+	@Path("/sources/{id}/model")
+	public Response sourceModel(@PathParam("id") final String pId, @QueryParam("schema") final java.util.List<String> pSchemas,
+		@QueryParam("deduce") @DefaultValue("true") final boolean pDeduce)
+	{
+		final Response refused = this.refused("GET /v1/sources/{id}/model");
+		if (refused != null)
+		{
+			return refused;
+		}
+		if (!CatalogKeys.plausible(pId, 255) || pSchemas != null && pSchemas.size() > 200)
+		{
+			return CatalogResource.fail(400, this.t("rest.keys"));
 		}
 		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
 		if (dataset == null)
 		{
 			return CatalogResource.fail(404, this.t("rest.notInstalled"));
 		}
-		final com.orchestranetworks.service.Session session = this.sessionContext.getSession();
-		final Adaptation asset = dataset.getTable(CatalogPaths.ASSET).lookupAdaptationByPrimaryKey(PrimaryKey.parseString(pAsset));
-		if (asset == null || session.getPermissions().getAdaptationAccessPermission(asset).isHidden())
+		final Adaptation source = CatalogResource.record(dataset, CatalogPaths.SOURCE, pId.trim());
+		if (source == null || !CatalogAccess.canRead(this.sessionContext.getSession(), source))
 		{
-			return CatalogResource.fail(404, this.t("rest.assetNotFound", pAsset));
+			return CatalogResource.fail(404, this.t("rest.sourceNotFound", pId.trim()));
 		}
-		final com.onwbp.adaptation.AdaptationTable table = com.on.ebx.catalog.ebx.DQEngine.localTable(dataset, asset);
-		if (table == null)
-		{
-			return CatalogResource.fail(409, this.t("rest.preview.notLocal"));
-		}
-		// the catalog's columns of the asset, with their classification
-		final java.util.List<String[]> columns = new java.util.ArrayList<String[]>();
-		final com.onwbp.adaptation.Request cq = dataset.getTable(CatalogPaths.COLUMN).createRequest();
-		cq.setSession(session);
-		cq.setXPathFilter("./asset='" + pAsset.replace("'", "''") + "'");
-		final com.onwbp.adaptation.RequestResult cr = cq.execute();
-		try
-		{
-			for (Adaptation c; (c = cr.nextAdaptation()) != null;)
-			{
-				columns.add(new String[] { c.getString(CatalogPaths.Column.NAME), c.getString(CatalogPaths.Column.SENSITIVITY), String.valueOf(c.get(CatalogPaths.Column.POSITION)) });
-			}
-		}
-		finally
-		{
-			cr.close();
-		}
-		java.util.Collections.sort(columns, new java.util.Comparator<String[]>()
-		{
-			@Override
-			public int compare(final String[] a, final String[] b)
-			{
-				return CatalogResource.position(a[2]) - CatalogResource.position(b[2]);
-			}
-		});
-		final com.fasterxml.jackson.databind.node.ArrayNode rows = new ObjectMapper().createArrayNode();
-		final com.onwbp.adaptation.Request q = table.createRequest();
-		q.setSession(session);
-		final com.onwbp.adaptation.RequestResult r = q.execute();
-		int masked = 0;
-		try
-		{
-			for (Adaptation rec; rows.size() < 20 && (rec = r.nextAdaptation()) != null;)
-			{
-				final ObjectNode row = rows.addObject();
-				for (final String[] c : columns)
-				{
-					final com.orchestranetworks.schema.Path field;
-					try
-					{
-						field = com.orchestranetworks.schema.Path.parse("./" + c[0]);
-					}
-					catch (final RuntimeException ex)
-					{
-						continue;
-					}
-					final com.orchestranetworks.schema.SchemaNode node = table.getTableOccurrenceRootNode().getNode(field);
-					if (node == null || session.getPermissions().getNodeAccessPermission(node, rec).isHidden())
-					{
-						continue; // a field the reader may not see is not even named
-					}
-					if (!"PUBLIC".equals(c[1]) && !"INTERNAL".equals(c[1]))
-					{
-						row.put(c[0], "[MASKED]");
-						masked++;
-						continue;
-					}
-					final Object v = rec.get(field);
-					final String text = v == null ? null : v instanceof java.util.Date ? new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.ENGLISH).format((java.util.Date) v) : String.valueOf(v);
-					row.put(c[0], text == null ? null : text.length() > 256 ? text.substring(0, 255) + "…" : text);
-				}
-			}
-		}
-		finally
-		{
-			r.close();
-		}
-		final ObjectNode out = new ObjectMapper().createObjectNode();
-		out.set("rows", rows);
-		out.put("masking", "Read in EBX with your permissions: " + rows.size() + " record(s). Columns not classified Public or Internal are masked"
-			+ (masked == 0 ? "." : " (" + masked + " value(s)). Classify a column Public or Internal on its record to show it."));
-		return Response.ok(out.toString()).build();
-	}
-
-	static int position(final String pValue)
-	{
-		try
-		{
-			return Integer.parseInt(pValue);
-		}
-		catch (final RuntimeException ex)
-		{
-			return Integer.MAX_VALUE;
-		}
+		return Response.ok(SourceModel.model(this.sessionContext.getSession(), dataset, source, pSchemas, pDeduce).toString()).header("Cache-Control", "no-store, private").build();
 	}
 
 	/**

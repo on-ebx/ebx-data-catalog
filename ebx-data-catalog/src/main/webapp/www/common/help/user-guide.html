@@ -367,21 +367,66 @@ open another asset to inspect a smaller neighborhood.</p>
 <p>When opening a related asset, check the return context: after <strong>Close</strong>, the originating record/view should be restored.
 If it returns to the generic table, record the starting asset, tab and route as a navigation defect.</p>
 <h3 id="42-data-preview">4.2 Data preview</h3>
-<p>Preview is offered to the catalog right ADMINISTER, and the preview service of ebx-connectors still answers EBX administrators only. It is a bounded source read, not an export or a grant of access.</p>
+<p>The <strong>Data preview</strong> tab shows the first 20 rows of a table, when you ask for them. It is a look at the data, not an export
+and not a grant of access.</p>
 <ol>
-<li>Open <strong>Data preview</strong> on the asset. <strong>Standard — sensitive fields masked</strong> is the default.</li>
-<li>Click <strong>Load preview</strong>. The catalog resolves this asset's source and its saved connector; it does not choose a different
-   connector because the platform name looks similar.</li>
-<li>Review the returned sample. <strong>Mask all values</strong> adds a display mask to every cell; switching back cannot reveal values
-   that the server already protected. <strong>Clear preview</strong> removes the displayed sample.</li>
+<li>Open <strong>Data preview</strong> on the asset. Before any row is read, the tab lists what a preview would show: the columns that are
+   <strong>shown</strong>, the columns that are <strong>masked</strong> with the reason of each group, and the columns EBX hides from you (counted, not
+   named).</li>
+<li>Click <strong>Show the first rows</strong>. Masked columns are folded away; <strong>Show the masked columns</strong> lists them, each cell reading
+   <em>masked</em>.</li>
+<li><strong>Table</strong> shows the rows side by side; <strong>One record at a time</strong> shows one row with every column, which suits wide tables.</li>
+<li><strong>Hide values (screen sharing)</strong> replaces every value on the screen by dots. It only changes the display. <strong>Clear</strong> removes
+   the rows from the page.</li>
 </ol>
-<p>Supported reads are JDBC, Salesforce and EBX. EBX uses the selected connector's <strong>Data Services</strong> endpoint and saved
-authentication, even when that endpoint points to this instance. Being signed in to this EBX does not replace those connector
-credentials. Source configuration must be active and readable, and scanned columns must exist.</p>
-<p>In Standard mode, eligible <strong>Public and Internal</strong> asset/column values can be visible. Non-sensitive business tags alone do
-not force masking. Confidential, Restricted, personal-data, unknown-classification and nested values remain protected.
-Asset-level protection can mask all its columns. Unauthorized or unrecognized field names are omitted. Do not change a
-classification merely to get an unmasked preview.</p>
+<p><strong>Where the rows come from.</strong></p>
+<ul>
+<li>A table of this EBX repository is read by the catalog with <strong>your own EBX permissions</strong>: a table, a record or a field that
+  EBX hides from you is not read. Every reader of the catalog (right CONSUME) can preview such a table.</li>
+<li>A table of another system is read at its source through the source's connection, by the Connectors module, with the
+  connection's account. This is reserved to catalog administrators (right ADMINISTER) who are EBX administrators; other
+  readers see what would be shown or masked, and the button stays off. It works for database (JDBC), Salesforce and EBX
+  connections whose password is saved and whose columns were scanned.</li>
+</ul>
+<p><strong>What is masked.</strong> A column is shown only when it is classified <strong>Public or Internal</strong>, carries no tag of the personal-data
+family, no tag whose sensitivity is Confidential or Restricted, no tag you cannot read, and has no such tag waiting for a
+review. Anything else is masked on the server: the value never reaches your browser. A table read at its source is masked as a
+whole when the table itself is not classified Public or Internal. When no column can be shown, nothing is read at all.</p>
+<table>
+<thead>
+<tr>
+<th>The tab says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Not classified yet</td>
+<td>A steward classifies the column Public or Internal on the <strong>Columns</strong> tab, or with <strong>Classify columns…</strong>.</td>
+</tr>
+<tr>
+<td>Classified Confidential / Restricted, Personal data, Sensitive tag</td>
+<td>Nothing: the preview never shows it. Request access to the table to read it at its source.</td>
+</tr>
+<tr>
+<td>Sensitive tag waiting for review</td>
+<td>Decide the suggestion in <strong>Tag review</strong>.</td>
+</tr>
+<tr>
+<td>Protected table</td>
+<td>Classify the table and its columns; a table read at its source is masked as a whole until then.</td>
+</tr>
+<tr>
+<td>File, picture or group</td>
+<td>Not a simple value: open the record in its own application.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>What the preview guarantees.</strong> At most 20 rows, always the first ones (there is no next page, so the preview cannot be used
+to walk through a table); a value is cut at 256 characters; a foreign key shows its raw key, not the label of the record it
+points to; nothing is stored, cached or sent to a language model; each preview that reads rows writes one line to the server
+log (who, which table, how many rows and columns, never a value). Do not change a classification merely to get an unmasked
+preview.</p>
 <p>The server rechecks source/configuration and disclosure eligibility after the read. Limits are 20 rows, 200 fields,
 256 characters per displayed scalar and 64 KiB of serialized rows; the sample can be truncated. Nested EBX fields may not
 appear as flattened catalog paths. Preview does not persist samples, send them to AI, or change source data. A connector
@@ -467,6 +512,33 @@ opens the guided creation (section 9.1).</p>
 assets, products, newest first) and the Home page shows the latest eight. The cross on a favorite removes it. A favorite
 gives no access: an item you may no longer read disappears from your list, and an item that no longer exists is removed
 the next time you open it. You can pin up to 200 items. Favorites are personal: nobody else sees yours.</p>
+<h3 id="52-the-model-of-a-source">5.2 The model of a source</h3>
+<p>The <strong>Model</strong> tab of a source draws its tables as a diagram, as the last scan found them: one card per table with its
+columns, their types, the primary key (<strong>PK</strong>) and the columns that point to another table (<strong>FK</strong>); the tables of a schema
+are grouped in a box; a line runs from a column to the table it points to.</p>
+<ul>
+<li><strong>Relations.</strong> A dashed line is a relation the source itself declares and the scan kept: the foreign keys of a database
+  (whatever the columns are called, also to another schema), the foreign keys of an EBX repository, the reference fields of
+  Salesforce. A dotted line is <strong>deduced</strong>: a column carries the name of the single-column key of exactly one other table
+  (<code>ORDERS.CUSTOMER_ID</code> and <code>CUSTOMER.CUSTOMER_ID</code>), or is named after one other table followed by <code>id</code>. Deduced relations are
+  a reading aid, not a fact of the source: untick <strong>Deduced relations</strong> to hide them. They are what the diagram has for a
+  source that declares nothing, or whose scan does not read its declarations yet: a database without constraints, a warehouse
+  (Snowflake, Databricks, BigQuery), files, topics. A declared relation is also written on the column: <strong>Points to</strong> on its
+  form, <code>FK → table.column</code> on the asset's <strong>Columns</strong> tab.</li>
+<li><strong>Moving around.</strong> Drag the background to move, a table's title to place it; <strong>+</strong> and <strong>−</strong> zoom (Ctrl + wheel too);
+  <strong>Fit</strong> shows the whole model, <strong>Tidy up</strong> lays the tables out again, <strong>Full screen</strong> gives the diagram the whole window
+  (Esc to leave). The small map at the bottom right shows where you are; click it to jump.</li>
+<li><strong>Finding.</strong> The list on the left holds the tables of the schemas drawn; type in the search box to find a table or a column,
+  click it to centre the diagram on it. A table shows its first twelve columns (keys and linked columns first); <strong>+ n more
+  columns</strong> opens it, <strong>Keys only</strong> reduces every table to its keys.</li>
+<li><strong>A large source.</strong> A source of at most 40 tables is drawn whole. A larger one starts with its largest schema: tick the
+  schemas to draw in the list (80 tables at most at a time). A relation to a table of a schema that is not drawn is listed on
+  the right, with <strong>Show schema</strong>.</li>
+<li><strong>Details.</strong> Click a table or a column: the panel on the right shows what the catalog knows of it (business name,
+  description, type, sensitivity, glossary term, rows), its relations, and <strong>Open the asset</strong>.</li>
+</ul>
+<p>The diagram is read-only and shows what you may read in the catalog: an asset or a column hidden from you is not drawn.
+Positions are not kept: the diagram is laid out again each time it is opened.</p>
 <h2 id="6-requesting-access">6. Requesting access</h2>
 <ol>
 <li>In the marketplace, on the card of the asset or product, click <strong>Request access</strong>.</li>
@@ -1064,8 +1136,12 @@ or a defect—never filled merely to make a test look complete.</p>
 </tbody>
 </table>
 <h3 id="133-governance-extensions">13.3 Governance extensions</h3>
-<p><strong>Policies (catalog only)</strong> registers policy definitions and associations; it does not enforce source retention, delete data
-or grant access. <strong>Custom attribute definitions</strong> specifies typed keys for supported catalog entities; a sensitivity label on
+<p><strong>Policies (catalog only)</strong>, in the Governance menu, is a register of the written rules of the organisation: a retention rule,
+a privacy policy, a usage restriction. Each row is one version of one policy, with who answers for it, since when it is in
+force and the document that states it. A tag can be linked to the policy versions it falls under (action <strong>Bulk governance</strong>).
+The <strong>Governance policies</strong> tab of an asset, a column or a tag then lists the policies that reach it through its tags, and
+whether each is in force today; when nothing is listed, the tab says why (empty register, no tag, tags without link). It is a
+register for people: it does not enforce source retention, delete data or grant access. <strong>Custom attribute definitions</strong> specifies typed keys for supported catalog entities; a sensitivity label on
 an attribute is not per-key masking. Administrators should follow the boundaries in Enhancement boundaries
 before using bulk governance or schema-dependent controls.</p>
 <h2 id="14-who-can-do-what-the-catalog-rights">14. Who can do what: the catalog rights</h2>
@@ -1089,7 +1165,7 @@ default roles <code>CatalogConsumer</code>, <code>CatalogSteward</code>, <code>C
 <tr>
 <td><strong>STEWARD</strong></td>
 <td>CatalogSteward</td>
-<td>also the tag and glossary reviews, <strong>Request glossary edit</strong>, asking the language model about one asset you review, the Policies tab, deciding an access request for an owner without EBX access; the services <strong>Data quality</strong> and <strong>Catalog tools</strong> and the page <strong>Usage analytics</strong>; writing quality rules, rule templates, scorecards, tickets, automation rules and pushes; the pipeline gate fields of an asset; the answer to a volume or freshness alert; confirming a suggested lineage edge; the raw values the catalog keeps (most frequent values of a profile, keys of failing records)</td>
+<td>also the tag and glossary reviews, <strong>Request glossary edit</strong>, asking the language model about one asset you review, the Governance policies tab, deciding an access request for an owner without EBX access; the services <strong>Data quality</strong> and <strong>Catalog tools</strong> and the page <strong>Usage analytics</strong>; writing quality rules, rule templates, scorecards, tickets, automation rules and pushes; the pipeline gate fields of an asset; the answer to a volume or freshness alert; confirming a suggested lineage edge; the raw values the catalog keeps (most frequent values of a profile, keys of failing records)</td>
 </tr>
 <tr>
 <td><strong>OWN</strong></td>

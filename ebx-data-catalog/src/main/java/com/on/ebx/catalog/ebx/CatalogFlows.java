@@ -384,7 +384,9 @@ public final class CatalogFlows
 		"sourceSensitivityStatus", "sourceSensitivityDetails", "sourceMetadataObservedAt", "sourceMetadataStatus", "sourceMetadataStructure" };
 	/** The same for the columns sub-object of the scan. */
 	static final String[] COLUMN_SOURCE_FIELDS = { "sourceExtendedProperties", "sourceExtendedPropertiesStatus", "sourceDefinitionId", "sourceDefinition",
-		"sourceTermAssignments", "sourceRetention", "sourceSensitivity" };
+		"sourceTermAssignments", "sourceRetention", "sourceSensitivity",
+		// 2026-12-03: the relation the source declares on the column (ebx-connectors writes both, null when there is none)
+		"referencedTable", "referencedColumn" };
 	/** The same for the glossary flow (Term Store). */
 	static final String[] GLOSSARY_SOURCE_FIELDS = { "sourceTermId", "sourceTermSetId", "sourceTermGroupId", "sourceTermStoreId", "sourceTermParentId",
 		"sourceTermSource", "sourceTermObservedAt", "sourceTermDefinition" };

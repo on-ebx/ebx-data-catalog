@@ -282,11 +282,16 @@ public final class CatalogRightsTest
 		check(CatalogRights.service("NotAService") == CatalogRights.Right.ADMINISTER, "an unknown service is closed");
 
 		check(CatalogRights.panes().keySet().equals(new LinkedHashSet<String>(Arrays.asList(CatalogRights.PANE_LINEAGE_JOURNEY, CatalogRights.PANE_POLICIES,
-			CatalogRights.PANE_USAGE_DRAFT, CatalogRights.PANE_PORT_ACTIONS, CatalogRights.PANE_DATA_PREVIEW))), "every right-gated pane is decided");
+			CatalogRights.PANE_USAGE_DRAFT, CatalogRights.PANE_PORT_ACTIONS, CatalogRights.PANE_DATA_PREVIEW, CatalogRights.PANE_DATA_PREVIEW_SOURCE,
+			CatalogRights.PANE_SOURCE_MODEL))), "every right-gated pane is decided");
 		check(CatalogRights.pane(CatalogRights.PANE_LINEAGE_JOURNEY) == CatalogRights.Right.CONSUME && CatalogRights.pane(CatalogRights.PANE_POLICIES) == CatalogRights.Right.STEWARD
 			&& CatalogRights.pane(CatalogRights.PANE_USAGE_DRAFT) == CatalogRights.Right.OWN && CatalogRights.pane(CatalogRights.PANE_PORT_ACTIONS) == CatalogRights.Right.OWN
-			&& CatalogRights.pane(CatalogRights.PANE_DATA_PREVIEW) == CatalogRights.Right.ADMINISTER && CatalogRights.pane("x") == CatalogRights.Right.ADMINISTER,
-			"pane rights: lineage CONSUME, policies STEWARD, usage draft and port actions OWN, data preview ADMINISTER");
+			// 2026-12-03: the preview tab is every reader's (a table of this repository is read with the reader's own EBX permissions);
+			// reading rows at a source through its connection stays an administrator's
+			&& CatalogRights.pane(CatalogRights.PANE_DATA_PREVIEW) == CatalogRights.Right.CONSUME
+			&& CatalogRights.pane(CatalogRights.PANE_DATA_PREVIEW_SOURCE) == CatalogRights.Right.ADMINISTER
+			&& CatalogRights.pane(CatalogRights.PANE_SOURCE_MODEL) == CatalogRights.Right.CONSUME && CatalogRights.pane("x") == CatalogRights.Right.ADMINISTER,
+			"pane rights: lineage CONSUME, policies STEWARD, usage draft and port actions OWN, data preview CONSUME, rows read at a source ADMINISTER, source model CONSUME");
 		boolean refused = false;
 		try
 		{
