@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.on.ebx.catalog.core.CatalogPaths;
 import com.on.ebx.catalog.core.ModelRelations;
+import com.on.ebx.catalog.core.PlannedStructures;
 import com.onwbp.adaptation.Adaptation;
 import com.onwbp.adaptation.Request;
 import com.onwbp.adaptation.RequestResult;
@@ -258,11 +259,206 @@ public final class SourceModel
 				node.put("toSchema", SourceModel.group(access, target));
 			}
 		}
+		// 2026-12-03, planned structures: the tables and columns of the source's open changes, drawn dashed
+		final Map<String, ObjectNode> tableNodes = new HashMap<String, ObjectNode>();
+		final Map<String, String> keyByName = new HashMap<String, String>();
+		for (int i = 0; i < tables.size(); i++)
+		{
+			final ObjectNode t = (ObjectNode) tables.get(i);
+			tableNodes.put(t.path("key").asText(), t);
+		}
+		for (final Adaptation asset : drawn)
+		{
+			final String qn = SourceModel.read(access, asset, CatalogPaths.Asset.QUALIFIED_NAME);
+			if (qn != null)
+			{
+				keyByName.put(qn.toLowerCase(java.util.Locale.ENGLISH), asset.getOccurrencePrimaryKey().format());
+			}
+		}
+		SourceModel.planned(pSession, pDataset, sourceId, SourceModel.read(access, pSource, CatalogPaths.Source.PLATFORM), out, tables, relations, schemas, tableNodes, keyByName);
 		out.put("truncated", truncated);
 		out.put("truncatedAssets", truncatedAssets);
 		out.put("limit", SourceModel.TABLES);
 		out.put("deduced", pDeduce);
 		return out;
+	}
+
+	/**
+	 * 2026-12-03, planned structures: adds to the answer the tables and columns of the source's open changes the reader sees. A new
+	 * table becomes a card ({@code planned} = the change id, key {@code planned:<change>:<name>}); a column planned on a drawn table is
+	 * added to its card ({@code planned} on the column); a planned reference becomes a relation of kind {@code PLANNED}. Names are
+	 * folded as the platform folds them ({@link PlannedStructures#folded}), so a planned column on {@code sales.customer} lands on the
+	 * card of {@code SALES.CUSTOMER} of a Snowflake source.
+	 */
+	static void planned(final Session pSession, final Adaptation pDataset, final String pSourceId, final String pPlatform, final ObjectNode pOut, final ArrayNode pTables,
+		final ArrayNode pRelations, final ArrayNode pSchemas, final Map<String, ObjectNode> pTableNodes, final Map<String, String> pKeyByName)
+	{
+		if (pDataset.getTable(CatalogPaths.STRUCTURE_CHANGE) == null)
+		{
+			return;
+		}
+		final PlannedStructures.Dialect dialect = PlannedStructures.dialect(pPlatform);
+		final Request q = pDataset.getTable(CatalogPaths.STRUCTURE_CHANGE).createRequest();
+		q.setSession(pSession);
+		q.setXPathFilter("./source='" + pSourceId.replace("'", "''") + "' and (./status='DRAFT' or ./status='APPROVED' or ./status='DELIVERED')");
+		final List<Adaptation> changes = new ArrayList<Adaptation>();
+		final RequestResult r = q.execute();
+		try
+		{
+			for (Adaptation c; (c = r.nextAdaptation()) != null && changes.size() < 50;)
+			{
+				changes.add(c);
+			}
+		}
+		finally
+		{
+			r.close();
+		}
+		final Map<String, String> schemaNames = new HashMap<String, String>();
+		for (int i = 0; i < pSchemas.size(); i++)
+		{
+			final String n = pSchemas.get(i).path("name").asText();
+			schemaNames.put(n.toLowerCase(java.util.Locale.ENGLISH), n);
+		}
+		int plannedTables = 0;
+		final ArrayNode summary = pOut.putArray("planned");
+		for (final Adaptation change : changes)
+		{
+			final String changeId = change.getOccurrencePrimaryKey().format();
+			final ObjectNode s = summary.addObject();
+			s.put("id", changeId);
+			SourceModel.put(s, "title", change.getString(CatalogPaths.StructureChange.TITLE));
+			SourceModel.put(s, "status", change.getString(CatalogPaths.StructureChange.STATUS));
+			final List<PlannedStructures.Item> items = StructureChanges.items(StructureChanges.rows(pDataset, changeId, pSession));
+			final Map<String, String> plannedKeys = new HashMap<String, String>();
+			final List<PlannedStructures.Table> list = PlannedStructures.tables(dialect, items);
+			for (final PlannedStructures.Table t : list)
+			{
+				final String expected = PlannedStructures.expectedName(dialect, t.schema, t.name);
+				if (t.isNew())
+				{
+					plannedKeys.put(expected.toLowerCase(java.util.Locale.ENGLISH), "planned:" + changeId + ":" + expected);
+				}
+			}
+			for (final PlannedStructures.Table t : list)
+			{
+				final String expected = PlannedStructures.expectedName(dialect, t.schema, t.name);
+				final String lower = expected.toLowerCase(java.util.Locale.ENGLISH);
+				ObjectNode card;
+				String key;
+				if (t.isNew())
+				{
+					if (plannedTables >= SourceModel.TABLES)
+					{
+						continue;
+					}
+					plannedTables++;
+					key = plannedKeys.get(lower);
+					final String schema = t.schema == null ? "" : SourceModel.fold(dialect, t.schema);
+					String group = schemaNames.get(schema.toLowerCase(java.util.Locale.ENGLISH));
+					if (group == null)
+					{
+						group = schema;
+						schemaNames.put(schema.toLowerCase(java.util.Locale.ENGLISH), group);
+						final ObjectNode sn = pSchemas.addObject();
+						sn.put("name", group);
+						sn.put("tables", 0);
+						sn.put("shown", true);
+						sn.put("planned", true);
+					}
+					card = pTables.addObject();
+					card.put("key", key);
+					card.put("schema", group);
+					card.put("name", SourceModel.fold(dialect, t.name));
+					card.put("planned", changeId);
+					SourceModel.put(card, "label", t.own.businessName);
+					SourceModel.put(card, "description", SourceModel.cut(t.own.description, 600));
+					SourceModel.put(card, "sensitivity", t.own.sensitivity);
+					card.putArray("columns");
+				}
+				else
+				{
+					key = pKeyByName.get(lower);
+					card = key == null ? null : pTableNodes.get(key);
+					if (card == null)
+					{
+						continue;
+					}
+				}
+				final ArrayNode columns = (ArrayNode) card.get("columns");
+				for (final PlannedStructures.Item c : t.columns)
+				{
+					if (c.column == null || !"ADD_COLUMN".equals(c.operation) && !"CHANGE_TYPE".equals(c.operation))
+					{
+						continue;
+					}
+					final ObjectNode col = columns.addObject();
+					col.put("name", SourceModel.fold(dialect, c.column));
+					SourceModel.put(col, "label", c.businessName);
+					SourceModel.put(col, "type", c.dataType);
+					SourceModel.put(col, "nativeType", dialect == null ? c.nativeType : PlannedStructures.type(dialect, c));
+					SourceModel.put(col, "description", SourceModel.cut(c.description, 400));
+					SourceModel.put(col, "sensitivity", c.sensitivity);
+					SourceModel.put(col, "term", c.glossaryTerm);
+					col.put("planned", changeId);
+					if ("CHANGE_TYPE".equals(c.operation))
+					{
+						col.put("plannedChange", "TYPE");
+					}
+					if (c.primaryKey)
+					{
+						col.put("pk", true);
+					}
+					if (!c.nullable)
+					{
+						col.put("required", true);
+					}
+				}
+				for (final PlannedStructures.Item c : t.columns)
+				{
+					if (c.column == null || c.referencedTable == null || c.referencedTable.trim().isEmpty())
+					{
+						continue;
+					}
+					final String target = c.referencedTable.trim();
+					final String targetName = (target.indexOf('.') < 0 && t.schema != null ? PlannedStructures.expectedName(dialect, t.schema, target)
+						: PlannedStructures.expectedName(dialect, target.substring(0, Math.max(0, target.lastIndexOf('.'))), target.substring(target.lastIndexOf('.') + 1)))
+						.toLowerCase(java.util.Locale.ENGLISH);
+					final String to = plannedKeys.containsKey(targetName) ? plannedKeys.get(targetName) : pKeyByName.get(targetName);
+					if (to == null)
+					{
+						continue;
+					}
+					final ObjectNode rel = pRelations.addObject();
+					rel.put("from", key);
+					rel.put("fromColumn", SourceModel.fold(dialect, c.column));
+					rel.put("to", to);
+					if (c.referencedColumn != null && !c.referencedColumn.trim().isEmpty())
+					{
+						rel.put("toColumn", SourceModel.fold(dialect, c.referencedColumn.trim()));
+					}
+					rel.put("kind", "PLANNED");
+				}
+			}
+		}
+	}
+
+	private static String fold(final PlannedStructures.Dialect pDialect, final String pName)
+	{
+		if (pName == null)
+		{
+			return null;
+		}
+		if (pDialect == null)
+		{
+			return pName.trim();
+		}
+		final StringBuilder b = new StringBuilder();
+		for (final String part : pName.trim().split("\\."))
+		{
+			b.append(b.length() == 0 ? "" : ".").append(PlannedStructures.folded(pDialect, part.trim()));
+		}
+		return b.toString();
 	}
 
 	/** The columns of an asset the reader sees, in their order. */

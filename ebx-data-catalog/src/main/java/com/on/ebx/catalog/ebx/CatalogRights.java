@@ -153,6 +153,10 @@ public final class CatalogRights
 		routes.put("GET /v1/sources/{id}/model", Right.CONSUME);
 		// classification of a source as Snowflake or Databricks policy SQL: a steward reviews it before an administrator runs it
 		routes.put("GET /v1/policies/sources/{id}.sql", Right.STEWARD);
+		// planned structures (2026-12-03): the DDL, dbt schema and ODCS contract of a planned change, written for the platform team; never run
+		routes.put("GET /v1/structures/{id}.sql", Right.STEWARD);
+		routes.put("GET /v1/structures/{id}.dbt.yml", Right.STEWARD);
+		routes.put("GET /v1/structures/{id}.odcs.yaml", Right.STEWARD);
 		// active metadata: a pipeline asks before it runs on an asset it may read; the check is logged by the module
 		routes.put("GET /v1/gate", Right.CONSUME);
 		// dq9 (2026-11-29): search with the query language, saved searches and the personal dashboard; each reads with the
@@ -212,6 +216,8 @@ public final class CatalogRights
 		panes.put(CatalogRights.PANE_DATA_PREVIEW, Right.CONSUME);
 		panes.put(CatalogRights.PANE_DATA_PREVIEW_SOURCE, Right.ADMINISTER);
 		panes.put(CatalogRights.PANE_SOURCE_MODEL, Right.CONSUME);
+		// 2026-12-03: the DDL and files of a planned change, as the REST routes that serve them (STEWARD)
+		panes.put(CatalogRights.PANE_STRUCTURE_ARTIFACTS, Right.STEWARD);
 		PANES = Collections.unmodifiableMap(panes);
 
 		final Map<CatalogJobs.Kind, Right> jobs = new java.util.EnumMap<CatalogJobs.Kind, Right>(CatalogJobs.Kind.class);
@@ -232,6 +238,7 @@ public final class CatalogRights
 	/** Reading rows at the source of an asset, through its connection. */
 	public static final String PANE_DATA_PREVIEW_SOURCE = "dataPreviewSource";
 	public static final String PANE_SOURCE_MODEL = "sourceModel";
+	public static final String PANE_STRUCTURE_ARTIFACTS = "structureArtifacts";
 
 	private CatalogRights()
 	{

@@ -395,6 +395,15 @@
         },
         {
           "type": "action",
+          "labelEn": "Planned structure changes",
+          "labelFr": "Évolutions de structure prévues",
+          "dataspace": "DataCatalog",
+          "dataset": "DataCatalog",
+          "xpath": "/root/StructureChange",
+          "iconUrl": "/ebx-data-catalog/www/common/images/catalog/structurechange.svg"
+        },
+        {
+          "type": "action",
           "labelEn": "Assets",
           "labelFr": "Actifs",
           "serviceKey": "ebx-data-catalog@/WEB-INF/ebx/schemas/DataCatalog.xsd@AssetExplorer",

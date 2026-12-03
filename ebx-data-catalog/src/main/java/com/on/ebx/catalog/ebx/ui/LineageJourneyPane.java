@@ -67,7 +67,7 @@ final class LineageJourneyPane implements UIFormPane {
    throw new IllegalStateException(ex);
   }
 
-  w.add("<link rel='stylesheet' href='"+w.getURLForResource(com.orchestranetworks.ui.ResourceType.STYLESHEET,"catalog/journey.css")+"?v=5'/>");
+  w.add("<link rel='stylesheet' href='"+w.getURLForResource(com.orchestranetworks.ui.ResourceType.STYLESHEET,"catalog/journey.css")+"?v=6'/>");
   // audit D-26: the lineage pages in iframes cannot inherit the screen's tokens: they get them as an attribute (ebx-theme.js)
   String theme=FormHtml.esc(ThemeTokens.declarations(ThemeTokens.perspective(context)));
   w.add("<div class='ft-lineage-container' id='lineageContainer_"+key+"'>");

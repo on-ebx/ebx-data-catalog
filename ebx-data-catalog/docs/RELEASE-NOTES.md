@@ -1,9 +1,82 @@
 # ebx-data-catalog — release notes
 
 One section per version, newest first. For each change that a user or an operator can see: what you see, and what to do. How to move an
-installation is in [UPGRADE.md](UPGRADE.md) (section 3.17 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
+installation is in [UPGRADE.md](UPGRADE.md) (section 3.18 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
 package built by `tools/package.sh` also carries a `RELEASE-NOTES.md` generated from the git log; this file is the one written by hand.
-Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14, 1.5.1 by 3.15, 1.6.0 by 3.16 and 1.7.0 by 3.17.
+Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14, 1.5.1 by 3.15, 1.6.0 by 3.16, 1.7.0 by 3.17 and 1.8.0 and 1.8.1 by 3.18.
+
+## 1.8.1 (2026-12-03)
+
+Documentation only: the same code as 1.8.0. The notes of 1.8.0 and section 3.18 of UPGRADE.md no longer describe the checks run
+before the release. Nothing to do on an installation that runs 1.8.0.
+
+## 1.8.0 (2026-12-03)
+
+**The data model changes: two tables added** (`/root/StructureChange`, `/root/StructureChangeItem`; UPGRADE.md section 3.18).
+Nothing else of the model changes. Three new routes, one new tab on a source, one menu entry, a promotion provider
+for the export and import screens of ebx-connectors 1.7.0.
+
+### Planned structure changes (lots 1 and 2 of the framing note of 2026-12-03)
+
+A steward designs tables and columns a source does not have yet; another steward approves; the catalog writes what the team
+that owns the platform needs to build them. **The catalog never runs the DDL.**
+
+- **Where.** Menu **Catalog › Planned structure changes**, the **Planned changes** tab of a source, and the link **Plan tables or
+  columns on this source…** in its **Model** tab (stewards). A change has a title, a source and a reason; its rows are a
+  **New table** row per table, then a **New column** row per column with the same schema and table. A New column on a table the
+  source already has is an `ALTER TABLE`; **Change of type** and **New reference** (foreign key) work on existing columns.
+  Each row carries the meaning the catalog will keep: business name, description, glossary term, sensitivity, owner.
+- **Four eyes.** A change is created as a draft by its author, whatever the creation says. **Approve**, **Reject** and **Mark as
+  delivered** (planned changes table, Actions) are the only ways to change its status. Another steward approves, and only a
+  change without problems (a column without type, a new table without columns, a name with a line break, a column planned
+  twice, a native type that is not a type name, a platform the catalog does not write). Changing the change or one of its rows
+  by hand makes the editor its author and sends it back to draft; the rows of an approved or delivered change are locked.
+  Deleting a change deletes its rows.
+- **What is written.** The tab **DDL and files** of a change shows what blocks the approval, the names the scan of the source will
+  report, and the DDL. Downloads (also from Actions › **DDL, dbt and contract**): the DDL for **Snowflake, PostgreSQL,
+  Databricks or H2** (the source's platform), a dbt `schema.yml` (models, columns, `not_null`, `unique`, `relationships` when the
+  column pointed to is known) and an ODCS v3 contract (status `draft`, then `proposed` once approved). A plain name is folded as
+  the platform folds an unquoted name (upper case on Snowflake and H2, lower case on PostgreSQL and Databricks), so that the
+  scan finds the table again; any other name is kept as typed, quoted, and the script says so. Keys, then references after all
+  the tables, then comments from the description, the glossary term and the classification. Nothing is written for a change
+  that has problems: the file lists them.
+- **In the model.** The **Model** tab of a source draws the tables of its open changes (draft, approved, delivered) as dashed
+  cards, the planned columns of existing tables in italics with a **+**, and planned references as dashed purple lines.
+- **Routes.** `GET /v1/structures/{id}.sql`, `GET /v1/structures/{id}.dbt.yml`, `GET /v1/structures/{id}.odcs.yaml` (STEWARD;
+  the change readable, 404 otherwise; `Cache-Control: no-store`).
+
+The DDL of the four dialects is checked as text by the offline tests.
+
+- **Planning from the source, prefilled.** The **Planned changes** tab of a source has **+ Plan a change on this source** (the
+  creation form opens with the source set), and the tab of a change has **+ New table** and **+ New column** (change, operation
+  and, when the change names one table, its schema and table set). Not offered on an approved or delivered change, nor to a
+  reader who may not create. The links are filled theme buttons. After
+  **Save and close**, EBX lands on the related table filtered on the prefilled values: come back by the change.
+
+Not done (lot 3 of the note): comparing a delivered change with the next scan (found / different / missing), copying its
+documentation onto the scanned rows, the drift alert. Two open changes may plan the same table: both are drawn.
+
+### Promotion between environments: the catalog as a provider
+
+The export and import screens of ebx-connectors (**Export for another environment**, **Import from another environment**) can move
+the catalog's hand-made configuration from one environment to another, item by item: people, policies, custom attributes,
+domains, tags, glossary terms, quality dimensions, rule templates, rules and scorecards, sources, data products with their
+output ports and published fields, automation rules, the process workflows an administrator added, and the three settings rows.
+Scanned, observed and personal data never moves. Keys are business codes everywhere (a rule is `column|name`, a port
+`product|code`); references are written by key; a source depends on its Connectors connection and flows. A check writes nothing;
+an import writes in one procedure with your rights. Catalog right **ADMINISTER**. Nothing of the model changes.
+
+- **Operators:** the MBean `com.on.ebx.promotion:type=Provider,module=ebx-data-catalog` is registered at start (one kernel line);
+  `-Debx.catalog.promotion=false` leaves it out. OPERATIONS.md section 3.3, user guide section 29.
+- **Not moved, to set on the target:** an output port's Connectors mapping numbers, the approval page address and the link
+  signing secret of the governance settings.
+- **An item edited in the file after the export** is imported as edited, with a warning in the check (the same rule for every
+  module).
+
+### Lineage: the Direction list no longer cut
+
+On the **Lineage** tab of an asset, the **Direction** list was cut in height (EBX forces a list to 28 px); it now takes its
+text's height.
 
 ## 1.7.0 (2026-12-03)
 

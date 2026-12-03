@@ -42,6 +42,7 @@ import com.orchestranetworks.ui.form.UIFormContext;
 import com.orchestranetworks.ui.form.UIFormPane;
 import com.orchestranetworks.ui.form.UIFormPaneWithTabs;
 import com.orchestranetworks.ui.form.UIFormPaneWriter;
+import com.orchestranetworks.ui.form.widget.UITextBox;
 import com.orchestranetworks.ui.form.widget.UIWidget;
 
 /**
@@ -85,6 +86,10 @@ public final class CatalogForm extends UIForm
 		boolean readOnly;
 		/** Values read as text (labels, links, formatted dates) rather than through a disabled editor. */
 		boolean asText;
+		/** Not drawn while the record is being created (values the module writes itself, nobody types them). */
+		boolean existingOnly;
+		/** 2026-12-03: text fields drawn as one line instead of the text area EBX gives a long string. */
+		final Set<String> oneLine = new HashSet<String>();
 
 		Section(final String pKey, final boolean pWide, final Path... pPaths)
 		{
@@ -206,6 +211,23 @@ public final class CatalogForm extends UIForm
 			return this.text(pKey, true, pPaths);
 		}
 
+		/** The last section added is not drawn while the record is being created. */
+		Layout existingOnly()
+		{
+			this.sections.get(this.sections.size() - 1).existingOnly = true;
+			return this;
+		}
+
+		/** These text fields of the last section added are drawn on one line. */
+		Layout oneLine(final Path... pPaths)
+		{
+			for (final Path p : pPaths)
+			{
+				this.sections.get(this.sections.size() - 1).oneLine.add(p.format());
+			}
+			return this;
+		}
+
 		Layout text(final String pKey, final boolean pWide, final Path... pPaths)
 		{
 			final Section section = new Section(pKey, pWide, pPaths);
@@ -256,6 +278,12 @@ public final class CatalogForm extends UIForm
 	/** Active metadata: lists of pushes, gate checks and automation firings. */
 	static final Path[] PUSH_COLUMNS = { CatalogPaths.MetadataPush.TITLE, CatalogPaths.MetadataPush.STATUS, CatalogPaths.MetadataPush.ORIGIN,
 		CatalogPaths.MetadataPush.STATEMENTS, CatalogPaths.MetadataPush.PREPARED_AT, CatalogPaths.MetadataPush.APPROVED_BY, CatalogPaths.MetadataPush.APPLIED_AT };
+	/** 2026-12-03, planned structures: the rows of a change, and the changes of a source. */
+	static final Path[] STRUCTURE_ITEM_COLUMNS = { CatalogPaths.StructureChangeItem.OPERATION, CatalogPaths.StructureChangeItem.SCHEMA_NAME, CatalogPaths.StructureChangeItem.TABLE_NAME,
+		CatalogPaths.StructureChangeItem.COLUMN_NAME, CatalogPaths.StructureChangeItem.DATA_TYPE, CatalogPaths.StructureChangeItem.NULLABLE, CatalogPaths.StructureChangeItem.PRIMARY_KEY,
+		CatalogPaths.StructureChangeItem.REFERENCED_TABLE, CatalogPaths.StructureChangeItem.SENSITIVITY };
+	static final Path[] STRUCTURE_CHANGE_COLUMNS = { CatalogPaths.StructureChange.TITLE, CatalogPaths.StructureChange.STATUS, CatalogPaths.StructureChange.PREPARED_BY,
+		CatalogPaths.StructureChange.PREPARED_AT, CatalogPaths.StructureChange.APPROVED_BY, CatalogPaths.StructureChange.DELIVERED_AT };
 	static final Path[] GATE_CHECK_COLUMNS = { CatalogPaths.PipelineGateCheck.CHECKED_AT, CatalogPaths.PipelineGateCheck.VERDICT, CatalogPaths.PipelineGateCheck.MODE,
 		CatalogPaths.PipelineGateCheck.JOB, CatalogPaths.PipelineGateCheck.CALLER, CatalogPaths.PipelineGateCheck.SCORE };
 	static final Path[] AUTOMATION_RUN_COLUMNS = { CatalogPaths.AutomationRun.FIRED_AT, CatalogPaths.AutomationRun.EVENT, CatalogPaths.AutomationRun.SUBJECT,
@@ -339,6 +367,17 @@ public final class CatalogForm extends UIForm
 		};
 	}
 
+	/** The prefill of a new row of a planned change, or null when its rows are locked (approved or delivered). */
+	static String rowPrefill(final Adaptation pChange, final com.orchestranetworks.service.Session pReader, final boolean pNewTable)
+	{
+		final String status = pChange.getString(CatalogPaths.StructureChange.STATUS);
+		if (status != null && !"DRAFT".equals(status) && !"REJECTED".equals(status)) return null;
+		final String id = pChange.getOccurrencePrimaryKey().format();
+		final java.util.List<com.on.ebx.catalog.core.PlannedStructures.Item> items = pNewTable ? null
+			: com.on.ebx.catalog.ebx.StructureChanges.items(com.on.ebx.catalog.ebx.StructureChanges.rows(pChange.getContainer(), id, pReader));
+		return com.on.ebx.catalog.core.PlannedStructures.rowPrefill(id, pNewTable, items);
+	}
+
 	static Layout layoutFor(final Path pTable)
 	{
 		final String name = pTable.getLastStep().format().toLowerCase(Locale.ENGLISH);
@@ -376,6 +415,11 @@ public final class CatalogForm extends UIForm
 				.readOnly("scan", Source.LAST_SCAN_AT, Source.LAST_SCAN_STATUS, Source.LAST_SCAN_MESSAGE)
 				.tab("assets", CatalogForm.related("assets", CatalogPaths.ASSET, "./source={key}", CatalogForm.ASSET_COLUMNS).sort(Asset.QUALIFIED_NAME, false))
 				.tab("model", new SourceModelPane())
+				.tab("structureChanges", CatalogForm.related("structureChanges", CatalogPaths.STRUCTURE_CHANGE, "./source={key}", CatalogForm.STRUCTURE_CHANGE_COLUMNS)
+					.sort(CatalogPaths.StructureChange.PREPARED_AT, true)
+					// 2026-12-03: plan a change from the source, the source already filled
+					.create("form.create.structureChange", com.on.ebx.catalog.ebx.CatalogRights.Right.STEWARD,
+						(current, reader) -> "./source=" + FormHtml.quote(current.getOccurrencePrimaryKey().format())))
 				.tab("flows", new SourcePanes.FlowsPane());
 		}
 		else if (pTable.equals(CatalogPaths.COLUMN))
@@ -634,6 +678,41 @@ public final class CatalogForm extends UIForm
 					CatalogPaths.MetadataPush.PREPARED_BY, CatalogPaths.MetadataPush.PREPARED_AT, CatalogPaths.MetadataPush.APPROVED_BY, CatalogPaths.MetadataPush.APPROVED_AT,
 					CatalogPaths.MetadataPush.APPLIED_AT)
 				.wide("pushSql", CatalogPaths.MetadataPush.SQL_TEXT, CatalogPaths.MetadataPush.RESULT);
+		}
+		else if (pTable.equals(CatalogPaths.STRUCTURE_CHANGE))
+		{
+			// 2026-12-03, planned structures: tables and columns designed in the catalog, approved by a second steward, delivered as DDL
+			l.title(CatalogPaths.StructureChange.TITLE).subtitle(CatalogPaths.StructureChange.SOURCE).chips(CatalogPaths.StructureChange.STATUS)
+				.section("structureWhat", CatalogPaths.StructureChange.TITLE, CatalogPaths.StructureChange.SOURCE).oneLine(CatalogPaths.StructureChange.TITLE)
+				// status and who did what are written by the module (Approve, Reject, Mark as delivered): read, never typed
+				.facts("structureApproval", CatalogPaths.StructureChange.STATUS, CatalogPaths.StructureChange.PREPARED_BY, CatalogPaths.StructureChange.PREPARED_AT,
+					CatalogPaths.StructureChange.APPROVED_BY, CatalogPaths.StructureChange.APPROVED_AT, CatalogPaths.StructureChange.DELIVERED_BY,
+					CatalogPaths.StructureChange.DELIVERED_AT).existingOnly()
+				.wide("structureReason", CatalogPaths.StructureChange.REASON)
+				.tab("structureItems", CatalogForm.related("structureItems", CatalogPaths.STRUCTURE_CHANGE_ITEM, "./change={key}", CatalogForm.STRUCTURE_ITEM_COLUMNS)
+					.sort(CatalogPaths.StructureChangeItem.TABLE_NAME, false)
+					// 2026-12-03: add a table or a column from the change itself, change (and its one table) already filled;
+					// not offered once the change is approved or delivered (its rows are locked)
+					.create("form.create.structureTable", com.on.ebx.catalog.ebx.CatalogRights.Right.STEWARD, (current, reader) -> CatalogForm.rowPrefill(current, reader, true))
+					.create("form.create.structureColumn", com.on.ebx.catalog.ebx.CatalogRights.Right.STEWARD, (current, reader) -> CatalogForm.rowPrefill(current, reader, false)))
+				.tab("structureArtifacts", new StructureArtifactsPane());
+		}
+		else if (pTable.equals(CatalogPaths.STRUCTURE_CHANGE_ITEM))
+		{
+			l.title(CatalogPaths.StructureChangeItem.COLUMN_NAME, CatalogPaths.StructureChangeItem.TABLE_NAME).subtitle(CatalogPaths.StructureChangeItem.TABLE_NAME)
+				.chips(CatalogPaths.StructureChangeItem.OPERATION, CatalogPaths.StructureChangeItem.DATA_TYPE, CatalogPaths.StructureChangeItem.SENSITIVITY)
+				.section("structureWhere", CatalogPaths.StructureChangeItem.CHANGE, CatalogPaths.StructureChangeItem.OPERATION, CatalogPaths.StructureChangeItem.SCHEMA_NAME,
+					CatalogPaths.StructureChangeItem.TABLE_NAME, CatalogPaths.StructureChangeItem.COLUMN_NAME, CatalogPaths.StructureChangeItem.POSITION)
+				.oneLine(CatalogPaths.StructureChangeItem.SCHEMA_NAME, CatalogPaths.StructureChangeItem.TABLE_NAME, CatalogPaths.StructureChangeItem.COLUMN_NAME)
+				.section("structureType", CatalogPaths.StructureChangeItem.DATA_TYPE, CatalogPaths.StructureChangeItem.LENGTH, CatalogPaths.StructureChangeItem.PRECISION,
+					CatalogPaths.StructureChangeItem.SCALE, CatalogPaths.StructureChangeItem.NATIVE_TYPE, CatalogPaths.StructureChangeItem.NULLABLE, CatalogPaths.StructureChangeItem.PRIMARY_KEY)
+				.oneLine(CatalogPaths.StructureChangeItem.NATIVE_TYPE)
+				.section("structureReference", CatalogPaths.StructureChangeItem.REFERENCED_TABLE, CatalogPaths.StructureChangeItem.REFERENCED_COLUMN)
+				.oneLine(CatalogPaths.StructureChangeItem.REFERENCED_TABLE, CatalogPaths.StructureChangeItem.REFERENCED_COLUMN)
+				.section("documentation", CatalogPaths.StructureChangeItem.BUSINESS_NAME, CatalogPaths.StructureChangeItem.GLOSSARY_TERM, CatalogPaths.StructureChangeItem.SENSITIVITY,
+					CatalogPaths.StructureChangeItem.OWNER)
+				.oneLine(CatalogPaths.StructureChangeItem.BUSINESS_NAME)
+				.wide("structureDescription", CatalogPaths.StructureChangeItem.DESCRIPTION);
 		}
 		else if (pTable.equals(CatalogPaths.PIPELINE_GATE_CHECK))
 		{
@@ -959,7 +1038,7 @@ public final class CatalogForm extends UIForm
 					if (RawValues.isRawValue(p) && !rawReader.mayReadValues()) continue;
 					present.add(p);
 				}
-				if (present.isEmpty()) continue;
+				if (present.isEmpty() || section.existingOnly && !existing) continue;
 				final String title = Messages.get(CatalogForm.class, locale, "form.section." + section.key);
 				// a record being created is typed in through the editors, whatever the layout asks for
 				if (section.asText && existing && permissions != null)
@@ -967,7 +1046,7 @@ public final class CatalogForm extends UIForm
 					CatalogForm.textPanel(pWriter, record, permissions, title, present, section.wide, locale);
 					continue;
 				}
-				CatalogForm.panel(pWriter, pContext, title, present, section.wide, section.readOnly && existing);
+				CatalogForm.panel(pWriter, pContext, title, present, section.wide, section.readOnly && existing, section.oneLine);
 			}
 			// whatever the layout did not name (a model change never hides a field)
 			final List<Path> rest = new ArrayList<Path>();
@@ -994,10 +1073,24 @@ public final class CatalogForm extends UIForm
 
 	static void panel(final UIFormPaneWriter pWriter, final UIFormContext pContext, final String pTitle, final List<Path> pPaths, final boolean pWide, final boolean pReadOnly)
 	{
+		CatalogForm.panel(pWriter, pContext, pTitle, pPaths, pWide, pReadOnly, java.util.Collections.<String> emptySet());
+	}
+
+	static void panel(final UIFormPaneWriter pWriter, final UIFormContext pContext, final String pTitle, final List<Path> pPaths, final boolean pWide, final boolean pReadOnly,
+		final Set<String> pOneLine)
+	{
 		pWriter.add("<section class=\"ftdc-panel ftdc-native").add(pWide ? " ftdc-span" : "").add("\"><header><h3>").add(FormHtml.esc(pTitle)).add("</h3></header>");
 		pWriter.startTableFormRow();
 		for (final Path p : pPaths)
 		{
+			if (!pReadOnly && pOneLine.contains(p.format()))
+			{
+				// newBestMatching gives a long string a widget that is not a UITextBox: ask for the text box itself
+				final UITextBox widget = pWriter.newTextBox(p);
+				widget.setMultiLine(false);
+				pWriter.addFormRow(pWriter.newFormRow(p), widget);
+				continue;
+			}
 			if (!pReadOnly)
 			{
 				pWriter.addFormRow(p);

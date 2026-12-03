@@ -42,6 +42,29 @@ final class RelatedPane implements UIFormPane
 	/** Optional: written before the table (e.g. a sparkline). */
 	UIFormPane header;
 
+	/** The values a new related row starts with, as an XPath predicate on the related table; null = this "+" is not offered now. */
+	interface Prefill
+	{
+		String predicate(Adaptation pCurrent, com.orchestranetworks.service.Session pReader);
+	}
+
+	/** 2026-12-03: a "+" link above the rows, opening the related table's creation form prefilled from the current record. */
+	static final class Creation
+	{
+		final String labelKey;
+		final com.on.ebx.catalog.ebx.CatalogRights.Right right;
+		final Prefill prefill;
+
+		Creation(final String pLabelKey, final com.on.ebx.catalog.ebx.CatalogRights.Right pRight, final Prefill pPrefill)
+		{
+			this.labelKey = pLabelKey;
+			this.right = pRight;
+			this.prefill = pPrefill;
+		}
+	}
+
+	final List<Creation> creations = new ArrayList<Creation>();
+
 	RelatedPane(final String pTitleKey, final String pHelpKey, final Path pTable, final String pXPath, final Matcher pMatcher, final Path... pColumns)
 	{
 		this.titleKey = pTitleKey;
@@ -57,6 +80,33 @@ final class RelatedPane implements UIFormPane
 		this.sortBy = pPath;
 		this.descending = pDescending;
 		return this;
+	}
+
+	RelatedPane create(final String pLabelKey, final com.on.ebx.catalog.ebx.CatalogRights.Right pRight, final Prefill pPrefill)
+	{
+		this.creations.add(new Creation(pLabelKey, pRight, pPrefill));
+		return this;
+	}
+
+	/**
+	 * The "+" links the reader may follow now: their catalog right, EBX's create permission on the related table, and a
+	 * prefill that answers (a row that cannot be added now, the rows of an approved change for instance, answers null).
+	 */
+	List<String[]> creationLinks(final Adaptation pRecord, final com.orchestranetworks.service.Session pReader, final Locale pLocale)
+	{
+		final List<String[]> out = new ArrayList<String[]>();
+		if (this.creations.isEmpty() || pReader == null) return out;
+		final Adaptation dataset = pRecord.getContainer();
+		final com.onwbp.adaptation.AdaptationTable related = dataset.getTable(this.table);
+		if (!pReader.getPermissions().getTableActionPermissionToCreateRootOccurrence(related).isEnabled()) return out;
+		for (final Creation c : this.creations)
+		{
+			if (c.right != null && !com.on.ebx.catalog.ebx.CatalogRights.has(pReader, c.right)) continue;
+			final String predicate = c.prefill.predicate(pRecord, pReader);
+			if (predicate == null) continue;
+			out.add(new String[] { Messages.get(RelatedPane.class, pLocale, c.labelKey), FormHtml.creationURI(dataset, this.table, predicate) });
+		}
+		return out;
 	}
 
 	RelatedPane header(final UIFormPane pHeader)
@@ -117,6 +167,16 @@ final class RelatedPane implements UIFormPane
 		final List<Adaptation> rows = this.load(record, pContext.getSession());
 		pWriter.add("<div class=\"ftdc-related\"><header><h2>").add(FormHtml.esc(Messages.get(RelatedPane.class, locale, this.titleKey, Integer.valueOf(rows.size())))).add("</h2>");
 		if (this.helpKey != null) pWriter.add("<p>").add(FormHtml.esc(Messages.get(RelatedPane.class, locale, this.helpKey))).add("</p>");
+		final List<String[]> links = this.creationLinks(record, pContext.getSession(), locale);
+		if (!links.isEmpty())
+		{
+			pWriter.add("<p class=\"ftdc-create\">");
+			for (final String[] link : links)
+			{
+				pWriter.add("<a class=\"ftdc-btn ftdc-btn-primary\" href=\"").add(FormHtml.esc(link[1])).add("\" target=\"_top\">+ ").add(FormHtml.esc(link[0])).add("</a>");
+			}
+			pWriter.add("</p>");
+		}
 		pWriter.add("</header>");
 		if (this.header != null) this.header.writePane(pWriter, pContext);
 		if (rows.isEmpty())

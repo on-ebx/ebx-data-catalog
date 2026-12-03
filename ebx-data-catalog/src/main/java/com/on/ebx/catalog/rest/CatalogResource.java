@@ -572,6 +572,77 @@ public final class CatalogResource
 			.header("Content-Disposition", "attachment; filename=\"catalog-policies-" + pId.replaceAll("[^A-Za-z0-9_-]", "_") + ".sql\"").build();
 	}
 
+	/** 2026-12-03, planned structures: {@code GET /structures/{id}.sql} — the DDL of a planned change, in the dialect of its source. Never run by the module. */
+	@GET
+	@Path("/structures/{id}.sql")
+	@Produces("text/plain")
+	public Response structureDdl(@PathParam("id") final String pId)
+	{
+		return this.structureFile("GET /v1/structures/{id}.sql", pId, "sql");
+	}
+
+	/** 2026-12-03: {@code GET /structures/{id}.dbt.yml} — a dbt schema file for the new tables of a planned change. */
+	@GET
+	@Path("/structures/{id}.dbt.yml")
+	@Produces("application/yaml")
+	public Response structureDbt(@PathParam("id") final String pId)
+	{
+		return this.structureFile("GET /v1/structures/{id}.dbt.yml", pId, "dbt");
+	}
+
+	/** 2026-12-03: {@code GET /structures/{id}.odcs.yaml} — the ODCS v3 contract of the new tables of a planned change. */
+	@GET
+	@Path("/structures/{id}.odcs.yaml")
+	@Produces("application/yaml")
+	public Response structureContract(@PathParam("id") final String pId)
+	{
+		return this.structureFile("GET /v1/structures/{id}.odcs.yaml", pId, "odcs");
+	}
+
+	private Response structureFile(final String pRoute, final String pId, final String pKind)
+	{
+		final Response refused = this.refused(pRoute);
+		if (refused != null)
+		{
+			return refused;
+		}
+		if (pId == null || !pId.matches("[0-9]{1,18}"))
+		{
+			return CatalogResource.fail(404, this.t("rest.structureNotFound", String.valueOf(pId)));
+		}
+		final Adaptation dataset = People.dataset(this.sessionContext.getRepository());
+		if (dataset == null || dataset.getTable(CatalogPaths.STRUCTURE_CHANGE) == null)
+		{
+			return CatalogResource.fail(404, this.t("rest.notInstalled"));
+		}
+		final Session session = this.sessionContext.getSession();
+		final Adaptation change = com.on.ebx.catalog.ebx.CatalogRecords.byKey(dataset, CatalogPaths.STRUCTURE_CHANGE, pId);
+		if (change == null || session.getPermissions().getAdaptationAccessPermission(change).isHidden())
+		{
+			return CatalogResource.fail(404, this.t("rest.structureNotFound", pId));
+		}
+		final String name = "planned-structure-" + pId;
+		try
+		{
+			if ("sql".equals(pKind))
+			{
+				return Response.ok(com.on.ebx.catalog.ebx.StructureChanges.ddl(dataset, change, session), "text/plain; charset=UTF-8")
+					.header("Content-Disposition", "attachment; filename=\"" + name + ".sql\"").header("Cache-Control", "no-store").build();
+			}
+			if ("dbt".equals(pKind))
+			{
+				return Response.ok(com.on.ebx.catalog.ebx.StructureChanges.dbt(dataset, change, session), "application/yaml; charset=UTF-8")
+					.header("Content-Disposition", "attachment; filename=\"" + name + ".dbt.yml\"").header("Cache-Control", "no-store").build();
+			}
+			return Response.ok(CatalogResource.yaml(com.on.ebx.catalog.ebx.StructureChanges.contract(dataset, change, session)), "application/yaml; charset=UTF-8")
+				.header("Content-Disposition", "attachment; filename=\"" + name + ".odcs.yaml\"").header("Cache-Control", "no-store").build();
+		}
+		catch (final Exception ex)
+		{
+			return CatalogResource.fail(500, this.t("rest.contractYaml", String.valueOf(ex.getMessage())));
+		}
+	}
+
 	/**
 	 * Audit D-24: {@code GET /jobs/{id}} - a background job started with {@code async=true} (or by a screen): its state
 	 * ({@code QUEUED}, {@code RUNNING}, {@code DONE}, {@code FAILED}, {@code CANCELLED}), progress ({@code done} of

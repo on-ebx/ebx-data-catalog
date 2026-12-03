@@ -233,6 +233,45 @@ public final class CatalogToolsUserService implements UserService<TableViewEntit
 			}));
 			// 2026-11-30: applying on the platform comes with the Connectors module, not in this release
 		}
+		if (this.table.equals(CatalogPaths.STRUCTURE_CHANGE))
+		{
+			buttons.add(pDisplay.newActionButton(this.t("tools.btn.approve"), new UserServiceEvent()
+			{
+				@Override
+				public UserServiceEventOutcome processEvent(final UserServiceEventContext pCtx)
+				{
+					CatalogToolsUserService.this.decideStructure(pCtx, true);
+					return null;
+				}
+			}));
+			buttons.add(pDisplay.newActionButton(this.t("tools.btn.reject"), new UserServiceEvent()
+			{
+				@Override
+				public UserServiceEventOutcome processEvent(final UserServiceEventContext pCtx)
+				{
+					CatalogToolsUserService.this.decideStructure(pCtx, false);
+					return null;
+				}
+			}));
+			buttons.add(pDisplay.newActionButton(this.t("tools.btn.deliver"), new UserServiceEvent()
+			{
+				@Override
+				public UserServiceEventOutcome processEvent(final UserServiceEventContext pCtx)
+				{
+					CatalogToolsUserService.this.deliverStructure(pCtx);
+					return null;
+				}
+			}));
+			buttons.add(pDisplay.newActionButton(this.t("tools.btn.artifacts"), new UserServiceEvent()
+			{
+				@Override
+				public UserServiceEventOutcome processEvent(final UserServiceEventContext pCtx)
+				{
+					CatalogToolsUserService.this.structureArtifacts();
+					return null;
+				}
+			}));
+		}
 		if (this.tooMany)
 		{
 			buttons.clear();
@@ -287,6 +326,11 @@ public final class CatalogToolsUserService implements UserService<TableViewEntit
 		if (this.table.equals(CatalogPaths.METADATA_PUSH))
 		{
 			pWriter.add("<li>" + FormHtml.esc(this.t("tools.help.decide")) + "</li>");
+		}
+		if (this.table.equals(CatalogPaths.STRUCTURE_CHANGE))
+		{
+			pWriter.add("<li>" + FormHtml.esc(this.t("tools.help.structureDecide")) + "</li>");
+			pWriter.add("<li>" + FormHtml.esc(this.t("tools.help.structureDeliver")) + "</li>");
 		}
 		pWriter.add("</ul>");
 		if (!this.lines.isEmpty() || !this.links.isEmpty())
@@ -473,6 +517,40 @@ public final class CatalogToolsUserService implements UserService<TableViewEntit
 	{
 		final String user = pCtx.getSession().getUserReference() == null ? null : pCtx.getSession().getUserReference().getUserId();
 		this.each(pCtx, (ctx, push) -> com.on.ebx.catalog.ebx.MetadataPushes.decide(ctx, push, pApprove, user));
+	}
+
+	private void decideStructure(final UserServiceEventContext pCtx, final boolean pApprove)
+	{
+		final String user = this.user(pCtx);
+		this.each(pCtx, (ctx, change) -> com.on.ebx.catalog.ebx.StructureChanges.decide(ctx, change, pApprove, user));
+	}
+
+	private void deliverStructure(final UserServiceEventContext pCtx)
+	{
+		final String user = this.user(pCtx);
+		this.each(pCtx, (ctx, change) -> com.on.ebx.catalog.ebx.StructureChanges.deliver(ctx, change, user));
+	}
+
+	/** Links to the DDL, the dbt schema and the ODCS contract of each selected change (2026-12-03). */
+	private void structureArtifacts()
+	{
+		this.lines.clear();
+		this.links.clear();
+		for (final String key : this.keys)
+		{
+			for (final String[] a : CatalogToolsUserService.structureLinks(key))
+			{
+				this.links.add(new String[] { this.t(a[0], key), a[1] });
+			}
+		}
+		this.lines.add(this.t("tools.structureArtifacts"));
+	}
+
+	/** {bundle key, address} of the three files of a change, under the module's context. */
+	static String[][] structureLinks(final String pChangeId)
+	{
+		final String base = com.on.ebx.catalog.core.ContextPaths.catalog() + "rest/v1/structures/" + DataQualityPane.urlValue(pChangeId);
+		return new String[][] { { "tools.structure.ddl", base + ".sql" }, { "tools.structure.dbt", base + ".dbt.yml" }, { "tools.structure.odcs", base + ".odcs.yaml" } };
 	}
 
 	private String user(final UserServiceEventContext pCtx)

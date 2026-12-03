@@ -451,3 +451,53 @@ suggestions d’étiquettes décidées, actifs les plus consultés. L’enregist
 administrateur, désactivé par défaut ; la page le dit alors : « Les pages consultées ne sont pas enregistrées sur ce serveur
 (ebx.catalog.usage.recordViews désactivé) : vues et lecteurs sont à zéro. » Un actif que vous ne pouvez pas lire est compté,
 pas nommé.
+
+## 18. Évolutions de structure prévues
+
+Concevoir des tables et des colonnes qu’une source n’a pas encore, les faire approuver par un autre steward, et remettre à l’équipe
+qui possède la plateforme de quoi les construire. **Le catalogue n’exécute jamais le DDL** : l’équipe de la plateforme le fait,
+avec ses propres outils et migrations.
+
+- **Ouvrir une évolution** : **Catalogue › Évolutions de structure prévues**, **+** ; ou **Prévoir des tables ou des colonnes sur
+  cette source…** dans l’onglet **Modèle** d’une source (stewards). Un titre, la source, pourquoi. La plateforme de la source donne
+  le dialecte : Snowflake, PostgreSQL, Databricks ou H2.
+- **Ajouter ses lignes** (onglet **Tables et colonnes**) : une ligne **Nouvelle table** (schéma, table, description, sensibilité,
+  responsable), puis une ligne **Nouvelle colonne** par colonne avec le même schéma et la même table : type et longueur ou
+  précision, ou un type natif écrit tel quel ; nullable, clé primaire ; **Pointe vers** la table visée ; nom métier, description,
+  terme du glossaire, sensibilité. Une nouvelle colonne sur une table que la source a déjà devient un `ALTER TABLE`.
+- **Vérifier** : l’onglet **DDL et fichiers** dit ce qui bloque encore l’approbation, les noms que le scan rapportera, et montre le
+  DDL. Un nom simple est écrit comme la plateforme écrit un nom non cité (majuscules sur Snowflake et H2, minuscules sur PostgreSQL
+  et Databricks) ; un autre nom est gardé tel quel, entre guillemets.
+- **Approuver** : dans la liste, **Actions › Outils du catalogue › Approuver** (ou **Rejeter**), par un autre steward que l’auteur,
+  et seulement sans problème. Modifier une évolution ou une de ses lignes la remet en brouillon et vous en fait l’auteur ; les
+  lignes d’une évolution approuvée sont verrouillées.
+- **Livrer** : **DDL, dbt et contrat** donne le DDL (`.sql`), un schéma dbt (`.dbt.yml`) et un contrat ODCS v3 (`.odcs.yaml`) ;
+  remettez-les à l’équipe de la plateforme, puis **Marquer comme livrée**. Dans l’onglet **Modèle**, les tables prévues sont
+  dessinées en tirets, les colonnes prévues en italique avec un **+**.
+
+## 19. Déplacer la configuration du catalogue vers un autre environnement
+
+Ce qu’une équipe construit à la main dans le catalogue d’un environnement (développement, recette) peut être déplacé vers un autre
+(production), élément par élément, par les écrans **Exporter pour un autre environnement** et **Importer depuis un autre
+environnement** d’ebx-connectors. Le catalogue répond avec les droits de l’appelant et demande le droit **ADMINISTER** du catalogue.
+
+- **Ce qui se déplace** : personnes, politiques, attributs personnalisés, domaines, étiquettes, termes du glossaire, dimensions,
+  modèles et règles de qualité, tableaux de bord qualité, sources du catalogue, produits de données avec leurs ports de sortie (et
+  les champs publiés de chaque port), règles d’automatisation, workflows de processus ajoutés par un administrateur, et les trois
+  lignes de réglages (étiquetage, gouvernance, score de confiance).
+- **Ce qui ne se déplace jamais** : ce que trouvent ou mesurent les scans et les exécutions (actifs, colonnes, lignage, jobs,
+  profils, échantillons, scores, alertes, tickets…), les suggestions, les demandes d’accès, l’historique d’usage et d’audit, les
+  favoris, recherches et tableaux de bord de chacun, les évolutions de structure prévues (déplacez plutôt leurs fichiers DDL, dbt
+  et contrat) et la table des droits d’accès.
+- **Clés** : un élément est nommé par une clé métier identique partout (un code, l’identifiant d’une source, `produit|code du
+  port` pour un port, `colonne|nom de la règle` pour une règle) ; un élément qui en désigne un autre le fait par cette clé, jamais
+  par un numéro.
+- **Une source** dépend de sa connexion et de ses flux Connectors : importez d’abord la section ebx-connectors. Les actifs et
+  colonnes désignés restent tels quels ; si la cible ne les a pas encore scannés, la vérification le signale. L’option
+  **dataspaces** déplace les clés des actifs EBX vers le dataspace de la cible.
+- **Non déplacés, à régler sur la cible** : les numéros de mappings Connectors d’un port, l’adresse de la page d’approbation et
+  le secret de signature des liens.
+- **Vérifier avant d’importer** : la vérification n’écrit rien et dit, élément par élément, créé, mis à jour, inchangé, conservé
+  (*garder l’existant*, actif par défaut) ou refusé avec la raison. Un élément dont les données ont été modifiées dans le fichier
+  après l’export est importé tel que modifié, avec un avertissement dans la vérification. L’import écrit tout en une fois : si une
+  écriture échoue, rien n’est écrit.

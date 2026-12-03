@@ -10,7 +10,8 @@ var CARD_W=236,HEAD_H=30,ROW_H=22,ROWS_MAX=12,GAP_X=44,GAP_Y=30,PAD=22,PAD_TOP=3
 /** The columns a card shows: all of them when the card is opened in full, the keys and linked columns only when asked, else the keys and the linked columns first, up to ROWS_MAX, in their order. */
 function visibleColumns(table,linked,keysOnly,expanded){
  var cols=table.columns||[],keep=[],i;
- function isLinked(c){return !!(linked&&linked[table.key+'\n'+c.name]);}
+ // 2026-12-03: a planned column is what the reader came to see: kept like a key, never cut by the row limit
+ function isLinked(c){return !!(c.planned||linked&&linked[table.key+'\n'+c.name]);}
  if(expanded||(!keysOnly&&cols.length<=ROWS_MAX)){for(i=0;i<cols.length;i++)keep.push(i);}
  else if(keysOnly){for(i=0;i<cols.length;i++)if(cols[i].pk||isLinked(cols[i]))keep.push(i);}
  else{
@@ -210,19 +211,22 @@ function drawCanvas(){
  tables.forEach(function(t){add(canvas,card(t));});
  drawEdges();place();drawMini();
  var rel=shownRelations(),declared=rel.filter(function(r){return r.kind==='DECLARED';}).length;
- status.textContent=tr('status',tables.length,declared,rel.length-declared)+(model.truncated?' '+tr('truncated',model.limit):'');
+ // a planned relation is neither declared by the source nor deduced: counted apart
+ var named=rel.filter(function(r){return r.kind==='NAMED';}).length,planned=rel.filter(function(r){return r.kind==='PLANNED';}).length;
+ status.textContent=tr('status',tables.length,declared,named)+(planned?' '+tr('statusPlanned',planned):'')+(model.truncated?' '+tr('truncated',model.limit):'');
 }
 
 function card(t){
- var p=pos[t.key],v=vis[t.key],el=h('div','ftsm-card'+(sel.table===t.key?' on':'')),head=h('div','ftsm-card-head');
+ var p=pos[t.key],v=vis[t.key],el=h('div','ftsm-card'+(t.planned?' planned':'')+(sel.table===t.key?' on':'')),head=h('div','ftsm-card-head');
  el.style.cssText='left:'+p.x+'px;top:'+p.y+'px;width:'+CARD_W+'px;height:'+heightOf(t)+'px';el.setAttribute('data-key',t.key);
  add(head,h('span','ftsm-tico'),h('span','ftsm-card-name',t.name));
  if(t.kind&&t.kind!=='TABLE')add(head,h('span','ftsm-kind',tr('kind.'+t.kind)));
+ if(t.planned)add(head,h('span','ftsm-kind ftsm-plan',tr('planned',t.planned)));
  head.title=(t.label?t.label+' — ':'')+t.name;add(el,head);
  head.addEventListener('pointerdown',function(e){dragStart(e,t);});
- v.rows.forEach(function(i){var c=t.columns[i],row=h('div','ftsm-row'+(sel.table===t.key&&sel.column===c.name?' on':''));
+ v.rows.forEach(function(i){var c=t.columns[i],row=h('div','ftsm-row'+(c.planned?' planned':'')+(sel.table===t.key&&sel.column===c.name?' on':''));
   add(row,h('span','ftsm-col'+(c.required||c.pk?' req':''),c.name.substring(c.name.lastIndexOf('/')+1)),badge(t,c),h('span','ftsm-type',typeText(c)));
-  row.title=(c.label?c.label+' — ':'')+c.name+(c.nativeType?' · '+c.nativeType:'');
+  row.title=(c.planned?tr('plannedIn',c.planned)+' — ':'')+(c.label?c.label+' — ':'')+c.name+(c.nativeType?' · '+c.nativeType:'');
   row.onclick=function(e){e.stopPropagation();select(t.key,c.name,false);};add(el,row);});
  if(v.more>0){var cut=v.less||(t.columns||[]).length<=v.rows.length,more=h('div','ftsm-row ftsm-more'+(cut?' cut':''),tr(cut?'moreCut':'more',v.more));
   if(!cut)more.onclick=function(e){e.stopPropagation();expanded[t.key]=true;measure();drawCanvas();};add(el,more);}
@@ -239,7 +243,7 @@ function drawEdges(){
   var lane=lanes[r.to]=(lanes[r.to]||0)+1,pa=pos[a.key],pb=pos[b.key],
    line=route(pa,pa.y+anchorY(a,vis[a.key],r.fromColumn),pb,pb.y+anchorY(b,vis[b.key],r.toColumn||null),lane),
    hot=sel.table&&(r.from===sel.table||r.to===sel.table)&&(!sel.column||(r.from===sel.table&&r.fromColumn===sel.column)||(r.to===sel.table&&r.toColumn===sel.column)),
-   g=svg('g',{'class':'ftsm-edge '+(r.kind==='NAMED'?'named':'declared')+(hot?' hot':sel.table?' dim':'')}),path=svg('path',{d:line.d});
+   g=svg('g',{'class':'ftsm-edge '+(r.kind==='NAMED'?'named':r.kind==='PLANNED'?'planned':'declared')+(hot?' hot':sel.table?' dim':'')}),path=svg('path',{d:line.d});
   var tip=svg('title',{});tip.textContent=a.name+'.'+r.fromColumn+' → '+b.name+(r.toColumn?'.'+r.toColumn:'')+' ('+tr('rel.'+r.kind)+')';
   add(g,tip,path,svg('path',{'class':'head',d:'M'+line.ax+' '+line.ay+' l'+(-7*line.dir)+' -4 v8 z'}));add(edges,g);});
 }
@@ -278,7 +282,7 @@ function assetLink(key,text){
 }
 function relationLine(r,out){
  var other=byKey[out?r.to:r.from],line=h('li'),name=out?(other?other.name:r.toName):other.name;
- add(line,h('span','ftsm-rel-kind '+(r.kind==='NAMED'?'named':'declared'),tr('rel.'+r.kind)),
+ add(line,h('span','ftsm-rel-kind '+(r.kind==='NAMED'?'named':r.kind==='PLANNED'?'planned':'declared'),tr('rel.'+r.kind)),
   h('span',null,' '+(out?r.fromColumn+' → '+name+(r.toColumn?'.'+r.toColumn:''):name+'.'+r.fromColumn+' → '+(r.toColumn||tr('thisTable')))));
  if(other){line.className='ftsm-go';line.onclick=function(){select(other.key,null,true);};}
  else if(r.toSchema!=null){var show=btn('ftsm-linkbtn',tr('showSchema',r.toSchema||tr('noSchema')),null,function(){var want=[];(model.schemas||[]).forEach(function(s){if(s.shown||s.name===r.toSchema)want.push(s.name);});load(want);});add(line,show);}
@@ -290,13 +294,14 @@ function drawProps(){
  var t=sel.table?byKey[sel.table]:null,list=h('dl','ftsm-facts'),rel=shownRelations();
  if(!t){
   add(props,h('h4',null,(model.source&&(model.source.label||model.source.id))||''));
-  var all=0;(model.schemas||[]).forEach(function(s){all+=s.tables;});
+  // the schemas count the scanned tables; a planned table is drawn too, so it counts in the total
+  var all=0;(model.schemas||[]).forEach(function(s){all+=s.tables;});(model.tables||[]).forEach(function(t){if(t.planned)all++;});
   fact(list,tr('p.platform'),model.source&&model.source.platform);fact(list,tr('p.tables'),tables.length===all?all:tr('p.tablesOf',tables.length,all));
   fact(list,tr('p.declared'),rel.filter(function(r){return r.kind==='DECLARED';}).length);
   fact(list,tr('p.deduced'),opt.deduced?rel.filter(function(r){return r.kind==='NAMED';}).length:tr('p.off'));
   add(props,list,h('p','ftsm-muted',tr('hint.select')));
   var legend=h('div','ftsm-legend');
-  add(legend,add(h('div'),h('span','ftsm-line declared'),h('span',null,' '+tr('legend.declared'))),add(h('div'),h('span','ftsm-line named'),h('span',null,' '+tr('legend.named'))),
+  add(legend,add(h('div'),h('span','ftsm-line declared'),h('span',null,' '+tr('legend.declared'))),add(h('div'),h('span','ftsm-line named'),h('span',null,' '+tr('legend.named'))),add(h('div'),h('span','ftsm-line planned'),h('span',null,' '+tr('legend.planned'))),
    add(h('div'),h('span','ftsm-pk','PK'),h('span',null,' '+tr('legend.pk'))),add(h('div'),h('span','ftsm-fk','FK'),h('span',null,' '+tr('legend.fk'))));
   add(props,legend);
   if(!rel.length&&tables.length)add(props,h('p','ftsm-note',tr('noRelations')));
@@ -309,11 +314,13 @@ function drawProps(){
   if(c.label)add(props,h('p','ftsm-label',c.label));
   fact(list,tr('p.type'),c.nativeType||c.type);fact(list,tr('p.key'),c.pk?tr('yes'):null);fact(list,tr('p.required'),c.required?tr('yes'):null);
   fact(list,tr('p.sensitivity'),c.sensitivity?tr('sens.'+c.sensitivity):tr('sens.none'));fact(list,tr('p.term'),c.term);
+  fact(list,tr('p.planned'),c.planned?tr(c.plannedChange==='TYPE'?'plannedType':'plannedIn',c.planned):null);
   add(props,list);if(c.description)add(props,h('p','ftsm-desc',c.description));
  }else{
   add(props,h('div','ftsm-crumb',t.schema||''),h('h4',null,t.name));
   if(t.label)add(props,h('p','ftsm-label',t.label));
   fact(list,tr('p.kind'),t.kind?tr('kind.'+t.kind):null);fact(list,tr('p.columns'),(t.columns||[]).length+(t.moreColumns||0));
+  fact(list,tr('p.planned'),t.planned?tr('plannedIn',t.planned):null);
   fact(list,tr('p.rows'),t.rows==null?null:Number(t.rows).toLocaleString());fact(list,tr('p.sensitivity'),t.sensitivity?tr('sens.'+t.sensitivity):tr('sens.none'));
   add(props,list);if(t.description)add(props,h('p','ftsm-desc',t.description));
  }
@@ -321,7 +328,7 @@ function drawProps(){
   into=rel.filter(function(r){return r.to===t.key&&r.from!==t.key&&(!c||r.toColumn===c.name);});
  if(out.length){var o=h('ul','ftsm-rels');out.forEach(function(r){add(o,relationLine(r,true));});add(props,h('h5',null,tr('p.pointsTo',out.length)),o);}
  if(into.length){var n=h('ul','ftsm-rels');into.forEach(function(r){add(n,relationLine(r,false));});add(props,h('h5',null,tr('p.pointedBy',into.length)),n);}
- add(props,assetLink(t.key,tr('openAsset')));
+ if(!t.planned)add(props,assetLink(t.key,tr('openAsset')));
  add(props,btn('ftsm-linkbtn',tr('unselect'),null,function(){sel={table:null,column:null};draw();}));
 }
 
