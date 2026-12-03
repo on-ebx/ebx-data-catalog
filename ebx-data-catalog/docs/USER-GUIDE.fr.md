@@ -66,8 +66,36 @@ premier scan**. **Vue tableau** ouvre la table EBX sans quitter la perspective.
 
 Le formulaire d’un actif s’organise en onglets : bandeau et compteurs, **Colonnes** (type, terme du glossaire, étiquettes,
 taux de valeurs nulles et son historique, dates de profilage, d’analyse et de rafraîchissement), **Lineage** (amont, aval,
-impact), **Lineage de bout en bout** (vues parcours, radiale et par attribut), demandes d’accès, alertes. **Aperçu des
-données** (droit ADMINISTER) lit un échantillon borné, valeurs sensibles masquées.
+impact), **Lineage de bout en bout** (vues parcours, radiale et par attribut), demandes d’accès, alertes.
+
+**Aperçu des données.** L’onglet montre les 20 premières lignes d’une table, quand vous les demandez. Avant toute lecture, il
+liste ce qui serait affiché : les colonnes **affichées**, les colonnes **masquées** avec la raison de chaque groupe, et les
+colonnes qu’EBX vous cache (comptées, pas nommées). **Afficher les premières lignes** lit les lignes ; les colonnes masquées
+sont repliées (**Montrer les colonnes masquées**). **Tableau** ou **Une fiche à la fois** au choix ; **Cacher les valeurs
+(partage d’écran)** ne change que l’affichage. Une table de ce référentiel EBX est lue avec **vos propres droits EBX** (tout
+lecteur du catalogue) ; une table d’un autre système est lue à la source par sa connexion, ce qui reste réservé aux
+administrateurs du catalogue qui sont administrateurs EBX. Une colonne n’est affichée que si elle est classée **Public ou
+Interne** et ne porte aucune étiquette sensible ou de donnée personnelle, posée ou en attente de revue ; le reste est masqué
+sur le serveur, la valeur n’arrive jamais dans le navigateur. 20 lignes au plus, toujours les premières ; rien n’est stocké ;
+chaque aperçu laisse une ligne dans le journal du serveur (qui, quelle table, combien de lignes), jamais une valeur.
+
+**Politiques de gouvernance.** L’onglet liste les règles écrites (conservation, confidentialité, restriction d’usage) dont
+l’actif, la colonne ou l’étiquette relève du fait de ses étiquettes, et si chacune est en vigueur aujourd’hui. Les politiques
+sont tenues dans la table **Politiques** (menu Gouvernance) et liées aux étiquettes par l’action **Gouvernance en masse**.
+C’est un registre pour les personnes : rien n’y est appliqué dans les sources. Quand rien n’est listé, l’onglet dit pourquoi.
+
+**Modèle d’une source.** L’onglet **Modèle** d’une source dessine ses tables telles que le dernier scan les a trouvées : une
+carte par table avec ses colonnes, leurs types, la clé primaire (**PK**) et les colonnes qui pointent vers une autre table
+(**FK**), les tables d’un schéma dans un même cadre, un trait de la colonne vers la table visée. Un trait en tirets est une
+relation **déclarée** par la source et gardée par le scan : clés étrangères d’une base de données (quel que soit le nom des
+colonnes, y compris vers un autre schéma), clés étrangères d’un référentiel EBX, champs de référence Salesforce. Un trait en
+pointillés est **déduit** des noms de colonnes (une colonne porte le nom de la clé d’une seule autre table) : une aide à la
+lecture, que la case **Relations déduites** masque, pour les sources qui ne déclarent rien ou dont le scan ne lit pas encore les
+déclarations (base sans contraintes, entrepôt Snowflake, Databricks ou BigQuery, fichiers, topics). Une relation déclarée est
+aussi écrite sur la colonne : **Pointe vers** sur sa fiche, `FK → table.colonne` dans l’onglet **Colonnes** de l’actif. Faites glisser le fond pour vous déplacer et le titre d’une table pour la
+placer ; **Ajuster**, **Ranger**, zoom et **Plein écran** en haut à droite ; la recherche et la liste des schémas à gauche
+(une grande source se dessine schéma par schéma, 80 tables au plus à la fois) ; le détail d’une table ou d’une colonne à
+droite, avec **Ouvrir l’actif**. Le diagramme est en lecture seule et ne montre que ce que vous pouvez lire dans le catalogue.
 
 **Valeurs de la source.** Le minimum, le maximum et la moyenne d’une colonne ne sont conservés que pour les colonnes numériques et les dates, et seuls le droit steward et au-dessus les voient (avec les valeurs échantillonnées d’une colonne, si l’effacement des échantillons est désactivé) : une colonne texte ne montre jamais sa plus petite ni sa plus grande valeur, ce serait une vraie donnée.
 
@@ -105,7 +133,7 @@ en arrière-plan.
 | **CONSUME** | CatalogConsumer | accueil, marketplace et demandes d’accès, explorateurs, glossaire, favoris, vues de lineage, contrats, outils MCP ; recherche avec conditions, recherches enregistrées et tableau de bord ; onglet Qualité des données ; enregistrements en échec d’une règle, dans la limite de vos droits sur la table ; demande au contrôle des pipelines |
 | **STEWARD** | CatalogSteward | en plus : revues d’étiquettes et de glossaire, demande de modification du glossaire, modèle de langage sur un actif revu, politiques ; services Qualité des données et Outils du catalogue, page Usage du catalogue ; règles, modèles, tickets, règles d’automatisation, envois ; réponse aux alertes de volume et de fraîcheur |
 | **OWN** | CatalogOwner | en plus : assistant de création de produit, brouillon d’usage, publication des ports |
-| **ADMINISTER** | CatalogAdmin | en plus : gouvernance en masse, aperçu des données, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath) |
+| **ADMINISTER** | CatalogAdmin | en plus : gouvernance en masse, aperçu des données lues à la source, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath) |
 
 Un administrateur EBX les donne aux rôles dans la table **Access rights** du dataset `DataCatalog`. Un message « Accès
 refusé » nomme le droit manquant et le rôle qui l’a par défaut.

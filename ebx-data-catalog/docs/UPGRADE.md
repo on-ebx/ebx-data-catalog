@@ -75,7 +75,7 @@ deletion plus a creation. The same page says that if the model is rolled back to
 is retrieved — which is the only built-in way back from a mistaken key change, and holds only while the old data has not
 been cleaned.
 
-**Current keys** (from `DataCatalog.xsd` of 1.6.0, 44 tables): `Domain`, `Tag`, `TaggingSettings`, `Person`,
+**Current keys** (from `DataCatalog.xsd` of 1.7.0, 44 tables): `Domain`, `Tag`, `TaggingSettings`, `Person`,
 `GovernanceSettings`, `TrustSettings`, `GlossaryTerm`, `DataProduct`, `DQDimension`, `DQRuleTemplate`, `DQScorecard`,
 `AutomationRule`: `code`; `Source`, `Job`, `Run`, `TermSuggestion`, `ColumnSample`, `AccessRequest`, `ProcessWorkflow`,
 `OutputPort`, `ProductField`, `AssetView`, `AssetAuditLog`, `DQRuleRun`, `DQRuleOccurrence`, `DQIssue`, `PipelineGateCheck`,
@@ -557,6 +557,23 @@ the workflow models, the jars and the settings do not. Replace the war and resta
 installed perspective only through one start with `-Debx.catalog.perspective=replace`, which deletes it and installs it again
 (entries added by hand are lost; set the property back to `true` afterwards). Rollback: put the 1.5.1 war back; a source
 created from an OpenLineage file stays a source without a connection, which 1.5.1 reads as such.
+
+### 3.17 From 1.6.0 to 1.7.0: two fields added to Column
+
+The data model gains two optional text fields on `/root/Column`: `referencedTable` and `referencedColumn` (the table and the
+column a column points to, as its source declares it; RELEASE-NOTES.md, section 1.7.0). Nothing else of the model
+changes: no key, no table, no field removed or retyped. Replace the war and restart; ON EBX adds the fields to the existing
+dataset at the start, the rows are kept and the two fields are empty until the next scan.
+
+The scan flows learn the two fields by themselves: at its first start the module adds the rules `referencedTable` and
+`referencedColumn` (policy ALWAYS) to the column flow of every source whose connection has a scan. They are filled by a scan made
+with an ebx-connectors that writes them (1.6.0 and later: databases through JDBC, EBX, Salesforce); with an older
+ebx-connectors the fields stay empty and the model diagram of a source goes on reading EBX foreign keys from the native type and
+deducing the rest from column names. Run the scan of a source once after the upgrade to fill them.
+
+Rollback: put the 1.6.0 war back. ON EBX then ignores the two fields (their values stay in the repository and come back with the
+newer war); the two rules added to the column flows name fields the older model does not have, so remove them from the mappings
+"Catalog scan columns: …" before scanning with the older war, or the scan rejects its column rows.
 
 ## 4. What to back up first
 

@@ -1,9 +1,62 @@
 # ebx-data-catalog — release notes
 
 One section per version, newest first. For each change that a user or an operator can see: what you see, and what to do. How to move an
-installation is in [UPGRADE.md](UPGRADE.md) (section 3.16 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
+installation is in [UPGRADE.md](UPGRADE.md) (section 3.17 for the latest version), how to run it in [OPERATIONS.md](OPERATIONS.md). The
 package built by `tools/package.sh` also carries a `RELEASE-NOTES.md` generated from the git log; this file is the one written by hand.
-Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14, 1.5.1 by 3.15 and 1.6.0 by 3.16.
+Earlier versions (1.0.0 to 1.3.0) are described by `git log` and by sections 3.1 to 3.7 of UPGRADE.md; 1.4.0 by 3.8, 1.4.1 by 3.9, 1.4.2 by 3.10, 1.4.3 by 3.11, 1.4.4 by 3.12, 1.4.5 by 3.13, 1.5.0 by 3.14, 1.5.1 by 3.15, 1.6.0 by 3.16 and 1.7.0 by 3.17.
+
+## 1.7.0 (2026-12-03)
+
+**The data model changes: two optional fields added to `/root/Column`** (`referencedTable`, `referencedColumn`; UPGRADE.md section
+3.17). No workflow model, no jar, no setting. Three new routes; the answer of `POST /v1/preview` changes shape.
+
+- **Data preview, redone.** Before any row is read, the tab lists what a preview would show: the columns shown, the columns
+  masked with the reason of each group (not classified yet, Confidential, Restricted, personal data, sensitive tag, tag
+  waiting for review, protected table, not a simple value) and what to do about it, and how many columns EBX hides from the
+  reader. **Show the first rows** then draws a table (masked columns folded away, numbers aligned, empty values said) or one
+  record at a time; **Hide values (screen sharing)** changes the display only. The two paragraphs of rules became one sentence
+  and a folded list. When no column can be shown, or the source has no connection, the button is off and the tab says why.
+- **Data preview, protection.** The rule is now one tested class (`PreviewRules`) used for the plan and for the rows. New for a
+  table of this repository: a tag of the personal-data family, a tag of sensitivity Confidential or Restricted, a tag the
+  reader cannot read, and a protected tag **waiting for review** mask the column (only the column's own sensitivity counted
+  before); the dataspace, the dataset and the table node are checked before the read (only records and fields were); a file,
+  a picture or a group of fields is never printed; a value is its XML Schema text (a foreign key as its raw key, never the
+  label of the record it points to), control characters removed; a column deleted at the source is left out. The answer is
+  marked `no-store` and `nosniff`, the page's calls carry `X-Requested-With`, and each read writes one kernel log line (who,
+  which asset, how many rows and columns; never a value). **What changes for readers:** the tab is open to every reader of the
+  catalog (right CONSUME, as the route already was) for a table of this repository, read with their own EBX permissions; rows
+  read at a source through its connection stay reserved to holders of ADMINISTER who are EBX administrators (the rule of
+  ebx-connectors). **What to do:** nothing; a program that called `POST /v1/preview` reads `columns` and array rows now.
+- **Governance policies tab** (was "Policies (catalog only)") on the asset, column and tag forms: it says in one sentence what
+  it is (the written rules a record falls under through its tags), lists each policy with its state in words (in force, not
+  active, expired, not in force yet, version not in the register...), who answers for it, since when and its reference (a
+  link when it is a web address), names overlapping policies instead of printing JSON, and when nothing is listed says why
+  (empty register, no tag, tags without link) and where policies are recorded. Same data, same right (STEWARD).
+- **Model of a source.** New tab **Model** on the source form: a read-only diagram of the tables of the source as the last
+  scan found them, one card per table (columns, types, primary key, linked columns), grouped by schema, with the relations
+  between them. Declared relations (foreign keys of an EBX repository, Salesforce reference fields) and relations deduced from
+  column names are drawn differently, and the deduced ones can be switched off. Pan, zoom, fit, tidy up, full screen, a small
+  map, search, a panel with what the catalog knows of the selected table or column; a large source is drawn schema by schema
+  (80 tables at most at a time). Route `GET /v1/sources/{id}/model` (CONSUME), catalog metadata only, limited to what the
+  caller reads.
+- **Relations read at the source.** A scan now keeps the relation each source declares on a column, in two new fields of
+  `Column`: **Points to (table)** and **Points to (column)**. With ebx-connectors 1.6.0: the foreign keys of a
+  database read through JDBC (H2, PostgreSQL, Oracle, SQL Server, MySQL...; another schema, a table that points to itself, a
+  key of several columns), the foreign keys of an EBX model, the reference fields of Salesforce. A relation removed at the source
+  is removed at the next scan. The diagram draws them as declared; the asset's **Columns** tab writes `FK → table.column` under
+  the type; the column form shows both fields. Relations are still **deduced from column names** where the source declares
+  nothing or its scan does not read it yet: a database without constraints, Snowflake, Databricks, BigQuery, Hive, files, topics.
+  **What to do:** run the scan of each source once after the upgrade.
+- Classes added: `core/PreviewRules`, `core/ModelRelations`, `ebx/DataPreview`, `ebx/SourceModel`, `ebx/ui/SourceModelPane`;
+  rewritten: `DataPreviewPane`, `PolicyAssociationsPane`; changed: `CatalogResource`, `CatalogRights`, `CatalogForm`,
+  `CatalogFlows`, `CatalogPaths`, `AssetPanes`; the model (`tools/build_xsd.py`, `DataCatalog.xsd`); scripts
+  `preview.js`, `source-model.js`; stylesheets `preview.css`, `source-model.css`, `policies.css`; both bundles, both guides.
+  Tests `PreviewRulesTest`, `ModelRelationsTest`, `PolicyAssociationsPaneTest`, `tools/test_preview_modes.cjs`,
+  `tools/test_source_model.cjs` (eight JavaScript checks).
+- **Not done.** A table read at its source still goes through ebx-connectors, whose rule differs on one point (a protected tag
+  waiting for review does not mask there) and which answers the same "unavailable" whatever the cause; the positions of a
+  diagram are not kept; the constraints a warehouse declares (Snowflake, Databricks, BigQuery) are not read yet; a relation
+  towards a table of another source is not drawn.
 
 ## 1.6.0 (2026-12-02)
 

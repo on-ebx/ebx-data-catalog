@@ -14,11 +14,11 @@ bash "$tools_dir/test_deps_check.sh"
 bash "$tools_dir/test_smoke_version.sh"
 python3 "$tools_dir/test_schema_generation.py"
 python3 "$tools_dir/perspective/test_perspective.py"
-# audit D3-04: the seven JavaScript checks go through tools/run_js.sh - node when the machine has it (CI), macOS's JavaScriptCore
+# audit D3-04: the eight JavaScript checks go through tools/run_js.sh - node when the machine has it (CI), macOS's JavaScriptCore
 # (osascript + tools/js_shim.js) otherwise; with neither the run STOPS (JS-RUN-1) instead of skipping them. js_check counts what ran.
 js_run=0
 js_check() {
-	bash "$tools_dir/run_js.sh" "$@" || { echo "FAIL: JavaScript check $(basename "$1") (exit $?): NOT a pass; $js_run of 7 JavaScript checks had passed before it." >&2; exit 1; }
+	bash "$tools_dir/run_js.sh" "$@" || { echo "FAIL: JavaScript check $(basename "$1") (exit $?): NOT a pass; $js_run of 8 JavaScript checks had passed before it." >&2; exit 1; }
 	js_run=$((js_run + 1))
 }
 # audit D-17: the pure parts of the integration suite (tools/itest.sh); nothing here talks to an EBX instance
@@ -26,7 +26,9 @@ python3 "$tools_dir/itest/test_itest_lib.py"
 python3 -m py_compile "$tools_dir/itest/run.py" "$tools_dir/itest/itest_lib.py"
 js_check "$tools_dir/test_glossary.cjs" "$repo_dir/ebx-data-catalog/src/main/resources/com/on/ebx/catalog/ebx/ui/glossary.js"
 js_check "$tools_dir/test_journey_controls.cjs" "$repo_dir/ebx-data-catalog/src/main/resources/com/on/ebx/catalog/ebx/ui/journey.js"
-js_check "$tools_dir/test_preview_modes.cjs" "$repo_dir/ebx-data-catalog/src/main/java/com/on/ebx/catalog/ebx/ui/DataPreviewPane.java"
+js_check "$tools_dir/test_preview_modes.cjs" "$repo_dir/ebx-data-catalog/src/main/resources/com/on/ebx/catalog/ebx/ui/preview.js"
+# the model diagram of a source: the part of its script that computes (columns of a card, layout, relation lines)
+js_check "$tools_dir/test_source_model.cjs" "$repo_dir/ebx-data-catalog/src/main/resources/com/on/ebx/catalog/ebx/ui/source-model.js"
 # browser storage of the screens is keyed by the EBX user, and nothing but ftdcStore touches it (reads the module sources)
 js_check "$tools_dir/test_user_storage.cjs" "$repo_dir/ebx-data-catalog"
 js_check "$tools_dir/test_lineage_pages.cjs" "$repo_dir/ebx-data-catalog/src/main/webapp/www/common"
@@ -35,8 +37,8 @@ js_check "$tools_dir/test_theme_tokens.cjs" "$repo_dir/ebx-data-catalog/src/main
 python3 "$tools_dir/test_theme_colours.py" "$repo_dir/ebx-data-catalog"
 # audit D-23: every text a script, page or screen asks for exists in both bundles
 js_check "$tools_dir/test_messages_coverage.cjs" "$repo_dir"
-[[ "$js_run" == "7" ]] || { echo "FAIL: only $js_run of the 7 JavaScript checks ran (NOT EXECUTED: the others); the delivery gate does not pass." >&2; exit 1; }
-printf 'JavaScript checks: %s of 7 ran and passed (engine: %s).\n' "$js_run" "$(command -v node >/dev/null 2>&1 && echo node || echo 'osascript / JavaScriptCore')"
+[[ "$js_run" == "8" ]] || { echo "FAIL: only $js_run of the 8 JavaScript checks ran (NOT EXECUTED: the others); the delivery gate does not pass." >&2; exit 1; }
+printf 'JavaScript checks: %s of 8 ran and passed (engine: %s).\n' "$js_run" "$(command -v node >/dev/null 2>&1 && echo node || echo 'osascript / JavaScriptCore')"
 # audit D-25: the help pages served by the module are the current user guide
 python3 "$tools_dir/build_help.py" --check
 # audit D2-16: CI without the proprietary ebx-lib.jar stops here (EBX_SKIP_JAVA=1): the Python and node checks above are the offline part

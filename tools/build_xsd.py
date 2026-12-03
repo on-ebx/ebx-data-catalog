@@ -506,6 +506,15 @@ TABLES = [
         F('dataTypeChangedAt', 'dateTime', en='Type changed at', fr='Type changé le'),
         F('nullable', 'boolean', en='Nullable?', fr='Nullable ?'),
         F('primaryKey', 'boolean', en='Primary key?', fr='Clé primaire ?', default='false'),
+        # 2026-12-03: the relation the source declares on the column, as its scan found it (a foreign key of a database, a foreign
+        # key of an EBX model, a reference field of Salesforce). Plain texts, not foreign keys: a scan writes a column before the
+        # table it points to, and the target may be a table the catalog does not hold.
+        F('referencedTable', en='Points to (table)', fr='Pointe vers (table)', maxLen=500,
+          desc_en='Set by the scan: the qualified name of the table this column points to, as the source declares it (foreign key, reference field), spelled as the qualified name of an asset of the same source. Several targets (a Salesforce field that points to several objects): separated by commas. Emptied when the scan no longer finds the relation. The model diagram of the source draws it.',
+          desc_fr="Posé par le scan : le nom qualifié de la table que cette colonne vise, tel que la source le déclare (clé étrangère, champ de référence), écrit comme le nom qualifié d'un actif de la même source. Plusieurs cibles (un champ Salesforce qui vise plusieurs objets) : séparées par des virgules. Vidé quand le scan ne trouve plus la relation. Le diagramme du modèle de la source la dessine."),
+        F('referencedColumn', en='Points to (column)', fr='Pointe vers (colonne)', maxLen=255,
+          desc_en='Set by the scan: the column of that table this column points to, when the source says it; empty otherwise (the key of the table is then meant).',
+          desc_fr="Posé par le scan : la colonne de cette table que cette colonne vise, quand la source le dit ; vide sinon (la clé de la table est alors visée)."),
         F('businessName', en='Business name', fr='Nom métier', maxLen=255),
         F('description', 'text', en='Description', fr='Description', maxLen=4000),
         F('glossaryTerm', en='Glossary term', fr='Terme du glossaire', fk='/root/GlossaryTerm'),

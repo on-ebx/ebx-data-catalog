@@ -400,6 +400,10 @@ public final class CatalogPaths
 		public static final Path DATA_TYPE_CHANGED_AT = Path.parse("./dataTypeChangedAt");
 		public static final Path NULLABLE = Path.parse("./nullable");
 		public static final Path PRIMARY_KEY = Path.parse("./primaryKey");
+		/** The table the column points to, as the source declares it and its scan found it (qualified name; several: commas). */
+		public static final Path REFERENCED_TABLE = Path.parse("./referencedTable");
+		/** The column of that table, when the source says it. */
+		public static final Path REFERENCED_COLUMN = Path.parse("./referencedColumn");
 		public static final Path BUSINESS_NAME = Path.parse("./businessName");
 		public static final Path DESCRIPTION = Path.parse("./description");
 		public static final Path GLOSSARY_TERM = Path.parse("./glossaryTerm");

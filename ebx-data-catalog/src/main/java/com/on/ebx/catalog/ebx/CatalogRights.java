@@ -148,6 +148,9 @@ public final class CatalogRights
 		routes.put("GET /v1/dq/rules/{id}/failing.csv", Right.CONSUME);
 		// data preview of a table of this instance: also the EBX read permission on the asset, the table and each record; sensitive values masked
 		routes.put("POST /v1/preview", Right.CONSUME);
+		// what a preview would show (no value), and the model of a source for its diagram: metadata the reader already sees in the catalog
+		routes.put("GET /v1/preview/plan", Right.CONSUME);
+		routes.put("GET /v1/sources/{id}/model", Right.CONSUME);
 		// classification of a source as Snowflake or Databricks policy SQL: a steward reviews it before an administrator runs it
 		routes.put("GET /v1/policies/sources/{id}.sql", Right.STEWARD);
 		// active metadata: a pipeline asks before it runs on an asset it may read; the check is logged by the module
@@ -204,7 +207,11 @@ public final class CatalogRights
 		panes.put(CatalogRights.PANE_POLICIES, Right.STEWARD);
 		panes.put(CatalogRights.PANE_USAGE_DRAFT, Right.OWN);
 		panes.put(CatalogRights.PANE_PORT_ACTIONS, Right.OWN);
-		panes.put(CatalogRights.PANE_DATA_PREVIEW, Right.ADMINISTER);
+		// 2026-12-03: the tab is open to every reader of the catalog. A table of this repository is read with the reader's own EBX
+		// permissions; a table read at its source stays an administrator's (PANE_DATA_PREVIEW_SOURCE, and ebx-connectors checks its own side)
+		panes.put(CatalogRights.PANE_DATA_PREVIEW, Right.CONSUME);
+		panes.put(CatalogRights.PANE_DATA_PREVIEW_SOURCE, Right.ADMINISTER);
+		panes.put(CatalogRights.PANE_SOURCE_MODEL, Right.CONSUME);
 		PANES = Collections.unmodifiableMap(panes);
 
 		final Map<CatalogJobs.Kind, Right> jobs = new java.util.EnumMap<CatalogJobs.Kind, Right>(CatalogJobs.Kind.class);
@@ -222,6 +229,9 @@ public final class CatalogRights
 	public static final String PANE_USAGE_DRAFT = "usageDraft";
 	public static final String PANE_PORT_ACTIONS = "portActions";
 	public static final String PANE_DATA_PREVIEW = "dataPreview";
+	/** Reading rows at the source of an asset, through its connection. */
+	public static final String PANE_DATA_PREVIEW_SOURCE = "dataPreviewSource";
+	public static final String PANE_SOURCE_MODEL = "sourceModel";
 
 	private CatalogRights()
 	{

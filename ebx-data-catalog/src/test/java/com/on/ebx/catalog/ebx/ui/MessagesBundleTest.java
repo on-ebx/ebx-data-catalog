@@ -44,13 +44,13 @@ public final class MessagesBundleTest
 
 		// a screen in French and in English
 		final ObjectNode root = new ObjectMapper().createObjectNode();
-		check(PolicyAssociationsPane.render(root).contains("No explicit tag"), "default is English");
-		check(PolicyAssociationsPane.render(root, Locale.ENGLISH).contains("Derived from this record"), "English");
-		final String french = PolicyAssociationsPane.render(root, Locale.FRENCH);
-		check(french.contains("Aucune association de politique") && !french.contains("No explicit"), "French: " + french);
+		check(PolicyAssociationsPane.render(root).contains("No policy applies here yet"), "default is English");
+		check(PolicyAssociationsPane.render(root, Locale.ENGLISH, -1).contains("has no tag"), "English");
+		final String french = PolicyAssociationsPane.render(root, Locale.FRENCH, -1);
+		check(french.contains("Aucune politique ne s’applique ici") && !french.contains("No policy"), "French: " + french);
 		root.putObject("associationsByTag").putArray("PII").addObject().putObject("binding").put("id", "P1").put("version", "v1");
-		final String table = PolicyAssociationsPane.render(root, Locale.FRENCH);
-		check(table.contains("<th>Étiquette</th>") && table.contains("<th>Responsable</th>"), "French table headings: " + table);
+		final String table = PolicyAssociationsPane.render(root, Locale.FRENCH, -1);
+		check(table.contains("<th>Étiquette</th>") && table.contains("<th>En répond</th>"), "French table headings: " + table);
 		check(Messages.get(DirectLineageGraph.class, Locale.FRENCH, "directLineage.expandAll").equals("Tout déplier"), "French label read through Messages");
 		check(Messages.get(DirectLineageGraph.class, Locale.ENGLISH, "directLineage.expandAll").equals("Expand all"), "English label read through Messages");
 		// audit D-23: the dictionary a script receives, in both languages, safe inside a script element

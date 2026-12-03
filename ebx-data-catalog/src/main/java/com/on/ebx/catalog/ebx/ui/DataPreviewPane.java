@@ -1,28 +1,98 @@
 package com.on.ebx.catalog.ebx.ui;
+
+import java.util.Locale;
+
+import com.on.ebx.catalog.core.CatalogKeys;
+import com.on.ebx.catalog.core.ContextPaths;
+import com.on.ebx.catalog.core.PreviewRules;
+import com.on.ebx.catalog.ebx.CatalogRights;
+import com.on.ebx.catalog.ebx.DQEngine;
 import com.onwbp.adaptation.Adaptation;
-import com.orchestranetworks.ui.form.*;
-/** User-triggered preview. Browser receives only the server-masked response. */
-final class DataPreviewPane implements UIFormPane {
- public void writePane(UIFormPaneWriter w,UIFormContext context){
-  w.add(ThemeTokens.style(context)); // audit D-26: the colours of the perspective that displays the screen
-  Adaptation asset=context.getCurrentRecord();
-  // audit D-09: real (masked) values of the source: the right ADMINISTER (CatalogRights); ebx-connectors still checks its own side
-  if(!com.on.ebx.catalog.ebx.CatalogRights.has(context.getSession(),com.on.ebx.catalog.ebx.CatalogRights.pane(com.on.ebx.catalog.ebx.CatalogRights.PANE_DATA_PREVIEW))){w.add("<p>"+FormHtml.esc(Messages.get(DataPreviewPane.class,context.getLocale(),"preview.denied"))+"</p>");return;}
-  if(asset==null){w.add("<p>"+FormHtml.esc(Messages.get(DataPreviewPane.class,context.getLocale(),"preview.saveFirst"))+"</p>");return;}
-  // audit D-07: the asset key (source:qualifiedName) never reaches the page as is: a token for element ids, URL-encoded in the request
-  String assetKey=asset.getOccurrencePrimaryKey().format(),id=com.on.ebx.catalog.core.CatalogKeys.domToken(assetKey),query;
-  try{query=java.net.URLEncoder.encode(assetKey,"UTF-8");}catch(java.io.UnsupportedEncodingException e){throw new IllegalStateException(e);}
-  String element="catalogPreview"+id;
-  // 2026-11-26: a table of this EBX instance is read by the catalog itself, with the viewer's own EBX permissions
-  final String previewBase=com.on.ebx.catalog.ebx.DQEngine.localTable(asset.getContainer(),asset)!=null
-    ?com.on.ebx.catalog.core.ContextPaths.catalog()+"rest/v1/preview?asset="
-    :com.on.ebx.catalog.core.ContextPaths.connectors()+"rest/v1/catalog/preview?asset=";
-  java.util.Locale locale=context.getLocale();
-  w.add("<section style='padding:20px'><h3>"+t(locale,"title")+"</h3><p>"+t(locale,"intro1")+"</p><p>"+t(locale,"intro2")+"</p>"+(context.getSession().isUserInRole(com.orchestranetworks.service.Profile.ADMINISTRATOR)?"":"<p role='status'>"+t(locale,"ebxAdmin")+"</p>"));
-  w.add("<fieldset><legend>"+t(locale,"legend")+"</legend><label><input type='radio' name='previewMode"+id+"' value='standard' checked> "+t(locale,"standard")+"</label> <label><input type='radio' name='previewMode"+id+"' value='masked'> "+t(locale,"maskAll")+"</label></fieldset><button type='button' id='"+element+"Load'>"+t(locale,"load")+"</button> <button type='button' id='"+element+"Clear'>"+t(locale,"clear")+"</button><div id='"+element+"' aria-live='polite'></div></section>");
-  // audit D-23: the script's texts come from the bundle, in the user's locale
-  String messages=Messages.dictionary(DataPreviewPane.class,locale,"preview.js.");
-  w.addJS("(function(){var L="+messages+";function tr(k){var s=L[k];return s==null?k:s;}var target=document.getElementById('"+element+"'),button=document.getElementById('"+element+"Load'),clear=document.getElementById('"+element+"Clear');if(!target||!button)return;var generation=0,sample=null,masked=false;document.querySelectorAll('input[name=previewMode"+id+"]').forEach(function(r){r.onchange=function(){masked=r.value==='masked';if(sample)render(sample);};});function render(data){target.textContent='';var note=document.createElement('p');note.textContent=masked?tr('allMasked'):data.masking;target.appendChild(note);var rows=data.rows||[];if(!rows.length){target.appendChild(document.createTextNode(tr('noRows')));return;}var table=document.createElement('table');table.style.cssText='border-collapse:collapse;display:block;overflow:auto;max-width:100%';var names=Object.keys(rows[0]);var head=document.createElement('tr');names.forEach(function(n){var th=document.createElement('th');th.textContent=n;th.style.padding='8px';head.appendChild(th);});table.appendChild(head);rows.forEach(function(row){var tr=document.createElement('tr');names.forEach(function(n){var td=document.createElement('td');td.textContent=masked?'[MASKED]':row[n]===null?'null':String(row[n]===undefined?'':row[n]);td.style.cssText='padding:8px;border:1px solid var(--ebx-table-border,#ddd)';tr.appendChild(td);});table.appendChild(tr);});target.appendChild(table);}clear.onclick=function(){generation++;sample=null;target.textContent='';};button.onclick=function(){var token=++generation;sample=null;button.disabled=true;target.textContent=tr('loading');fetch('"+previewBase+query+"',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}}).then(function(r){if(!r.ok)throw new Error(tr(r.status===403?'denied':r.status===401?'expired':'unavailable'));return r.json();}).then(function(data){if(token!==generation)return;sample=data;render(sample);}).catch(function(e){if(token===generation)target.textContent=e.message;}).then(function(){button.disabled=false;});};})();");
- }
- private static String t(java.util.Locale locale,String key){return FormHtml.esc(Messages.get(DataPreviewPane.class,locale,"preview."+key));}
+import com.orchestranetworks.service.Profile;
+import com.orchestranetworks.service.Session;
+import com.orchestranetworks.ui.ResourceType;
+import com.orchestranetworks.ui.form.UIFormContext;
+import com.orchestranetworks.ui.form.UIFormPane;
+import com.orchestranetworks.ui.form.UIFormPaneWriter;
+
+/**
+ * The "Data preview" tab of an asset: the first rows of the table, asked for by the reader, never before.
+ * <p>
+ * The tab itself holds no value and no column name: when it is first shown, its script ({@code preview.js}) asks the module what a
+ * preview would show ({@code GET /v1/preview/plan}: columns shown or masked, and why), and the rows only on the button. A table of
+ * this repository is read by the module with the reader's own EBX permissions ({@code POST /v1/preview}); a table read at its
+ * source is served by ebx-connectors, which answers EBX administrators only, so the button is offered for those to holders of the
+ * catalog right ADMINISTER who are EBX administrators. What is masked is decided on the server
+ * ({@link com.on.ebx.catalog.core.PreviewRules}); the "hide values" box of the tab only changes what is displayed.
+ */
+final class DataPreviewPane implements UIFormPane
+{
+	/** The stylesheet's version in its address: changed with the file. */
+	static final String CSS = "catalog/preview.css";
+	static final String CSS_VERSION = "?v=1";
+
+	@Override
+	public void writePane(final UIFormPaneWriter pWriter, final UIFormContext pContext)
+	{
+		final Locale locale = pContext.getLocale();
+		final Session session = pContext.getSession();
+		pWriter.add(ThemeTokens.style(pContext)); // audit D-26: the colours of the perspective that displays the screen
+		pWriter.add("<link rel='stylesheet' href='" + FormHtml.esc(pWriter.getURLForResource(ResourceType.STYLESHEET, DataPreviewPane.CSS)) + DataPreviewPane.CSS_VERSION + "'/>");
+		if (!CatalogRights.has(session, CatalogRights.pane(CatalogRights.PANE_DATA_PREVIEW)))
+		{
+			pWriter.add("<section class='ftpv'><p>" + DataPreviewPane.t(locale, "denied") + "</p></section>");
+			return;
+		}
+		final Adaptation asset = pContext.getCurrentRecord();
+		if (asset == null)
+		{
+			pWriter.add("<section class='ftpv'><p>" + DataPreviewPane.t(locale, "saveFirst") + "</p></section>");
+			return;
+		}
+		// audit D-07: the asset key (source:qualifiedName) never reaches the page as is: a token for element ids, URL-encoded in the addresses
+		final String assetKey = asset.getOccurrencePrimaryKey().format();
+		final String id = "catalogPreview" + CatalogKeys.domToken(assetKey);
+		final String query;
+		try
+		{
+			query = java.net.URLEncoder.encode(assetKey, "UTF-8");
+		}
+		catch (final java.io.UnsupportedEncodingException e)
+		{
+			throw new IllegalStateException(e);
+		}
+		final boolean local = DQEngine.localTable(asset.getContainer(), asset) != null;
+		// rows read at the source: the catalog right ADMINISTER, and ebx-connectors answers EBX administrators only
+		final boolean canRemote = CatalogRights.has(session, CatalogRights.pane(CatalogRights.PANE_DATA_PREVIEW_SOURCE)) && session.isUserInRole(Profile.ADMINISTRATOR);
+		pWriter.add("<section class='ftpv' id='" + id + "'>");
+		pWriter.add("<div class='ftpv-head'><div><h3>" + DataPreviewPane.t(locale, "title") + "</h3><p class='ftpv-lead'>"
+			+ DataPreviewPane.t(locale, local ? "lead.local" : "lead.remote", Integer.valueOf(PreviewRules.ROWS)) + "</p></div>");
+		pWriter.add("<div class='ftpv-actions'><label><input type='checkbox' data-pv-privacy> " + DataPreviewPane.t(locale, "maskAll") + "</label>"
+			+ "<button type='button' data-pv-clear hidden>" + DataPreviewPane.t(locale, "clear") + "</button>"
+			+ "<button type='button' data-pv-load disabled>" + DataPreviewPane.t(locale, "load") + "</button></div></div>");
+		pWriter.add("<div class='ftpv-summary' data-pv-summary></div>");
+		pWriter.add("<details class='ftpv-rules'><summary>" + DataPreviewPane.t(locale, "rules.title") + "</summary><ul>");
+		for (final String rule : new String[] { local ? "rules.permissions" : "rules.source", "rules.masking", "rules.rows", "rules.values", "rules.stored", "rules.logged" })
+		{
+			pWriter.add("<li>" + DataPreviewPane.t(locale, rule, Integer.valueOf(PreviewRules.ROWS), Integer.valueOf(PreviewRules.VALUE_CHARS)) + "</li>");
+		}
+		pWriter.add("</ul></details><div data-pv-body aria-live='polite'></div></section>");
+		// audit D-23: the script's texts come from the bundle, in the user's locale
+		final String texts = Messages.dictionary(DataPreviewPane.class, locale, "preview.js.");
+		final String cfg = "{plan:'" + MarketplaceUserService.js(ContextPaths.catalog() + "rest/v1/preview/plan?asset=" + query) + "',local:'"
+			+ MarketplaceUserService.js(ContextPaths.catalog() + "rest/v1/preview?asset=" + query) + "',remote:'"
+			+ MarketplaceUserService.js(ContextPaths.connectors() + "rest/v1/catalog/preview?asset=" + query) + "',canRemote:" + canRemote + "}";
+		pWriter.addJS("(function(root,cfg,L){if(!root)return;" + DataPreviewPane.script() + "\n})(document.getElementById('" + id + "')," + cfg + "," + texts + ");");
+	}
+
+	/** The page script (preview.js, next to this class). */
+	static String script()
+	{
+		return ClasspathText.of(DataPreviewPane.class, "preview.js");
+	}
+
+	private static String t(final Locale pLocale, final String pKey, final Object... pArgs)
+	{
+		return FormHtml.esc(Messages.get(DataPreviewPane.class, pLocale, "preview." + pKey, pArgs));
+	}
 }

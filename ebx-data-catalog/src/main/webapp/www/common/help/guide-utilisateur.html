@@ -94,8 +94,33 @@ premier scan</strong>. <strong>Vue tableau</strong> ouvre la table EBX sans quit
 <h2 id="4-comprendre-un-actif">4. Comprendre un actif</h2>
 <p>Le formulaire d’un actif s’organise en onglets : bandeau et compteurs, <strong>Colonnes</strong> (type, terme du glossaire, étiquettes,
 taux de valeurs nulles et son historique, dates de profilage, d’analyse et de rafraîchissement), <strong>Lineage</strong> (amont, aval,
-impact), <strong>Lineage de bout en bout</strong> (vues parcours, radiale et par attribut), demandes d’accès, alertes. <strong>Aperçu des
-données</strong> (droit ADMINISTER) lit un échantillon borné, valeurs sensibles masquées.</p>
+impact), <strong>Lineage de bout en bout</strong> (vues parcours, radiale et par attribut), demandes d’accès, alertes.</p>
+<p><strong>Aperçu des données.</strong> L’onglet montre les 20 premières lignes d’une table, quand vous les demandez. Avant toute lecture, il
+liste ce qui serait affiché : les colonnes <strong>affichées</strong>, les colonnes <strong>masquées</strong> avec la raison de chaque groupe, et les
+colonnes qu’EBX vous cache (comptées, pas nommées). <strong>Afficher les premières lignes</strong> lit les lignes ; les colonnes masquées
+sont repliées (<strong>Montrer les colonnes masquées</strong>). <strong>Tableau</strong> ou <strong>Une fiche à la fois</strong> au choix ; <strong>Cacher les valeurs
+(partage d’écran)</strong> ne change que l’affichage. Une table de ce référentiel EBX est lue avec <strong>vos propres droits EBX</strong> (tout
+lecteur du catalogue) ; une table d’un autre système est lue à la source par sa connexion, ce qui reste réservé aux
+administrateurs du catalogue qui sont administrateurs EBX. Une colonne n’est affichée que si elle est classée <strong>Public ou
+Interne</strong> et ne porte aucune étiquette sensible ou de donnée personnelle, posée ou en attente de revue ; le reste est masqué
+sur le serveur, la valeur n’arrive jamais dans le navigateur. 20 lignes au plus, toujours les premières ; rien n’est stocké ;
+chaque aperçu laisse une ligne dans le journal du serveur (qui, quelle table, combien de lignes), jamais une valeur.</p>
+<p><strong>Politiques de gouvernance.</strong> L’onglet liste les règles écrites (conservation, confidentialité, restriction d’usage) dont
+l’actif, la colonne ou l’étiquette relève du fait de ses étiquettes, et si chacune est en vigueur aujourd’hui. Les politiques
+sont tenues dans la table <strong>Politiques</strong> (menu Gouvernance) et liées aux étiquettes par l’action <strong>Gouvernance en masse</strong>.
+C’est un registre pour les personnes : rien n’y est appliqué dans les sources. Quand rien n’est listé, l’onglet dit pourquoi.</p>
+<p><strong>Modèle d’une source.</strong> L’onglet <strong>Modèle</strong> d’une source dessine ses tables telles que le dernier scan les a trouvées : une
+carte par table avec ses colonnes, leurs types, la clé primaire (<strong>PK</strong>) et les colonnes qui pointent vers une autre table
+(<strong>FK</strong>), les tables d’un schéma dans un même cadre, un trait de la colonne vers la table visée. Un trait en tirets est une
+relation <strong>déclarée</strong> par la source et gardée par le scan : clés étrangères d’une base de données (quel que soit le nom des
+colonnes, y compris vers un autre schéma), clés étrangères d’un référentiel EBX, champs de référence Salesforce. Un trait en
+pointillés est <strong>déduit</strong> des noms de colonnes (une colonne porte le nom de la clé d’une seule autre table) : une aide à la
+lecture, que la case <strong>Relations déduites</strong> masque, pour les sources qui ne déclarent rien ou dont le scan ne lit pas encore les
+déclarations (base sans contraintes, entrepôt Snowflake, Databricks ou BigQuery, fichiers, topics). Une relation déclarée est
+aussi écrite sur la colonne : <strong>Pointe vers</strong> sur sa fiche, <code>FK → table.colonne</code> dans l’onglet <strong>Colonnes</strong> de l’actif. Faites glisser le fond pour vous déplacer et le titre d’une table pour la
+placer ; <strong>Ajuster</strong>, <strong>Ranger</strong>, zoom et <strong>Plein écran</strong> en haut à droite ; la recherche et la liste des schémas à gauche
+(une grande source se dessine schéma par schéma, 80 tables au plus à la fois) ; le détail d’une table ou d’une colonne à
+droite, avec <strong>Ouvrir l’actif</strong>. Le diagramme est en lecture seule et ne montre que ce que vous pouvez lire dans le catalogue.</p>
 <p><strong>Valeurs de la source.</strong> Le minimum, le maximum et la moyenne d’une colonne ne sont conservés que pour les colonnes numériques et les dates, et seuls le droit steward et au-dessus les voient (avec les valeurs échantillonnées d’une colonne, si l’effacement des échantillons est désactivé) : une colonne texte ne montre jamais sa plus petite ni sa plus grande valeur, ce serait une vraie donnée.</p>
 <h2 id="5-demander-un-acces">5. Demander un accès</h2>
 <p>Sur la carte d’un actif ou d’un produit : <strong>Request access</strong>, puis le motif, la raison et la durée (pour un produit, le
@@ -146,7 +171,7 @@ en arrière-plan.</p>
 <tr>
 <td><strong>ADMINISTER</strong></td>
 <td>CatalogAdmin</td>
-<td>en plus : gouvernance en masse, aperçu des données, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath)</td>
+<td>en plus : gouvernance en masse, aperçu des données lues à la source, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath)</td>
 </tr>
 </tbody>
 </table>

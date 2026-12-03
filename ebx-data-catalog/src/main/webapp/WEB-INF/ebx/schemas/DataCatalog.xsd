@@ -4844,6 +4844,40 @@
                                     </xs:documentation>
                                 </xs:annotation>
                             </xs:element>
+                            <xs:element name="referencedTable" minOccurs="0" maxOccurs="1">
+                                <xs:annotation>
+                                    <xs:documentation xml:lang="en-US">
+                                        <osd:label>Points to (table)</osd:label>
+                                        <osd:description>Set by the scan: the qualified name of the table this column points to, as the source declares it (foreign key, reference field), spelled as the qualified name of an asset of the same source. Several targets (a Salesforce field that points to several objects): separated by commas. Emptied when the scan no longer finds the relation. The model diagram of the source draws it.</osd:description>
+                                    </xs:documentation>
+                                    <xs:documentation xml:lang="fr-FR">
+                                        <osd:label>Pointe vers (table)</osd:label>
+                                        <osd:description>Posé par le scan : le nom qualifié de la table que cette colonne vise, tel que la source le déclare (clé étrangère, champ de référence), écrit comme le nom qualifié d'un actif de la même source. Plusieurs cibles (un champ Salesforce qui vise plusieurs objets) : séparées par des virgules. Vidé quand le scan ne trouve plus la relation. Le diagramme du modèle de la source la dessine.</osd:description>
+                                    </xs:documentation>
+                                </xs:annotation>
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:maxLength value="500"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                            <xs:element name="referencedColumn" minOccurs="0" maxOccurs="1">
+                                <xs:annotation>
+                                    <xs:documentation xml:lang="en-US">
+                                        <osd:label>Points to (column)</osd:label>
+                                        <osd:description>Set by the scan: the column of that table this column points to, when the source says it; empty otherwise (the key of the table is then meant).</osd:description>
+                                    </xs:documentation>
+                                    <xs:documentation xml:lang="fr-FR">
+                                        <osd:label>Pointe vers (colonne)</osd:label>
+                                        <osd:description>Posé par le scan : la colonne de cette table que cette colonne vise, quand la source le dit ; vide sinon (la clé de la table est alors visée).</osd:description>
+                                    </xs:documentation>
+                                </xs:annotation>
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:maxLength value="255"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
                             <xs:element name="businessName" minOccurs="0" maxOccurs="1">
                                 <xs:annotation>
                                     <xs:documentation xml:lang="en-US">

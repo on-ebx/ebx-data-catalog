@@ -319,6 +319,9 @@ final class AssetPanes
 				final String expression = AssetPanes.text(c, CatalogPaths.Column.EXPRESSION);
 				final String previous = AssetPanes.text(c, CatalogPaths.Column.PREVIOUS_DATA_TYPE);
 				final boolean pk = Boolean.TRUE.equals(FormHtml.value(c, CatalogPaths.Column.PRIMARY_KEY));
+				// the table the column points to, as the source declares it and its scan found it
+				final String pointsTo = AssetPanes.text(c, CatalogPaths.Column.REFERENCED_TABLE);
+				final String pointsToColumn = AssetPanes.text(c, CatalogPaths.Column.REFERENCED_COLUMN);
 				final boolean nullable = !Boolean.FALSE.equals(FormHtml.value(c, CatalogPaths.Column.NULLABLE));
 				final String term = FormHtml.str(c, CatalogPaths.Column.GLOSSARY_TERM);
 				final Object nullRate = FormHtml.value(c, CatalogPaths.Column.LAST_NULL_RATE);
@@ -344,6 +347,8 @@ final class AssetPanes
 					.add(AssetPanes.esc(expression.length() > 120 ? expression.substring(0, 117) + "..." : expression)).add("</code></div>");
 				if (!previous.isEmpty() && !previous.equals(type)) pWriter.add("<div class=\"ftas-changed\">").add(AssetPanes.esc(AssetPanes.text(locale, "assetForm.col.was", previous))).add("</div>");
 				if (!nullable) pWriter.add("<div class=\"muted small\">NOT NULL</div>");
+				if (!pointsTo.isEmpty()) pWriter.add("<div class=\"muted small\">")
+					.add(AssetPanes.esc(AssetPanes.text(locale, "assetForm.col.pointsTo", pointsTo + (pointsToColumn.isEmpty() || pointsTo.indexOf(',') >= 0 ? "" : "." + pointsToColumn)))).add("</div>");
 				pWriter.add("</td><td>").add(term == null ? "" : AssetPanes.esc(MarketplaceUserService.fallback(glossary.get(term), term))).add("</td><td class=\"ftas-chips\">");
 				if (!sensitivity.isEmpty()) pWriter.add("<span class=\"ftas-chip ftas-sens-").add(sensitivity.toLowerCase(Locale.ENGLISH)).add("\">").add(AssetPanes.esc(AssetPanes.text(locale, "sensitivity." + sensitivity))).add("</span>");
 				final Object tags = FormHtml.value(c, CatalogPaths.Column.TAGS);
