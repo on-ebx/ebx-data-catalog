@@ -182,6 +182,9 @@ public final class CatalogTableRights
 		CatalogTableRights.put(map, CatalogPaths.METADATA_PUSH, steward, steward, steward, NONE, "pushes to platforms: prepared by one steward, approved by another, never applied by the module");
 		CatalogTableRights.put(map, CatalogPaths.AUTOMATION_RULE, steward, steward, steward, NONE, "automation rules: written by stewards");
 		CatalogTableRights.put(map, CatalogPaths.AUTOMATION_RUN, admin, admin, admin, NONE, "automation log written by the module");
+		// planned structures (2026-12-03): stewards design and decide changes; the triggers keep the four eyes and lock what is approved
+		CatalogTableRights.put(map, CatalogPaths.STRUCTURE_CHANGE, steward, steward, steward, NONE, "planned structure changes: prepared by one steward, approved by another; the DDL is never run by the module");
+		CatalogTableRights.put(map, CatalogPaths.STRUCTURE_CHANGE_ITEM, steward, steward, steward, NONE, "the tables and columns of a planned change: changed only while it is a draft or rejected");
 		// dq9 (2026-11-29): business processes are governed by stewards; saved searches and widgets are written by the module
 		// for their owner (a user only changes their own, through the REST routes)
 		map.put(CatalogPaths.SAVED_SEARCH, new Policy(CatalogPaths.SAVED_SEARCH, admin, admin, admin, NONE,

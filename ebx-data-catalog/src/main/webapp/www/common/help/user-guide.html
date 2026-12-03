@@ -58,6 +58,8 @@ French summary opens for a French session).</p>
 <li><a href="#25-pushes-to-platforms">Pushes to platforms</a></li>
 <li><a href="#26-certification-onboarding-approval-value-profile-and-lineage-suggestions">Certification, onboarding approval, value profile and lineage suggestions</a></li>
 <li><a href="#27-usage-analytics">Usage analytics</a></li>
+<li><a href="#28-planned-structure-changes">Planned structure changes</a></li>
+<li><a href="#29-moving-the-catalogs-configuration-to-another-environment">Moving the catalog's configuration to another environment</a></li>
 </ol>
 <hr>
 <h2 id="1-what-the-catalog-does">1. What the catalog does</h2>
@@ -538,6 +540,9 @@ are grouped in a box; a line runs from a column to the table it points to.</p>
 </ul>
 <p>The diagram is read-only and shows what you may read in the catalog: an asset or a column hidden from you is not drawn.
 Positions are not kept: the diagram is laid out again each time it is opened.</p>
+<p>Tables and columns planned on the source and not built yet (section 28) are drawn too: a planned table as a dashed card marked
+<strong>planned · #n</strong> (the change), a planned column of an existing table in italics with a <strong>+</strong>, a planned reference as a dashed
+purple line. A steward plans new ones with <strong>Plan tables or columns on this source…</strong> above the diagram.</p>
 <h2 id="6-requesting-access">6. Requesting access</h2>
 <ol>
 <li>In the marketplace, on the card of the asset or product, click <strong>Request access</strong>.</li>
@@ -2818,6 +2823,59 @@ frequent <strong>patterns</strong> (the shape of the values: <code>A</code> for 
 <li>An asset you may not read is counted, not named: "N of the most viewed assets are not listed: you may not read them, or
   they are no longer in the catalog."</li>
 <li>On a very busy catalog the page reads the 20,000 most recent events of each table and says so.</li>
+</ul>
+<h2 id="28-planned-structure-changes">28. Planned structure changes</h2>
+<p>Design tables and columns a source does not have yet, have another steward approve them, and hand the team that owns the platform
+what it needs to build them. <strong>The catalog never runs the DDL</strong>: the platform team runs it, with its own tools and migrations.</p>
+<ul>
+<li><strong>Open one.</strong> <strong>Catalog › Planned structure changes</strong>, <strong>+</strong>; or <strong>Plan tables or columns on this source…</strong> in the <strong>Model</strong> tab
+  of a source (stewards). Give a title, the source and why. The source's platform gives the dialect: Snowflake, PostgreSQL,
+  Databricks or H2.</li>
+<li><strong>Add its rows</strong> (tab <strong>Tables and columns</strong>, or the table <strong>Planned tables and columns</strong>). A <strong>New table</strong> row names the schema
+  and the table, with its description, sensitivity and owner; then one <strong>New column</strong> row per column with the same schema and
+  table: type (text, integer, decimal, yes / no, date, date and time, binary, JSON) with its length or precision and scale, or a
+  native type written as is (<code>VARIANT</code>, <code>GEOGRAPHY</code>); nullable, primary key; <strong>Points to</strong> the table (and column) it refers to;
+  business name, description, glossary term, sensitivity. A New column on a table the source already has becomes an
+  <code>ALTER TABLE</code>; <strong>Change of type</strong> and <strong>New reference</strong> work on existing columns.</li>
+<li><strong>Check it.</strong> The tab <strong>DDL and files</strong> says what still blocks the approval (a column without type, a new table without
+  columns, the same column twice…), the names the scan of the source will report, and shows the DDL. A plain name is folded
+  as the platform folds an unquoted name (upper case on Snowflake and H2, lower case on PostgreSQL and Databricks); any other name
+  (a space, an accent) is kept as typed and quoted.</li>
+<li><strong>Approve.</strong> In the list of planned changes, select it, <strong>Actions › Catalog tools › Approve</strong> (or <strong>Reject</strong>). Another steward
+  than its author approves, and only a change without problems. Changing a change or one of its rows sends it back to draft and
+  makes you its author; the rows of an approved change are locked (reject it to change it).</li>
+<li><strong>Deliver.</strong> <strong>DDL, dbt and contract</strong> gives the DDL (<code>.sql</code>), a dbt schema (<code>.dbt.yml</code>) and an ODCS v3 contract (<code>.odcs.yaml</code>).
+  Hand them to the platform team, then <strong>Mark as delivered</strong>. The next scan of the source shows the tables as soon as they exist.</li>
+</ul>
+<h2 id="29-moving-the-catalogs-configuration-to-another-environment">29. Moving the catalog's configuration to another environment</h2>
+<p>What a team builds by hand in the catalog of one environment (development, test) can be moved to another (production), one item
+at a time, through the screens <strong>Export for another environment</strong> and <strong>Import from another environment</strong> of ebx-connectors. The
+catalog is one of the modules those screens ask; it answers with the caller's rights and asks the catalog right <strong>ADMINISTER</strong>.</p>
+<ul>
+<li><strong>What moves</strong> (one kind per table): people, policies, custom attribute definitions, domains, tags, glossary terms, data
+  quality dimensions, rule templates and rules, scorecards, catalog sources, data products with their output ports (and the
+  published fields of each port), automation rules, process workflows (the rows an administrator added, never the shipped ones)
+  and the three settings rows (tagging, governance, trust score).</li>
+<li><strong>What never moves</strong>: what the scans and the runs find or measure (assets, columns, lineage, jobs and runs, profiles, samples,
+  scores, alerts, tickets, rule runs, volume readings, gate answers, pushes, the automation log), suggestions, access requests,
+  usage and audit history, everyone's favourites, saved searches and dashboards, planned structure changes (an approval by four
+  eyes belongs to the environment where it was given: move the DDL, dbt and contract files instead) and the access rights table.</li>
+<li><strong>Keys.</strong> An item is named by a business key that is the same everywhere: a code, a source id, <code>id|version</code> for a policy,
+  <code>product|port code</code> for an output port, <code>column|rule name</code> for a quality rule, <code>process|domain|source</code> for a process workflow.
+  An item that points at another (a scorecard at its rules, a term at its domain) names it by that key, never by a number.</li>
+<li><strong>Assets and columns</strong> a rule, a product or a scorecard points at are kept as they are: when the target has not scanned the
+  source yet, the check says so and the reference works once the scan has run. For an EBX source the dataspace is part of the
+  asset key: the import's <strong>dataspaces</strong> option moves the keys to the dataspace of the target.</li>
+<li><strong>A source</strong> depends on its Connectors connection and flows (<code>Catalog scan: &lt;id&gt;</code>…): import the Connectors section first.
+  Creating a source on the target creates its missing flows, as a source created by hand does.</li>
+<li><strong>Not moved, set on the target:</strong> the Connectors mapping numbers of an output port (each environment has its own), the address
+  of the approval page (<code>publicBaseUrl</code>), and the link signing secret (the check lists it under secrets to enter when the target
+  has none).</li>
+<li><strong>Check before importing.</strong> The check writes nothing and says, per item, <strong>created</strong>, <strong>updated</strong>, <strong>unchanged</strong>, <strong>kept</strong>
+  (the target has it, different, and <em>keep existing</em> is on: the default) or <strong>refused</strong> with the reason (a port whose product is
+  missing, a tag bound to a policy that is nowhere, an active process workflow whose workflow is not published there, a value the
+  target's model does not accept). An item whose data was edited in the file after the export is imported as edited, with a
+  warning in the check. The import writes the created and updated items in one go: if one write fails, nothing is written.</li>
 </ul>
 </main>
 </body>

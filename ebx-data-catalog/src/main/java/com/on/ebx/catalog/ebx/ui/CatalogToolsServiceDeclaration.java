@@ -33,7 +33,7 @@ public final class CatalogToolsServiceDeclaration implements UserServiceDeclarat
 	@Override
 	public void defineActivation(final ActivationContextOnTableView pContext)
 	{
-		pContext.includeSchemaNodesMatching(CatalogPaths.ASSET, CatalogPaths.LINEAGE_EDGE, CatalogPaths.SOURCE, CatalogPaths.METADATA_PUSH);
+		pContext.includeSchemaNodesMatching(CatalogPaths.ASSET, CatalogPaths.LINEAGE_EDGE, CatalogPaths.SOURCE, CatalogPaths.METADATA_PUSH, CatalogPaths.STRUCTURE_CHANGE);
 		pContext.setPermissionRule(com.on.ebx.catalog.ebx.CatalogRights.rule("CatalogTools"));
 	}
 

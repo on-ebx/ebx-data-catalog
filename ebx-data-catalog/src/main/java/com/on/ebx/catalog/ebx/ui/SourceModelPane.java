@@ -22,7 +22,7 @@ import com.orchestranetworks.ui.form.UIFormPaneWriter;
 final class SourceModelPane implements UIFormPane
 {
 	static final String CSS = "catalog/source-model.css";
-	static final String CSS_VERSION = "?v=1";
+	static final String CSS_VERSION = "?v=3";
 
 	@Override
 	public void writePane(final UIFormPaneWriter pWriter, final UIFormContext pContext)
@@ -53,8 +53,12 @@ final class SourceModelPane implements UIFormPane
 		{
 			throw new IllegalStateException(e);
 		}
+		// 2026-12-03, planned structures: a steward plans tables and columns on this source from here
+		final String plan = !CatalogRights.has(pContext.getSession(), CatalogRights.Right.STEWARD) ? ""
+			: " <a href=\"" + FormHtml.esc(FormHtml.creationURI(source.getContainer(), CatalogPaths.STRUCTURE_CHANGE, "./source=" + FormHtml.quote(sourceId)))
+				+ "\" target=\"_top\">" + SourceModelPane.t(locale, "plan") + "</a>";
 		pWriter.add("<section class='ftsm' id='" + id + "'><h3>" + SourceModelPane.t(locale, "title") + "</h3><p class='ftsm-lead'>"
-			+ SourceModelPane.t(locale, "lead", Integer.valueOf(SourceModel.TABLES)) + "</p><div class='ftsm-shell' data-sm-shell></div></section>");
+			+ SourceModelPane.t(locale, "lead", Integer.valueOf(SourceModel.TABLES)) + plan + "</p><div class='ftsm-shell' data-sm-shell></div></section>");
 		// audit D-23: the script's texts come from the bundle, in the user's locale
 		final String texts = Messages.dictionary(SourceModelPane.class, locale, "model.js.");
 		final String cfg = "{model:'" + MarketplaceUserService.js(ContextPaths.catalog() + "rest/v1/sources/" + path + "/model") + "',assetBase:'"

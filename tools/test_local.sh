@@ -80,7 +80,7 @@ connectors_xsd="${EBX_CONNECTORS_XSD:-$repo_dir/../ebx-connectors/ebx-connectors
 "$java_bin" -cp "$test_output/test-classes:$test_output/classes:$pinned_jars/*:$server_lib/*" com.on.ebx.catalog.TestRunner "$test_output/test-classes" \
   "LineageSessionTest=$ui_src" "ScreenReadsTest=$ui_src" "ExplorerRightsTest=$ui_src" "GlossaryWordsTest=$ui_src" \
   "PermissionsSecondPassTest=$src_java/com/on/ebx/catalog" \
-  "NaturalKeysTest=$src_java" "SchemaTriggerBindingTest=$schema" "AccessRequestsTest=$schema" "CatalogTableRightsTest=$schema" \
+  "NaturalKeysTest=$src_java" "SchemaTriggerBindingTest=$schema" "AccessRequestsTest=$schema" "CatalogTableRightsTest=$schema" "PromotionModelTest=$schema" \
   "ConnectorsContractTest=$src_java" "ConnectorsContractTest=$connectors_xsd" \
   "PinnedJarsTest=$tools_dir/embedded-jars.sha256" "JsonReadBoundsTest=$src_java" \
   "FieldAccessTest=$src_java" "RawValuesFormTest=$ui_src/CatalogForm.java" "TrustScoreStoreTest=$src_java" "AlertRenderReadersTest=$src_java" "AlertDispatchTextTest=$src_java" "LogCategoryTest=$src_java" \

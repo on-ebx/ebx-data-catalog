@@ -27,7 +27,7 @@ class PerspectiveDefinitionTest(unittest.TestCase):
         self.assertEqual(dict((p["name"], p["value"]) for p in home["parameters"]),
                          dict(service="CatalogHome", branch="DataCatalog", instance="DataCatalog", xpath="/root/Asset"))
         self.assertEqual([g["labelEn"] for g in groups], ["Workflow", "Marketplace", "Catalog", "Quality and observability", "Data quality", "Governance", "Pipelines", "Settings"])
-        self.assertEqual([len(g["children"]) for g in groups], [4, 8, 8, 3, 12, 5, 5, 6])
+        self.assertEqual([len(g["children"]) for g in groups], [4, 8, 9, 3, 12, 5, 5, 6])
         self.assertEqual([n["labelEn"] for n in groups[1]["children"][2:5]], ["Data marketplace", "Search", "My dashboard"])
         self.assertTrue(groups[1]["children"][3]["serviceKey"].endswith("@CatalogSearch") and groups[1]["children"][4]["serviceKey"].endswith("@CatalogDashboard"))
         definitions = [n for n in groups[7]["children"] if n.get("xpath") == "/root/CustomAttributeDefinition"]

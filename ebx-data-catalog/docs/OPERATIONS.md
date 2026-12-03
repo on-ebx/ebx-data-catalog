@@ -421,6 +421,8 @@ property "read at each request" still needs a restart to be set. The only
 | `ebx.catalog.seedConfig` | `true` | `false` skips the whole seed: tags, domains, glossary terms **and also** the `DEFAULT` rows of `TaggingSettings` and `GovernanceSettings` (so no link secret is generated) and the `ProcessWorkflow` rows. README and GUIDE §5.2 only mention tags and domains: **the code wins**. Create those rows yourself if you set it. | Each start |
 | `ebx.catalog.seedDemo` | `false` | `true` creates the `CatalogDemoH2` connector and the `DEMO_H2` source at start. | Each start |
 | `ebx.catalog.mcp` | `true` | `false` turns off the catalog's own MCP endpoint `/ebx-data-catalog/rest/mcp`. | At each call |
+| `ebx.catalog.promotion` | `true` | `false` does not register the promotion provider (the MBean `com.on.ebx.promotion:type=Provider,module=ebx-data-catalog` the export and import screens of ebx-connectors call): the catalog's configuration then cannot be moved between environments from those screens. Section 3.3. | Each start |
+| `ebx.catalog.promotion.maxRequestChars` | `67108864` (64 million characters) | Longest request the promotion provider reads (an export request or a section to check or import); a longer one is refused `INVALID_REQUEST`, saying to move fewer items at a time. | At each call |
 | `ebx.catalog.ontology.dataspace` / `ebx.catalog.ontology.dataset` | `AccelOntologies` / `ReferenceOntologies` | Where the reference ontology lives. Optional: when the dataset is absent, of another shape or hidden from the caller, the MCP tools answer as before. `none` as the dataspace turns the link off. The ontology is read under the caller's session and kept per user until one of its tables changes; at most 20,000 rows per table are read. | Class load: restart |
 | `ebx.catalog.index.maxBytes` | `268435456` (256 MB) | Audit D2-04: ceiling of the estimated heap held by the per-reader explorer indexes (the least recently used are dropped first; the newest always stays). An index is rebuilt only when the change token of its tables moves; since D2-03 stores the trust score no kind ages out any more. Each build writes a DEBUG line `index <kind> for <user> built in N ms, M rows, ~K bytes` (kernel log): read it to size this value. | Class load: restart |
 | `ebx.catalog.index.maxEntries` | `24` | Audit D2-04: indexes kept (and build locks: they are dropped with them). | Class load: restart |
@@ -552,6 +554,59 @@ Since audit D-09 the settings tables `TaggingSettings`, `GovernanceSettings`, `P
 read-only for whoever does not hold ADMINISTER (an access rule on their records, and on each field of a new record); the
 EBX permissions of the dataset still apply on top.
 
+### 3.3 Promotion between environments
+
+ebx-connectors hosts two screens, **Export for another environment** and **Import from another environment**, that move
+configuration from one ON EBX environment to another one piece at a time; each module with configuration worth moving is a
+*provider* (contract `ebx-promotion.provider` 1.0.0, `docs/PROMOTION.md` of ebx-connectors). The catalog registers its provider at
+startup, MBean `com.on.ebx.promotion:type=Provider,module=ebx-data-catalog`, and unregisters it when the module stops; a start-up
+line says so (`promotion provider registered`). `-Debx.catalog.promotion=false` registers nothing.
+
+- **Rights.** `describe` needs no right; `inventory`, `export`, `check` and `import` ask the catalog right **ADMINISTER** and run
+  with the caller's session: a row or a field the session may not read is not offered, and the import writes nothing EBX would not
+  let that session write (`FORBIDDEN` without the right, `UNAVAILABLE` without the DataCatalog dataset).
+- **What moves and its key** (`core/PromotionModel.java`; `PromotionModelTest` fails when a table of the model is neither moved
+  nor listed as never moved):
+
+| Kind | Table | Key |
+|---|---|---|
+| `person`, `domain`, `tag`, `glossaryTerm`, `dqDimension`, `dqRuleTemplate`, `customAttribute`, `dataProduct`, `dqScorecard`, `automationRule` | Person, Domain, Tag, GlossaryTerm, DQDimension, DQRuleTemplate, CustomAttributeDefinition, DataProduct, DQScorecard, AutomationRule | the table's code |
+| `policy` | Policy | `id\|version` |
+| `source` | Source | source id |
+| `outputPort` (with its ProductField rows) | OutputPort | `product code\|port code` |
+| `dqRule` | DQRuleOccurrence | `column key\|rule name` |
+| `processWorkflow` (rows added by an administrator; the shipped rows never move) | ProcessWorkflow | `process\|domain\|source` |
+| `taggingSettings`, `governanceSettings`, `trustSettings` | TaggingSettings, GovernanceSettings, TrustSettings | the row's code (`DEFAULT`) |
+
+- **Never moved**: scan, run and observation results (Asset, Column, Job, Run, LineageEdge, ProfileSnapshot, ColumnSample, Alert,
+  DQRuleRun, DQScoreSnapshot, DQIssue, AssetVolumeSnapshot, PipelineGateCheck, MetadataPush, AutomationRun), suggestions, access
+  requests, usage and audit history, personal rows (favourites, saved searches, dashboard widgets), background tasks, planned
+  structure changes (four-eyes approvals of one environment) and AccessRight (each environment's administrator decides who uses
+  the catalog). Inside a moved row, the fields the module or the runs write never move either: scores (`dq*`, trust score),
+  last scan, publication results and stamps of a port, a rule's last run, an automation rule's counters and `editedBy`, the
+  contract check of a process workflow.
+- **Environment-local values, not moved:** `OutputPort.connectorsMappings` (Connectors mapping numbers: set them on the target;
+  an updated port keeps its own), `GovernanceSettings.publicBaseUrl`, and the secret `GovernanceSettings.linkSecret` (exported as
+  `TO_BE_SET`, never written; `secretsToEnter` names it when the target has none).
+- **References.** Inside an item a reference is a business key: the asset and column keys of the scans stay as they are (a
+  warning when the target has not scanned them; the option `dataspaces` rewrites the dataspace part of the keys of EBX sources),
+  the scorecards' rules (numbers in the table) are written as rule keys and turned back into the target's numbers. A reference
+  to an item that is neither on the target nor in the section is a warning (the value is kept; EBX's validation lists it), or a
+  refusal of the item when it is useless without it (a port's product, a tag's policy binding).
+- **Dependencies on Connectors.** A source item names its connection (`{"module":"ebx-connectors","kind":"connection"}`) and its
+  root flows by label (`Catalog scan: <id>`, `Catalog profile: <id>`, `Catalog sample: <id>`, usage, lineage, jobs, glossary, and
+  the grant and revoke flows when the source has the statement); when the Connectors contract answers (`flows.get`), only the flows
+  that exist are named. The tagging settings name the language-model connection. The catalog never reads the Connectors tables
+  for this.
+- **check** reads only (no procedure, no log line). **import** computes the same plan, then writes every `created` and `updated`
+  item in one procedure with the caller's session, in dependency order (people, policies… settings last): all or nothing, the
+  error says why. The triggers of the tables apply as to a write made in the screens: a created source creates its missing
+  Connectors flows (`SourceTrigger`: import the ebx-connectors section first), a glossary term suggests itself on matching
+  columns, a rule takes its asset from its column, an automation rule records the importer in `editedBy`, a port records the
+  importer in `lastChangedBy`, an active process workflow is refused by its trigger when its workflow is not published (the check
+  refuses it first). One kernel line per import: `promotion import by <user>: N item(s) created, M updated`.
+- **keepExisting** (default `true`) applies to every kind: an item the target has, different, is `kept`.
+
 ## 4. Security settings for production
 
 Two layers decide what a user gets, since audit D-09: the **catalog right** opens an entry point (a screen, an MCP tool,
@@ -613,6 +668,9 @@ An entry point nobody classified asks ADMINISTER.
 | `GET /v1/preview/plan` | CONSUME | The asset readable by the caller (404). What a preview would show, column by column, with the reason of each mask; no value. |
 | `GET /v1/sources/{id}/model` | CONSUME | The source readable (404). Tables, columns and relations of the source for its diagram: catalog metadata only, limited to the assets and columns the caller reads; 80 tables and 300 columns per table at most. |
 | `GET /v1/policies/sources/{id}.sql?role=` | STEWARD | The source readable (404). Text only: the catalog runs nothing. |
+| `GET /v1/structures/{id}.sql` | STEWARD | The planned change readable (404). The DDL in the dialect of its source; the catalog runs nothing. |
+| `GET /v1/structures/{id}.dbt.yml` | STEWARD | The planned change readable (404). A dbt schema of its new tables. |
+| `GET /v1/structures/{id}.odcs.yaml` | STEWARD | The planned change readable (404). An ODCS v3 contract of its new tables. |
 | `GET /v1/openlineage` | open (authenticated) | Health check of an emitter: the contract and the caller's login, no catalog content. |
 | `GET` / `POST /v1/approvals/{token}` | open (anonymous) | The signed, single-use approval link is the authorization. |
 | `POST /mcp`; `GET`, `DELETE`, `OPTIONS /mcp` | open (authenticated) | Transport; each tool asks its right. |

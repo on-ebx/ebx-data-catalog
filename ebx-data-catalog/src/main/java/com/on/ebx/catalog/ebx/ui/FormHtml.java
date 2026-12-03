@@ -28,7 +28,7 @@ import com.on.ebx.catalog.core.ContextPaths;
 final class FormHtml
 {
 	static final String STYLESHEET = "catalog/record-form.css";
-	static final String VERSION = "?v=13";
+	static final String VERSION = "?v=15";
 	/**
 	 * sessionStorage key prefix: where a record was opened from (an explorer page), to return there on Close. The real key is
 	 * {@code ftdcOrigin:<user>} ({@link BrowserStorage}, {@code user-storage.js}).
@@ -122,6 +122,17 @@ final class FormHtml
 	{
 		return MarketplaceUserService.EBX_UI_BASE_URI + "ui/advanced/data/" + MarketplaceUserService.pathSegment(pDataset.getHome().getKey().format()) + "/"
 			+ MarketplaceUserService.pathSegment(pDataset.getAdaptationName().getStringName()) + pTable.format();
+	}
+
+	/**
+	 * 2026-12-03: the creation form of a table, prefilled by an XPath predicate on it ({@code ./source='X' and ./kind='Y'}):
+	 * EBX's {@code @creation} service reads the predicate's equalities as the new record's first values. Same perspective
+	 * rewriting as {@link #tableURI} (an /ui/advanced/data/ link).
+	 */
+	static String creationURI(final Adaptation pDataset, final Path pTable, final String pPredicate)
+	{
+		final String base = MarketplaceUserService.appendQuery(FormHtml.tableURI(pDataset, pTable), "service=" + MarketplaceUserService.queryValue("@creation"));
+		return pPredicate == null || pPredicate.isEmpty() ? base : MarketplaceUserService.appendQuery(base, "predicate=" + MarketplaceUserService.queryValue(pPredicate));
 	}
 
 	static String recordURI(final Adaptation pRecord)

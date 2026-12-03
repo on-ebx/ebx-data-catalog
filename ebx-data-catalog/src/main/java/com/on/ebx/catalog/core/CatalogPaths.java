@@ -81,6 +81,9 @@ public final class CatalogPaths
 	public static final Path TERM_SUGGESTION = Path.parse("/root/TermSuggestion");
 	public static final Path SAVED_SEARCH = Path.parse("/root/SavedSearch");
 	public static final Path DASHBOARD_WIDGET = Path.parse("/root/DashboardWidget");
+	/** 2026-12-03: planned structure changes (tables and columns designed in the catalog, approved, delivered as DDL). */
+	public static final Path STRUCTURE_CHANGE = Path.parse("/root/StructureChange");
+	public static final Path STRUCTURE_CHANGE_ITEM = Path.parse("/root/StructureChangeItem");
 
 	/** Per-user shortcuts to a source or an asset (see {@code Favorites}). */
 	public static final class Favorite
@@ -973,4 +976,53 @@ public final class CatalogPaths
 		public static final Path WIDTH = Path.parse("./width");
 	}
 
+	/** 2026-12-03: {@code /root/StructureChange}, a planned structure change. */
+	public static final class StructureChange
+	{
+		private StructureChange()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path TITLE = Path.parse("./title");
+		public static final Path SOURCE = Path.parse("./source");
+		public static final Path REASON = Path.parse("./reason");
+		public static final Path STATUS = Path.parse("./status");
+		public static final Path PREPARED_BY = Path.parse("./preparedBy");
+		public static final Path PREPARED_AT = Path.parse("./preparedAt");
+		public static final Path APPROVED_BY = Path.parse("./approvedBy");
+		public static final Path APPROVED_AT = Path.parse("./approvedAt");
+		public static final Path DELIVERED_BY = Path.parse("./deliveredBy");
+		public static final Path DELIVERED_AT = Path.parse("./deliveredAt");
+	}
+
+	/** 2026-12-03: {@code /root/StructureChangeItem}, one planned table or column. */
+	public static final class StructureChangeItem
+	{
+		private StructureChangeItem()
+		{
+		}
+
+		public static final Path ID = Path.parse("./id");
+		public static final Path CHANGE = Path.parse("./change");
+		public static final Path OPERATION = Path.parse("./operation");
+		public static final Path SCHEMA_NAME = Path.parse("./schemaName");
+		public static final Path TABLE_NAME = Path.parse("./tableName");
+		public static final Path COLUMN_NAME = Path.parse("./columnName");
+		public static final Path POSITION = Path.parse("./position");
+		public static final Path DATA_TYPE = Path.parse("./dataType");
+		public static final Path LENGTH = Path.parse("./length");
+		public static final Path PRECISION = Path.parse("./precision");
+		public static final Path SCALE = Path.parse("./scale");
+		public static final Path NATIVE_TYPE = Path.parse("./nativeType");
+		public static final Path NULLABLE = Path.parse("./nullable");
+		public static final Path PRIMARY_KEY = Path.parse("./primaryKey");
+		public static final Path REFERENCED_TABLE = Path.parse("./referencedTable");
+		public static final Path REFERENCED_COLUMN = Path.parse("./referencedColumn");
+		public static final Path BUSINESS_NAME = Path.parse("./businessName");
+		public static final Path DESCRIPTION = Path.parse("./description");
+		public static final Path GLOSSARY_TERM = Path.parse("./glossaryTerm");
+		public static final Path SENSITIVITY = Path.parse("./sensitivity");
+		public static final Path OWNER = Path.parse("./owner");
+	}
 }

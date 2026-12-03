@@ -22,7 +22,8 @@ public final class JsonReadBoundsTest
 			"Jackson's default bounds are the ones the module documents (1000 / 20,000,000 / 1000 / 50,000)");
 		// every mapper the module reads external JSON with carries those defaults: none was loosened or tightened
 		final ObjectMapper[] mappers = { ConnectorsContractClient.MAPPER, LlmTagging.MAPPER, OpenLineageImporter.MAPPER, BulkGovernance.JSON, RunLineageSnapshots.JSON,
-			GlossaryMatching.MAPPER };
+			GlossaryMatching.MAPPER,
+			com.on.ebx.catalog.core.PromotionJson.MAPPER };
 		for (final ObjectMapper mapper : mappers)
 		{
 			final StreamReadConstraints c = mapper.getFactory().streamReadConstraints();

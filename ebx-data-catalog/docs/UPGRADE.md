@@ -575,6 +575,21 @@ Rollback: put the 1.6.0 war back. ON EBX then ignores the two fields (their valu
 newer war); the two rules added to the column flows name fields the older model does not have, so remove them from the mappings
 "Catalog scan columns: …" before scanning with the older war, or the scan rejects its column rows.
 
+### 3.18 From 1.7.0 to 1.8.0 (or 1.8.1): two tables added
+
+The data model gains two tables, `/root/StructureChange` and `/root/StructureChangeItem` (planned structure changes;
+RELEASE-NOTES.md, section 1.8.0). Nothing else of the model changes: no key, no field removed or retyped. Replace the war
+and restart; ON EBX creates the two tables in the existing dataset at the start, empty, the other rows are kept. No flow, setting or workflow model is added; the perspective `DataMarketplace` gains the
+menu entry **Planned structure changes** only on a new installation or with `-Debx.catalog.perspective=replace` (an existing
+perspective is left as it is: add the entry by hand, table `/root/StructureChange`).
+
+Rollback: put the 1.7.0 war back. ON EBX then ignores the two tables; their rows stay in the repository and come back with the
+newer war.
+
+The catalog registers a promotion provider at start (MBean `com.on.ebx.promotion:type=Provider,module=ebx-data-catalog`, one
+kernel line; `-Debx.catalog.promotion=false` leaves it out), used by the export and import screens of ebx-connectors from 1.7.0.
+With an earlier ebx-connectors nothing calls it.
+
 ## 4. What to back up first
 
 There is no export of its own in the module. Use what EBX offers, in this order of strength:

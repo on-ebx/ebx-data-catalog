@@ -11,7 +11,8 @@ import com.orchestranetworks.service.OperationException;
  * Registration of the ebx-data-catalog module: the DataCatalog dataspace and dataset are created
  * and seeded at repository startup. Services that live on the catalog's own tables are registered
  * by the data model itself ({@link CatalogSchemaExtensions}) so that they reload with the model;
- * only services offered outside the catalog dataset belong here (none yet). The background threads the
+ * only services offered outside the catalog dataset belong here (none yet; the promotion provider is an MBean,
+ * {@link PromotionProvider}, registered at startup and unregistered at the stop). The background threads the
  * startup creates are stopped when the repository shuts down and when the module is unregistered.
  */
 @WebListener
@@ -50,6 +51,9 @@ public final class CatalogModuleRegistration extends ModuleRegistrationListener
 		ConnectorsContract.check(pContext.getRepository(), log);
 		// audit D-18 (wave 11): say whether ebx-connectors offers a compatible contract (said again when that changes: it may start later)
 		ConnectorsContractClient.observe(log);
+		// the promotion between environments: ebx-connectors' export and import screens ask the catalog for its configuration
+		// (MBean com.on.ebx.promotion:type=Provider,module=ebx-data-catalog; -Debx.catalog.promotion=false registers nothing)
+		PromotionProvider.register(log);
 		// audit D3-12: say when the cookie-only tolerance of POST /openlineage is open
 		com.on.ebx.catalog.rest.CsrfGuard.logStartup(log);
 		// audit D3-13: say whether env: / file: secret references are allowed
@@ -102,6 +106,8 @@ public final class CatalogModuleRegistration extends ModuleRegistrationListener
 	 */
 	static void stopBackgroundWork()
 	{
+		// a registration left behind would pin this module's class loader once it is stopped
+		PromotionProvider.unregister();
 		try
 		{
 			// nothing recorded during the stop: a task still running reads INTERRUPTED at the next start

@@ -50,6 +50,8 @@ French summary opens for a French session).
 25. [Pushes to platforms](#25-pushes-to-platforms)
 26. [Certification, onboarding approval, value profile and lineage suggestions](#26-certification-onboarding-approval-value-profile-and-lineage-suggestions)
 27. [Usage analytics](#27-usage-analytics)
+28. [Planned structure changes](#28-planned-structure-changes)
+29. [Moving the catalog's configuration to another environment](#29-moving-the-catalogs-configuration-to-another-environment)
 
 ---
 
@@ -416,6 +418,10 @@ are grouped in a box; a line runs from a column to the table it points to.
 
 The diagram is read-only and shows what you may read in the catalog: an asset or a column hidden from you is not drawn.
 Positions are not kept: the diagram is laid out again each time it is opened.
+
+Tables and columns planned on the source and not built yet (section 28) are drawn too: a planned table as a dashed card marked
+**planned · #n** (the change), a planned column of an existing table in italics with a **+**, a planned reference as a dashed
+purple line. A steward plans new ones with **Plan tables or columns on this source…** above the diagram.
 
 ## 6. Requesting access
 
@@ -1712,3 +1718,58 @@ frequent **patterns** (the shape of the values: `A` for an upper-case letter, `a
 - An asset you may not read is counted, not named: "N of the most viewed assets are not listed: you may not read them, or
   they are no longer in the catalog."
 - On a very busy catalog the page reads the 20,000 most recent events of each table and says so.
+
+## 28. Planned structure changes
+
+Design tables and columns a source does not have yet, have another steward approve them, and hand the team that owns the platform
+what it needs to build them. **The catalog never runs the DDL**: the platform team runs it, with its own tools and migrations.
+
+- **Open one.** **Catalog › Planned structure changes**, **+**; or **Plan tables or columns on this source…** in the **Model** tab
+  of a source (stewards). Give a title, the source and why. The source's platform gives the dialect: Snowflake, PostgreSQL,
+  Databricks or H2.
+- **Add its rows** (tab **Tables and columns**, or the table **Planned tables and columns**). A **New table** row names the schema
+  and the table, with its description, sensitivity and owner; then one **New column** row per column with the same schema and
+  table: type (text, integer, decimal, yes / no, date, date and time, binary, JSON) with its length or precision and scale, or a
+  native type written as is (`VARIANT`, `GEOGRAPHY`); nullable, primary key; **Points to** the table (and column) it refers to;
+  business name, description, glossary term, sensitivity. A New column on a table the source already has becomes an
+  `ALTER TABLE`; **Change of type** and **New reference** work on existing columns.
+- **Check it.** The tab **DDL and files** says what still blocks the approval (a column without type, a new table without
+  columns, the same column twice…), the names the scan of the source will report, and shows the DDL. A plain name is folded
+  as the platform folds an unquoted name (upper case on Snowflake and H2, lower case on PostgreSQL and Databricks); any other name
+  (a space, an accent) is kept as typed and quoted.
+- **Approve.** In the list of planned changes, select it, **Actions › Catalog tools › Approve** (or **Reject**). Another steward
+  than its author approves, and only a change without problems. Changing a change or one of its rows sends it back to draft and
+  makes you its author; the rows of an approved change are locked (reject it to change it).
+- **Deliver.** **DDL, dbt and contract** gives the DDL (`.sql`), a dbt schema (`.dbt.yml`) and an ODCS v3 contract (`.odcs.yaml`).
+  Hand them to the platform team, then **Mark as delivered**. The next scan of the source shows the tables as soon as they exist.
+
+## 29. Moving the catalog's configuration to another environment
+
+What a team builds by hand in the catalog of one environment (development, test) can be moved to another (production), one item
+at a time, through the screens **Export for another environment** and **Import from another environment** of ebx-connectors. The
+catalog is one of the modules those screens ask; it answers with the caller's rights and asks the catalog right **ADMINISTER**.
+
+- **What moves** (one kind per table): people, policies, custom attribute definitions, domains, tags, glossary terms, data
+  quality dimensions, rule templates and rules, scorecards, catalog sources, data products with their output ports (and the
+  published fields of each port), automation rules, process workflows (the rows an administrator added, never the shipped ones)
+  and the three settings rows (tagging, governance, trust score).
+- **What never moves**: what the scans and the runs find or measure (assets, columns, lineage, jobs and runs, profiles, samples,
+  scores, alerts, tickets, rule runs, volume readings, gate answers, pushes, the automation log), suggestions, access requests,
+  usage and audit history, everyone's favourites, saved searches and dashboards, planned structure changes (an approval by four
+  eyes belongs to the environment where it was given: move the DDL, dbt and contract files instead) and the access rights table.
+- **Keys.** An item is named by a business key that is the same everywhere: a code, a source id, `id|version` for a policy,
+  `product|port code` for an output port, `column|rule name` for a quality rule, `process|domain|source` for a process workflow.
+  An item that points at another (a scorecard at its rules, a term at its domain) names it by that key, never by a number.
+- **Assets and columns** a rule, a product or a scorecard points at are kept as they are: when the target has not scanned the
+  source yet, the check says so and the reference works once the scan has run. For an EBX source the dataspace is part of the
+  asset key: the import's **dataspaces** option moves the keys to the dataspace of the target.
+- **A source** depends on its Connectors connection and flows (`Catalog scan: <id>`…): import the Connectors section first.
+  Creating a source on the target creates its missing flows, as a source created by hand does.
+- **Not moved, set on the target:** the Connectors mapping numbers of an output port (each environment has its own), the address
+  of the approval page (`publicBaseUrl`), and the link signing secret (the check lists it under secrets to enter when the target
+  has none).
+- **Check before importing.** The check writes nothing and says, per item, **created**, **updated**, **unchanged**, **kept**
+  (the target has it, different, and *keep existing* is on: the default) or **refused** with the reason (a port whose product is
+  missing, a tag bound to a policy that is nowhere, an active process workflow whose workflow is not published there, a value the
+  target's model does not accept). An item whose data was edited in the file after the export is imported as edited, with a
+  warning in the check. The import writes the created and updated items in one go: if one write fails, nothing is written.

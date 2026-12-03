@@ -1607,9 +1607,71 @@ TABLES.append(T('DashboardWidget', 'Dashboard widgets', 'Widgets de tableau de b
     F('width', en='Width', fr='Largeur', default='1', enum=[('1', 'One column', 'Une colonne'), ('2', 'Two columns', 'Deux colonnes'), ('3', 'Full width', 'Pleine largeur')]),
 ], label='${./title}', desc_en='A widget on a user\'s catalog dashboard.', desc_fr="Un widget du tableau de bord du catalogue d'un utilisateur."))
 
+# 2026-12-03, planned structures (catalog-planned-structures/CADRAGE.md, lots 1 and 2): a steward designs tables and columns a
+# source does not have yet; another steward approves; the catalog writes the DDL, the ODCS contract and the dbt schema for the
+# team that owns the platform. The catalog never runs the DDL. The rows stay apart from Asset and Column, so that nothing that
+# reads the inventory takes a planned table for a real one.
+STRUCTURE_STATUS = [('DRAFT', 'Draft, to approve', 'Brouillon, à approuver'), ('APPROVED', 'Approved, to deliver', 'Approuvée, à livrer'),
+                    ('DELIVERED', 'Delivered to the platform team', "Livrée à l'équipe de la plateforme"), ('REJECTED', 'Rejected', 'Rejetée')]
+STRUCTURE_OPERATION = [('ADD_TABLE', 'New table', 'Nouvelle table'), ('ADD_COLUMN', 'New column', 'Nouvelle colonne'),
+                       ('CHANGE_TYPE', 'Change of type', 'Changement de type'), ('ADD_REFERENCE', 'New reference (foreign key)', 'Nouvelle référence (clé étrangère)')]
+STRUCTURE_TYPE = [('STRING', 'Text', 'Texte'), ('INTEGER', 'Integer', 'Entier'), ('DECIMAL', 'Decimal', 'Décimal'), ('BOOLEAN', 'Yes / no', 'Oui / non'),
+                  ('DATE', 'Date', 'Date'), ('TIMESTAMP', 'Date and time', 'Date et heure'), ('BINARY', 'Binary', 'Binaire'), ('JSON', 'JSON', 'JSON')]
+TABLES.append(T('StructureChange', 'Planned structure changes', 'Évolutions de structure prévues', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('title', en='Title', fr='Titre', maxLen=255, min=1),
+    F('source', en='Source', fr='Source', fk='/root/Source', min=1,
+      desc_en='The platform the tables and columns are planned on: its type gives the dialect of the DDL.',
+      desc_fr='La plateforme sur laquelle les tables et colonnes sont prévues : son type donne le dialecte du DDL.'),
+    F('reason', 'text', en='Why', fr='Pourquoi', maxLen=4000, desc_en='What the change is for: read by the person who approves it.',
+      desc_fr="À quoi sert l'évolution : lu par la personne qui l'approuve."),
+    F('status', en='Status', fr='Statut', min=1, default='DRAFT', enum=STRUCTURE_STATUS),
+    F('preparedBy', en='Prepared by', fr='Préparée par', maxLen=120),
+    F('preparedAt', 'dateTime', en='Prepared at', fr='Préparée le'),
+    F('approvedBy', en='Decided by', fr='Décidée par', maxLen=120,
+      desc_en='Who approved or rejected the change: never who prepared it.', desc_fr="Qui a approuvé ou rejeté l'évolution : jamais qui l'a préparée."),
+    F('approvedAt', 'dateTime', en='Decided at', fr='Décidée le'),
+    F('deliveredBy', en='Delivered by', fr='Livrée par', maxLen=120),
+    F('deliveredAt', 'dateTime', en='Delivered at', fr='Livrée le'),
+    F('items', en='Tables and columns', fr='Tables et colonnes', max=0, assoc='/root/StructureChangeItem/change',
+      columns=['/operation', '/schemaName', '/tableName', '/columnName', '/dataType', '/nullable', '/primaryKey', '/referencedTable']),
+], label='${./title}', desc_en='Tables and columns planned on a source, prepared by one steward and approved by another. The catalog writes their DDL, ODCS contract and dbt schema; it never runs the DDL.',
+   desc_fr="Des tables et colonnes prévues sur une source, préparées par un steward et approuvées par un autre. Le catalogue écrit leur DDL, leur contrat ODCS et leur schéma dbt ; il n'exécute jamais le DDL.",
+   trigger='com.on.ebx.catalog.ebx.trigger.StructureChangeTrigger'))
+TABLES.append(T('StructureChangeItem', 'Planned tables and columns', 'Tables et colonnes prévues', ['id'], [
+    F('id', 'id', en='Id', fr='Id', min=1),
+    F('change', en='Change', fr='Évolution', fk='/root/StructureChange', min=1),
+    F('operation', en='What', fr='Quoi', min=1, default='ADD_COLUMN', enum=STRUCTURE_OPERATION,
+      desc_en='New table: one row for the table, then one New column row per column with the same schema and table. New column on a table the source has: ALTER TABLE.',
+      desc_fr="Nouvelle table : une ligne pour la table, puis une ligne Nouvelle colonne par colonne avec le même schéma et la même table. Nouvelle colonne sur une table que la source a déjà : ALTER TABLE."),
+    F('schemaName', en='Schema', fr='Schéma', maxLen=255, desc_en='As the source spells it (DB.SCHEMA for another database).', desc_fr="Tel que la source l'écrit (BASE.SCHEMA pour une autre base)."),
+    F('tableName', en='Table', fr='Table', maxLen=255, min=1),
+    F('columnName', en='Column', fr='Colonne', maxLen=255, desc_en='Empty on a New table row.', desc_fr='Vide sur une ligne Nouvelle table.'),
+    F('position', 'int', en='Position', fr='Position'),
+    F('dataType', en='Type', fr='Type', enum=STRUCTURE_TYPE),
+    F('length', 'int', en='Length', fr='Longueur', desc_en='Text: maximum characters; empty: the platform default.', desc_fr='Texte : nombre maximum de caractères ; vide : la valeur par défaut de la plateforme.'),
+    F('precision', 'int', en='Precision', fr='Précision', desc_en='Decimal: total digits.', desc_fr='Décimal : nombre total de chiffres.'),
+    F('scale', 'int', en='Scale', fr='Échelle', desc_en='Decimal: digits after the point.', desc_fr='Décimal : chiffres après la virgule.'),
+    F('nativeType', en='Native type', fr='Type natif', maxLen=120,
+      desc_en='Written as is in the DDL instead of the type the catalog derives (e.g. VARIANT, GEOGRAPHY).', desc_fr="Écrit tel quel dans le DDL à la place du type que le catalogue déduit (ex. VARIANT, GEOGRAPHY)."),
+    F('nullable', 'boolean', en='Nullable?', fr='Nullable ?', default='true'),
+    F('primaryKey', 'boolean', en='Primary key?', fr='Clé primaire ?', default='false'),
+    F('referencedTable', en='Points to (table)', fr='Pointe vers (table)', maxLen=500,
+      desc_en='Qualified name of the table this column points to (schema.table), a table of the source or one planned in the same change.',
+      desc_fr="Nom qualifié de la table que cette colonne vise (schéma.table), une table de la source ou une table prévue dans la même évolution."),
+    F('referencedColumn', en='Points to (column)', fr='Pointe vers (colonne)', maxLen=255, desc_en='Empty: the key of that table.', desc_fr='Vide : la clé de cette table.'),
+    F('businessName', en='Business name', fr='Nom métier', maxLen=255),
+    F('description', 'text', en='Description', fr='Description', maxLen=4000),
+    F('glossaryTerm', en='Glossary term', fr='Terme du glossaire', fk='/root/GlossaryTerm'),
+    F('sensitivity', en='Sensitivity', fr='Sensibilité', enum=SENSITIVITY),
+    person('owner', 'Data owner', 'Data owner', 'New table: who will be accountable for the data.', 'Nouvelle table : qui sera responsable de la donnée.'),
+], label='${./operation} ${./schemaName} ${./tableName} ${./columnName}',
+   desc_en='One table or column of a planned structure change.', desc_fr="Une table ou une colonne d'une évolution de structure prévue.",
+   trigger='com.on.ebx.catalog.ebx.trigger.StructureChangeItemTrigger'))
+
 # the data quality tables are appended after the record-form loop: give them the catalog form (hero band, sections, tabs)
 for _name in ('DQDimension', 'DQRuleTemplate', 'DQRuleOccurrence', 'DQIssue', 'DQScorecard', 'AssetVolumeSnapshot', 'PipelineGateCheck', 'MetadataPush',
-              'AutomationRule', 'AutomationRun', 'SavedSearch', 'DashboardWidget'):
+              'AutomationRule', 'AutomationRun', 'SavedSearch', 'DashboardWidget', 'StructureChange', 'StructureChangeItem'):
     _table(_name).recordForm = RECORD_FORM
 
 
