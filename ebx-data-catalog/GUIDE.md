@@ -1228,12 +1228,14 @@ an empty MCP tool list, and `403 Access denied` on the REST routes. Opening it i
 **1. Give rights to roles that already exist.** Four rights, each including the previous:
 
 - **CONSUME** — find and understand data: the marketplace and "Request access", the home page, the explorers, the
-  business glossary, "My favorites", the lineage journey and lineage views, the MCP tools, the data contracts.
+  business glossary, "My favorites", the lineage journey and lineage views, the MCP tools, the data contracts; since 1.7.0
+  the data preview of a table of this EBX repository (read with the reader's own EBX permissions) and the Model tab of a
+  source.
 - **STEWARD** — govern it: the tag and glossary reviews, "Request glossary edit", asking the language model about one
-  asset, the Policies tab, deciding an access request for an owner without EBX access.
+  asset, the Governance policies tab, deciding an access request for an owner without EBX access.
 - **OWN** — build data products: the product wizard, the usage-notes draft, Publish / Simulate on an output port.
 - **ADMINISTER** — run the catalog: OpenLineage ingestion, opening the reviews of the whole catalog, bulk governance,
-  the module status, the data preview, the settings tables (Tagging settings, Governance settings, Policies, Custom
+  the module status, the data preview of a table read at its source (EBX administrators only), the settings tables (Tagging settings, Governance settings, Policies, Custom
   attribute definitions), filing an access request for someone else.
 
 Open the dataset `DataCatalog` > table **Access rights**, and add one row per role: pick the role in the list (the roles
@@ -1325,7 +1327,7 @@ functional tour):
 | `GlossaryTerm` | code | stewards (5 seeded from `catalog-config.json`) | label, definition, synonyms[], domain, owner, status, relatedTerms[], tags[] — trigger `GlossaryTermTrigger` |
 | `Source` | id | admin | label, platform, environment, connector, lineageNamespace, schemaFilter, grantSql, revokeSql, lastScan* |
 | `Asset` | assetKey (`source:qualifiedName`) | scan flow, OpenLineage | source, kind, schemaName, physicalName, qualifiedName, businessName, description, domain, owner, steward, technicalExpert, refreshFrequency, slaDescription, lastRefreshedAt, rowCount, queryCount30d, trustScore (fn), sensitivity, tags[], status, url, firstSeen, lastSeen |
-| `Column` | columnKey (`assetKey.name`) | scan flow, OpenLineage, triggers | asset, name, position, dataType, nativeType, previousDataType, dataTypeChangedAt, nullable, primaryKey, businessName, description, glossaryTerm, sensitivity, tags[], lastProfiledAt, lastNullRate, lastDistinctCount, driftFlag, driftReason, status, goneSince, firstSeen, lastSeen |
+| `Column` | columnKey (`assetKey.name`) | scan flow, OpenLineage, triggers | asset, name, position, dataType, nativeType, previousDataType, dataTypeChangedAt, nullable, primaryKey, referencedTable, referencedColumn, businessName, description, glossaryTerm, sensitivity, tags[], lastProfiledAt, lastNullRate, lastDistinctCount, driftFlag, driftReason, status, goneSince, firstSeen, lastSeen |
 | `Job` | id (auto) | OpenLineage, Power BI jobs flow | namespace, name, orchestrator, description, sourceCodeLocation, asset (the asset a run reloads, lot 18), owner, lastRunAt, lastRunStatus — trigger `JobTrigger` |
 | `Run` | id (auto) | OpenLineage | job, externalRunId, startedAt, endedAt, status, producer, message |
 | `LineageEdge` | edgeKey (`from>to`, column or asset keys) | OpenLineage, platform flows, manual | fromAsset, fromColumn, toAsset, toColumn, job, run, transformationType, transformation, origin, confidence, active, firstSeen, lastSeen |
@@ -1474,7 +1476,8 @@ The JDBC operations, in `com.on.ebx.connect.connectors.JdbcConnector`:
 
 - `catalog` — `DatabaseMetaData` walk: `{source, scannedAt, count, tables:[{source, assetKey,
   qualifiedName, schema, name, kind, remarks, rowCount?, scannedAt, columns:[{columnKey, name,
-  position, dataType, nativeType, nullable, primaryKey, remarks, scannedAt}]}]}`; inputs `source`,
+  position, dataType, nativeType, nullable, primaryKey, referencedTable, referencedColumn, remarks, scannedAt}]}]}`
+  (the last two since Connectors 1.6.0: the foreign key the database declares on the column, null when none); inputs `source`,
   `schemas` (default: property `schema`, else all non-system schemas), `types`, `rowCounts`.
 - `profile` — one `SELECT COUNT(*), COUNT(c), COUNT(DISTINCT c), MIN(c), MAX(c), AVG(c), lengths… FROM t`
   per table; flat `{columns:[{… rowCount, nullCount, nullRate, distinctCount, uniqueRate, minValue,
@@ -1795,7 +1798,7 @@ Localisation (audit D-23): every screen of the module reads its sentences from `
 `Messages_fr.properties` (both files carry the same keys, accents as `\uXXXX`; `MessagesBundleTest` checks it), in
 the locale of the EBX session: the Home dashboard (`home.*`, incl. the labels `CatalogHomeData` builds), the
 glossary, the Lineage journey pane and its three views (`journey.*`), the Lineage tab's graph (`lineage.js.*`), the
-direct-lineage mapping view, the data preview, bulk governance (`bulk.*`), the policy associations pane, the tag
+direct-lineage mapping view, the data preview (`preview.*`), the model of a source (`model.*`), bulk governance (`bulk.*`), the policy associations pane (`policyAssoc.*`), the tag
 review (semantic and rule blocks included), the glossary edit request (`glossaryEdit.*`), the work item labels of the
 access request and tag review workflows (`workflow.*`, stored in English and French) and the REST answers the screens
 show (`rest.*`, `rights.*`: lineage routes, usage draft, port publication, the 403 of a missing right).

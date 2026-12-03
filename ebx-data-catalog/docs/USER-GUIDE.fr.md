@@ -130,7 +130,7 @@ en arrière-plan.
 
 | Droit | Rôle par défaut | Ouvre |
 |---|---|---|
-| **CONSUME** | CatalogConsumer | accueil, marketplace et demandes d’accès, explorateurs, glossaire, favoris, vues de lineage, contrats, outils MCP ; recherche avec conditions, recherches enregistrées et tableau de bord ; onglet Qualité des données ; enregistrements en échec d’une règle, dans la limite de vos droits sur la table ; demande au contrôle des pipelines |
+| **CONSUME** | CatalogConsumer | accueil, marketplace et demandes d’accès, explorateurs, glossaire, favoris, vues de lineage, contrats, outils MCP ; recherche avec conditions, recherches enregistrées et tableau de bord ; onglet Qualité des données ; enregistrements en échec d’une règle, dans la limite de vos droits sur la table ; demande au contrôle des pipelines ; aperçu des données d’une table de ce référentiel EBX, dans la limite de vos droits EBX ; onglet Modèle d’une source |
 | **STEWARD** | CatalogSteward | en plus : revues d’étiquettes et de glossaire, demande de modification du glossaire, modèle de langage sur un actif revu, politiques ; services Qualité des données et Outils du catalogue, page Usage du catalogue ; règles, modèles, tickets, règles d’automatisation, envois ; réponse aux alertes de volume et de fraîcheur |
 | **OWN** | CatalogOwner | en plus : assistant de création de produit, brouillon d’usage, publication des ports |
 | **ADMINISTER** | CatalogAdmin | en plus : gouvernance en masse, aperçu des données lues à la source, réglages, ingestion OpenLineage ; dimensions de qualité ; règles à condition (XPath) |

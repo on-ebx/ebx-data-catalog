@@ -26,16 +26,29 @@ Regex classification uses synchronous character-work limits, not a background ti
 
 ## Data preview and masking
 
-Preview remains administrator-only and supports EBX, JDBC and Salesforce. It requires readable catalog metadata, an active
-source and scanned columns, and resolves that source's exact saved connector. EBX uses the connector's Data Services endpoint
-and authentication, including for this instance; there is no fallback to an unrelated connector. Unclassified/protected assets
-may produce a masked preview. Do not mark data PUBLIC merely to enable disclosure.
+*Updated for 1.7.0; the procedure is in section 4.2 of the [User guide](USER-GUIDE.md).*
 
-Standard mode can reveal authorized PUBLIC or INTERNAL scalar values when both asset and field are eligible. Non-sensitive
-business tags do not force masking; confidential, restricted, personal-data, unknown and nested values remain masked.
-Source sensitivity observations and tag readability are also considered. **Mask all values** adds a display mask, not an
-unmask permission. Limits: 20 rows, 200 fields, 256 characters per scalar and 64 KiB of serialized rows. Nested EBX records are
-not promised to flatten into catalog field paths. Preview does not persist samples or send them to a model.
+The tab first shows what a preview would show (columns shown, columns masked and why) and reads rows only on request. There are
+two cases:
+
+- **A table of this EBX repository** is read by the catalog itself with the reader's own EBX permissions (dataspace, dataset,
+  table, record, field). The tab and the read are open to every reader of the catalog (right CONSUME).
+- **A table read at its source** (EBX through a connection, JDBC, Salesforce) is read by the Connectors module with the
+  connection's account. It stays reserved to catalog administrators who are EBX administrators. It requires readable catalog
+  metadata, an active source and scanned columns, and resolves that source's exact saved connection; there is no fallback to an
+  unrelated connection.
+
+A value is shown only when its column is classified PUBLIC or INTERNAL, carries no tag of the personal-data family, no tag whose
+sensitivity is confidential or restricted, no tag the reader cannot read, and has no such tag waiting for a review. Non-sensitive
+business tags do not force masking. Unclassified, confidential, restricted, personal-data and unknown values are masked on the
+server, and a file, a picture or a group of fields is never shown. A table read at its source is masked as a whole when the table
+itself is not classified PUBLIC or INTERNAL. Do not mark data PUBLIC merely to enable disclosure. **Hide values (screen sharing)**
+adds a display mask, not an unmask permission. Limits: 20 rows (the first ones, no next page), 200 fields, 256 characters per
+value, and 64 KiB of rows for a table read at its source. Nested EBX records read at a source are not promised to flatten into
+catalog field paths. Preview does not persist samples or send them to a model; each read writes one line to the server log, without
+any value.
+
+The paragraph below concerns a table read at its source.
 
 Source/table identity and disclosure eligibility are checked again after the read. Only fields eligible at both checks can expose scalar values. Unauthorized/unrecognized field names are omitted; protected/nested values are masked. Rows, fields, scalar lengths and serialized row payloads are bounded. These bounds do not establish a total provider-process memory limit or transactionally eliminate every concurrent configuration change.
 
@@ -65,7 +78,7 @@ The local schema adds `/root/Policy`, keyed by exact `id` and `version`, with ty
 {"mode":"bindPolicies","table":"Tag","ids":["APPROVED_TAG"],"policies":[{"id":"POL-001","version":"v1"}]}
 ```
 
-This is syntax, not an approved policy or tag. Registry references do not execute retention, source labels, deletion, grants or revocations. Legacy free-form bindings remain preserved and explicitly unresolved; no automatic conversion or replacement occurs. Retired/expired/missing versions and inactive tags do not imply effective policies. Same-type overlapping versions are conflicts with no automatic winner. Asset/Column/Tag policy tabs expose these associations to administrators. Definitions may be edited, but changed definitions invalidate outstanding bulk approvals; this pilot is not immutable policy-version history.
+This is syntax, not an approved policy or tag. Registry references do not execute retention, source labels, deletion, grants or revocations. Legacy free-form bindings remain preserved and explicitly unresolved; no automatic conversion or replacement occurs. Retired/expired/missing versions and inactive tags do not imply effective policies. Same-type overlapping versions are conflicts with no automatic winner. The **Governance policies** tab of an asset, a column or a tag shows these associations to stewards (right STEWARD). Definitions may be edited, but changed definitions invalidate outstanding bulk approvals; this pilot is not immutable policy-version history.
 
 Bulk governance offers standard controls for selected Assets/Columns (tagging/propagation) and LineageEdges (annotation), with a reason. Selected IDs remain server-owned. Advanced JSON remains available for policies, custom attributes and explicit transformation crossings. Any submitted-field edit requires another preview; the existing ten-minute expiry and backend-state checks still apply. Standard controls do not add tag removal or a general-user authorization model.
 
